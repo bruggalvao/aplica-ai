@@ -47,7 +47,7 @@ O FastApply cuida da parte repetitiva de procurar emprego. Ele acha vagas remota
 |---|---|---|---|
 | [`frontend/`](frontend) | Portal de acompanhamento | React, TypeScript, Vite, Tailwind | Protótipo |
 | [`apply_automation/`](apply_automation) | Robô que busca vagas, adapta o currículo e envia | Node.js, LaTeX | Funciona pela linha de comando |
-| [`backend/`](backend) | API e MCP do FastApply | Go | Login pelo Discord, candidaturas e entrevistas prontos. Falta ligar o portal a eles |
+| [`backend/`](backend) | API e MCP do FastApply | Go | Login pelo Discord, candidaturas e entrevistas prontos, além de criar conta por convite e entrar com e-mail e senha (ainda sem tela). Falta ligar o portal a eles |
 
 A visão completa, com stacks, squads e roteiro, está em **[PRODUTO.md](PRODUTO.md)**.
 

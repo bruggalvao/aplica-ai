@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal, o robô e o MCP.
 
-Hoje ela tem o login pelo Discord, cria contas com e-mail e senha a partir de um convite e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
+Hoje ela tem o login pelo Discord, cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -106,7 +106,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 
 Entrar com e-mail e senha conta por e-mail, e não por IP: dez senhas erradas em 15 minutos bloqueiam aquele e-mail por 15 minutos, tenha ele conta ou não, mesmo com a senha certa. A senha certa, antes do bloqueio, zera a contagem. Essa contagem fica no banco: reiniciar a API não zera, e vale em todas as instâncias. O banco guarda um resumo (hash) do e-mail, nunca o e-mail. Ainda não há limite por IP nessa rota.
 
-Conferir convite e criar conta têm um contador próprio, somado entre as duas rotas, com os mesmos números, também na memória: dez links recusados bloqueiam o IP nas duas, mesmo com um link que vale. Usar um link válido não zera a contagem. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta e entrar; quem passa dele recebe 429 e pode repetir o pedido em seguida.
+Conferir convite e criar conta têm um contador próprio, somado entre as duas rotas, com os mesmos números, também na memória: dez links recusados bloqueiam o IP nas duas, mesmo com um link que vale. Usar um link válido não zera a contagem. As contagens na memória, esta e a do Discord, são de cada instância: com mais de uma cópia da API rodando, cada uma conta a sua. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta e entrar; quem passa dele recebe 429 e pode repetir o pedido em seguida.
 
 **Antes de publicar**, confira duas coisas:
 
