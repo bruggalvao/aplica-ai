@@ -26,9 +26,28 @@ ORDER BY created_at DESC, id DESC;
 -- name: DeleteSession :execrows
 DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now();
 
+-- An account made from an invite has no Discord profile, so its email stands in for both names.
 -- name: FindSession :one
-SELECT session.id AS session_id, account.id AS account_id, account.discord_id, account.username,
-    account.display_name, account.avatar, account.created_at
+SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
+    COALESCE(account.username, account.email)::text AS username,
+    COALESCE(account.display_name, account.email)::text AS display_name,
+    account.avatar, account.created_at
 FROM session
 JOIN account ON account.id = session.account_id
 WHERE session.token_hash = $1 AND session.expires_at > now();
+
+-- The database clock decides if an invite is still alive.
+-- name: FindLiveInvite :one
+SELECT email FROM invite WHERE token_hash = $1 AND expires_at > now();
+
+-- Deleting is how an invite is used: of two requests with the same one, only one gets the row.
+-- name: UseInvite :one
+DELETE FROM invite WHERE token_hash = $1 AND expires_at > now() RETURNING email;
+
+-- name: HasOwner :one
+SELECT EXISTS (SELECT 1 FROM account WHERE owner);
+
+-- name: CreateAccount :one
+INSERT INTO account (email, password_hash, owner)
+VALUES (@email::text, @password_hash::text, @owner)
+RETURNING id, created_at;

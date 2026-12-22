@@ -1,4 +1,4 @@
-// Package auth logs people in through Discord and keeps their sessions.
+// Package auth creates accounts, logs people in and keeps their sessions.
 package auth
 
 import (
@@ -17,6 +17,11 @@ import (
 
 const CallbackPath = "/v1/auth/discord/callback"
 
+const (
+	blockedLogin  = "Muitas tentativas de login. Espere alguns minutos e tente de novo."
+	blockedInvite = "Muitas tentativas. Espere alguns minutos e tente de novo."
+)
+
 // Provider confirms who a person is. Identify only returns a Person for members of the community.
 type Provider interface {
 	AuthorizeURL(state string) string
@@ -30,6 +35,9 @@ type Config struct {
 	PortalURL *url.URL
 	// Proxies is how many proxies of ours add themselves to X-Forwarded-For.
 	Proxies int
+	// OwnerEmail and OwnerCode open the first access, while there is no owner. Both empty turn it off.
+	OwnerEmail string
+	OwnerCode  string
 }
 
 type Auth struct {
@@ -40,33 +48,54 @@ type Auth struct {
 	proxies  int
 	cookies  cookieJar
 	attempts *attempts
-	sameSite func(http.Handler) http.Handler
-	log      *slog.Logger
+	// inviteAttempts is apart from the login's, so that blocking one never blocks the other.
+	inviteAttempts *attempts
+	sameSite       func(http.Handler) http.Handler
+	log            *slog.Logger
+	ownerEmail     string
+	// ownerCodeHash stays nil without a configured code, so that no value matches it.
+	ownerCodeHash []byte
+	hash          func(password string) string
+	hashing       slots
 }
 
 func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *Auth {
-	return &Auth{
-		provider: provider,
-		pool:     pool,
-		queries:  queries.New(pool),
-		portal:   cfg.PortalURL,
-		proxies:  cfg.Proxies,
-		cookies:  cookieJar{secure: cfg.PublicURL.Scheme == "https"},
-		attempts: newAttempts(time.Now),
-		sameSite: trustedOrigins(cfg.PublicURL, cfg.PortalURL),
-		log:      log,
+	a := &Auth{
+		provider:       provider,
+		pool:           pool,
+		queries:        queries.New(pool),
+		portal:         cfg.PortalURL,
+		proxies:        cfg.Proxies,
+		cookies:        cookieJar{secure: cfg.PublicURL.Scheme == "https"},
+		attempts:       newAttempts(time.Now),
+		inviteAttempts: newAttempts(time.Now),
+		sameSite:       trustedOrigins(cfg.PublicURL, cfg.PortalURL),
+		log:            log,
+		hash:           hashPassword,
+		hashing:        make(slots, maxHashing),
 	}
+	if cfg.OwnerCode != "" {
+		a.ownerEmail, a.ownerCodeHash = normalizeEmail(cfg.OwnerEmail), hashToken(cfg.OwnerCode)
+	}
+	return a
 }
 
 func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
-		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.start)},
-		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.callback)},
+		{Pattern: "POST /v1/invites/check", Handler: a.inviteRoute(a.checkInvite)},
+		{Pattern: "POST /v1/accounts", Handler: a.inviteRoute(a.createAccount)},
+		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.attempts, blockedLogin, a.start)},
+		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.attempts, blockedLogin, a.callback)},
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/account", Handler: a.requireSession(a.account)},
 		{Pattern: "GET /v1/sessions", Handler: a.requireSession(a.listSessions)},
 		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
 	}
+}
+
+// inviteRoute refuses other websites before counting, so that they cannot get a person's address blocked.
+func (a *Auth) inviteRoute(next http.HandlerFunc) http.Handler {
+	return noStore(a.sameSite(a.limitAttempts(a.inviteAttempts, blockedInvite, next)))
 }
 
 func noStore(next http.Handler) http.Handler {

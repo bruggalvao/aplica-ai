@@ -187,3 +187,58 @@ func TestInContainerMustBeABoolean(t *testing.T) {
 		t.Fatalf("expected an error about %s, got %v", VarInContainer, err)
 	}
 }
+
+const ownerCode = "0123456789abcdef0123456789ABCDEF-_"
+
+func TestOwnerVariablesAreOptionalAndComeTogether(t *testing.T) {
+	cfg, err := Carregar(ambiente(productionWith(map[string]string{VarOwnerEmail: "Dona@Exemplo.com", VarOwnerCode: ownerCode})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.OwnerEmail != "Dona@Exemplo.com" || cfg.OwnerCode != ownerCode {
+		t.Errorf("unexpected owner: %q %q", cfg.OwnerEmail, cfg.OwnerCode)
+	}
+	// The .env.example leaves both empty.
+	if _, err := Carregar(ambiente(developmentWith(map[string]string{VarOwnerEmail: "", VarOwnerCode: ""}))); err != nil {
+		t.Errorf("empty owner variables were refused: %v", err)
+	}
+}
+
+// A guessable code would let a stranger become the owner, and half a configuration would silently do nothing.
+func TestWrongOwnerVariablesStopTheAPIWithoutBeingShown(t *testing.T) {
+	cases := map[string]struct {
+		email, code, named string
+	}{
+		"only the email":    {email: "secret@exemplo.com", named: VarOwnerCode},
+		"only the code":     {code: "secret" + ownerCode, named: VarOwnerEmail},
+		"short code":        {email: "secret@exemplo.com", code: "secret-012345678901234567890123", named: VarOwnerCode},
+		"code with accent":  {email: "secret@exemplo.com", code: "secret-é" + ownerCode, named: VarOwnerCode},
+		"code with a space": {email: "secret@exemplo.com", code: "secret " + ownerCode, named: VarOwnerCode},
+		"code with a plus":  {email: "secret@exemplo.com", code: "secret+" + ownerCode, named: VarOwnerCode},
+		"not an email":      {email: "secret-exemplo.com", code: ownerCode, named: VarOwnerEmail},
+		"name and email":    {email: "Secret <secret@exemplo.com>", code: ownerCode, named: VarOwnerEmail},
+	}
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := Carregar(ambiente(developmentWith(map[string]string{VarOwnerEmail: test.email, VarOwnerCode: test.code})))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), test.named) {
+				t.Errorf("the error does not name %s: %v", test.named, err)
+			}
+			if strings.Contains(strings.ToLower(err.Error()), "secret") {
+				t.Errorf("the error shows the value: %v", err)
+			}
+		})
+	}
+}
+
+// 32 is the promise made in the README, and `openssl rand -hex 16` gives exactly that.
+func TestOwnerCodeOfExactlyThirtyTwoCharactersIsEnough(t *testing.T) {
+	code := strings.Repeat("a1", 16)
+	cfg, err := Carregar(ambiente(developmentWith(map[string]string{VarOwnerEmail: "dona@exemplo.com", VarOwnerCode: code})))
+	if err != nil || cfg.OwnerCode != code {
+		t.Errorf("a code of %d characters was refused: %v", len(code), err)
+	}
+}

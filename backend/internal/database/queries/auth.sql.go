@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const createAccount = `-- name: CreateAccount :one
+INSERT INTO account (email, password_hash, owner)
+VALUES ($1::text, $2::text, $3)
+RETURNING id, created_at
+`
+
+type CreateAccountParams struct {
+	Email        string
+	PasswordHash string
+	Owner        bool
+}
+
+type CreateAccountRow struct {
+	ID        string
+	CreatedAt time.Time
+}
+
+func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (CreateAccountRow, error) {
+	row := q.db.QueryRow(ctx, createAccount, arg.Email, arg.PasswordHash, arg.Owner)
+	var i CreateAccountRow
+	err := row.Scan(&i.ID, &i.CreatedAt)
+	return i, err
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO session (account_id, token_hash, user_agent, expires_at)
 VALUES ($1, $2, $3, now() + interval '168 hours')
@@ -63,9 +87,23 @@ func (q *Queries) DeleteSessionByToken(ctx context.Context, tokenHash []byte) er
 	return err
 }
 
+const findLiveInvite = `-- name: FindLiveInvite :one
+SELECT email FROM invite WHERE token_hash = $1 AND expires_at > now()
+`
+
+// The database clock decides if an invite is still alive.
+func (q *Queries) FindLiveInvite(ctx context.Context, tokenHash []byte) (string, error) {
+	row := q.db.QueryRow(ctx, findLiveInvite, tokenHash)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
 const findSession = `-- name: FindSession :one
-SELECT session.id AS session_id, account.id AS account_id, account.discord_id, account.username,
-    account.display_name, account.avatar, account.created_at
+SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
+    COALESCE(account.username, account.email)::text AS username,
+    COALESCE(account.display_name, account.email)::text AS display_name,
+    account.avatar, account.created_at
 FROM session
 JOIN account ON account.id = session.account_id
 WHERE session.token_hash = $1 AND session.expires_at > now()
@@ -74,13 +112,14 @@ WHERE session.token_hash = $1 AND session.expires_at > now()
 type FindSessionRow struct {
 	SessionID   string
 	AccountID   string
-	DiscordID   string
+	DiscordID   *string
 	Username    string
 	DisplayName string
 	Avatar      *string
 	CreatedAt   time.Time
 }
 
+// An account made from an invite has no Discord profile, so its email stands in for both names.
 func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessionRow, error) {
 	row := q.db.QueryRow(ctx, findSession, tokenHash)
 	var i FindSessionRow
@@ -94,6 +133,17 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const hasOwner = `-- name: HasOwner :one
+SELECT EXISTS (SELECT 1 FROM account WHERE owner)
+`
+
+func (q *Queries) HasOwner(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOwner)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listSessions = `-- name: ListSessions :many
@@ -144,9 +194,9 @@ RETURNING id
 `
 
 type SaveAccountParams struct {
-	DiscordID   string
-	Username    string
-	DisplayName string
+	DiscordID   *string
+	Username    *string
+	DisplayName *string
 	Avatar      *string
 }
 
@@ -160,4 +210,16 @@ func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) (strin
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const useInvite = `-- name: UseInvite :one
+DELETE FROM invite WHERE token_hash = $1 AND expires_at > now() RETURNING email
+`
+
+// Deleting is how an invite is used: of two requests with the same one, only one gets the row.
+func (q *Queries) UseInvite(ctx context.Context, tokenHash []byte) (string, error) {
+	row := q.db.QueryRow(ctx, useInvite, tokenHash)
+	var email string
+	err := row.Scan(&email)
+	return email, err
 }

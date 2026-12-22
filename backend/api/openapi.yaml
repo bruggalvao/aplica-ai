@@ -52,6 +52,104 @@ paths:
             text/html:
               schema:
                 type: string
+  /v1/invites/check:
+    post:
+      tags: [Conta]
+      operationId: conferirConvite
+      summary: Diz para quem é o convite
+      description: |
+        Não precisa de login. Não gasta o convite.
+
+        O `convite` é o que vem depois de `#convite/` no link: o do convite ou, só no primeiro acesso, o
+        `DONO_CODIGO`. Ele vai no corpo, e nunca no endereço, para não ficar em log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [convite]
+              properties:
+                convite:
+                  $ref: '#/components/schemas/CodigoDoConvite'
+      responses:
+        '200':
+          description: O convite vale.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [email, primeiro_acesso]
+                properties:
+                  email:
+                    type: string
+                    description: O e-mail da conta que será criada.
+                    example: ana@exemplo.com
+                  primeiro_acesso:
+                    type: boolean
+                    description: Verdadeiro quando é o código do dono, e a conta criada será a dele.
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '410':
+          $ref: '#/components/responses/ConviteInvalido'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/LimiteDoConvite'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/accounts:
+    post:
+      tags: [Conta]
+      operationId: criarConta
+      summary: Cria a conta a partir de um convite
+      description: |
+        Não precisa de login. Cria a conta, gasta o convite e já entra: a resposta grava o cookie da sessão, que vale
+        7 dias, e encerra a sessão que este navegador tinha.
+
+        O e-mail é o do convite (ou o `DONO_EMAIL`, no primeiro acesso). Um e-mail mandado no corpo é ignorado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [convite, senha]
+              properties:
+                convite:
+                  $ref: '#/components/schemas/CodigoDoConvite'
+                senha:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 256
+                  description: Qualquer caractere vale, e ela é usada como foi digitada, com os espaços.
+      responses:
+        '201':
+          description: Conta criada e sessão aberta. O corpo é o mesmo de `GET /v1/account`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conta'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '410':
+          $ref: '#/components/responses/ConviteInvalido'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/LimiteDoConvite'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
   /v1/auth/discord:
     get:
       tags: [Login]
@@ -833,7 +931,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-fa_sessao
-      description: Gravado pelo login, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`.
+      description: Gravado pelo login e pela criação da conta, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`.
   headers:
     Location:
       description: Para onde o navegador vai.
@@ -851,15 +949,15 @@ components:
           format: uuid
         usuario:
           type: string
-          description: Nome de usuário no Discord.
+          description: Nome de usuário no Discord. Em conta criada por convite, é o e-mail.
           example: maria
         nome:
           type: string
-          description: Nome de exibição. Sem ele, é o nome de usuário.
+          description: Nome de exibição no Discord. Sem ele, é o nome de usuário. Em conta criada por convite, é o e-mail.
           example: Maria Silva
         foto_url:
           type: [string, 'null']
-          description: Nulo para quem não tem foto.
+          description: Nulo para quem não tem foto, o que inclui toda conta criada por convite.
         criada_em:
           type: string
           format: date-time
@@ -912,6 +1010,7 @@ components:
             - validacao_falhou
             - conflito
             - pedido_grande
+            - convite_invalido
         campos:
           type: array
           description: Os campos errados, quando o erro é de algum campo.
@@ -926,6 +1025,10 @@ components:
               mensagem:
                 type: string
                 description: Texto para mostrar à pessoa.
+    CodigoDoConvite:
+      type: string
+      description: O que vem depois de `#convite/` no link.
+      example: 8Qm1yT3bqLk0c2vQm9c7m1pQ3o0h2b9k5w4t6r8s0uA
     Etapa:
       type: string
       enum: [enviada, triagem, tecnica, final, oferta, recusada]
@@ -1230,6 +1333,18 @@ components:
             status: 401
             detail: Entre para continuar.
             codigo: sem_sessao
+    ConviteInvalido:
+      description: O convite não vale. A resposta é a mesma para usado, cancelado, substituído, vencido ou inventado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Gone
+            status: 410
+            detail: Este convite não vale mais. Peça um novo a quem convidou você.
+            codigo: convite_invalido
     MuitasTentativas:
       description: Dez logins recusados deste IP em 15 minutos. Bloqueia novas tentativas por 15 minutos.
       headers:
@@ -1247,6 +1362,29 @@ components:
             title: Too Many Requests
             status: 429
             detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
+            codigo: muitas_tentativas
+    LimiteDoConvite:
+      description: |
+        Nada foi gasto: o convite continua valendo. Espere o `Retry-After` e repita o pedido. Acontece em dois casos:
+
+        - Dez respostas `410` deste IP em 15 minutos, somando conferir convite e criar conta, bloqueiam as duas rotas
+          por 15 minutos, mesmo com um convite que vale. Este contador é separado do login.
+        - Só em criar conta: 4 senhas já estão sendo calculadas na API.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          required: true
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitas tentativas. Espere alguns minutos e tente de novo.
             codigo: muitas_tentativas
     OrigemRecusada:
       description: O navegador fez o pedido a partir de outro site.
