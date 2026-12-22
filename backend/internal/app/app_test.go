@@ -1,6 +1,8 @@
 package app_test
 
 import (
+	"crypto/sha256"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -110,4 +112,64 @@ func TestOwnerCodeFromTheConfigurationOpensTheFirstAccess(t *testing.T) {
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"primeiro_acesso":true`) {
 		t.Errorf("got %d %s", recorder.Code, recorder.Body)
 	}
+}
+
+// The whole first use through the real routes: the owner gets in, a guest gets in,
+// each one sees only their own applications, and leaving ends the access.
+func TestOwnerAndGuestUseTheAPIWithAccountsMadeFromALink(t *testing.T) {
+	const code, invite = "0123456789abcdef0123456789abcdef", "the-token-of-the-guest"
+	cfg := fakeConfig()
+	cfg.OwnerEmail, cfg.OwnerCode = "dona@exemplo.com", code
+	log := slog.New(slog.DiscardHandler)
+	pool := databasetest.New(t)
+	handler := servidor.Novo(log, app.Routes(cfg, pool, log)...).Handler
+
+	call := func(session []*http.Cookie, method, path, body string, want int) *http.Response {
+		t.Helper()
+		request := httptest.NewRequest(method, "http://localhost:8080"+path, strings.NewReader(body))
+		request.Header.Set("Idempotency-Key", "one-sending")
+		for _, cookie := range session {
+			request.AddCookie(cookie)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != want {
+			t.Fatalf("%s %s = %d, want %d: %s", method, path, recorder.Code, want, recorder.Body)
+		}
+		return recorder.Result()
+	}
+	text := func(response *http.Response) string {
+		t.Helper()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	create := func(value string) []*http.Cookie {
+		t.Helper()
+		body := `{"convite":"` + value + `","senha":"senha-boa-de-teste"}`
+		return call(nil, http.MethodPost, "/v1/accounts", body, http.StatusCreated).Cookies()
+	}
+
+	owner := create(code)
+	call(owner, http.MethodPost, "/v1/applications", `{"empresa":"Acme","cargo":"Dev","plataforma":"Gupy"}`, http.StatusCreated)
+
+	hash := sha256.Sum256([]byte(invite))
+	if _, err := pool.Exec(t.Context(), `INSERT INTO invite (email, token_hash, expires_at)
+		VALUES ('ana@x.com', $1, now() + interval '1 hour')`, hash[:]); err != nil {
+		t.Fatal(err)
+	}
+	guest := create(invite)
+	if seen := text(call(guest, http.MethodGet, "/v1/applications", "", http.StatusOK)); strings.Contains(seen, "Acme") {
+		t.Errorf("the guest sees what the owner saved: %s", seen)
+	}
+	if seen := text(call(owner, http.MethodGet, "/v1/applications", "", http.StatusOK)); !strings.Contains(seen, "Acme") {
+		t.Errorf("the owner does not see what they saved: %s", seen)
+	}
+	call(guest, http.MethodGet, "/v1/sessions", "", http.StatusOK)
+
+	call(guest, http.MethodPost, "/v1/auth/logout", "", http.StatusNoContent)
+	call(guest, http.MethodGet, "/v1/account", "", http.StatusUnauthorized)
+	call(owner, http.MethodGet, "/v1/account", "", http.StatusOK)
 }

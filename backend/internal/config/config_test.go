@@ -233,3 +233,12 @@ func TestWrongOwnerVariablesStopTheAPIWithoutBeingShown(t *testing.T) {
 		})
 	}
 }
+
+// 32 is the promise made in the README, and `openssl rand -hex 16` gives exactly that.
+func TestOwnerCodeOfExactlyThirtyTwoCharactersIsEnough(t *testing.T) {
+	code := strings.Repeat("a1", 16)
+	cfg, err := Carregar(ambiente(developmentWith(map[string]string{VarOwnerEmail: "dona@exemplo.com", VarOwnerCode: code})))
+	if err != nil || cfg.OwnerCode != code {
+		t.Errorf("a code of %d characters was refused: %v", len(code), err)
+	}
+}

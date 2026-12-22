@@ -522,3 +522,62 @@ func TestLogsNeverHoldThePasswordTheInviteTheCodeOrTheEmail(t *testing.T) {
 		}
 	}
 }
+
+// The link is read before the password is hashed, so it can die in between. Saving has to look again.
+func TestInviteThatDiesWhileTheAccountIsBeingSavedCreatesNothing(t *testing.T) {
+	for name, kill := range map[string]string{
+		"expired":   `UPDATE invite SET expires_at = now() - interval '1 second'`,
+		"cancelled": `DELETE FROM invite`,
+		"replaced":  `UPDATE invite SET token_hash = '\x00'`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			api := newAPI(t)
+			api.invite(t, "ana@x.com", inviteToken, time.Hour)
+			lock, err := api.pool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = lock.Rollback(t.Context()) })
+			// Reading stays free, so the request sees a live invite and stops only when it tries to spend it.
+			if _, err := lock.Exec(t.Context(), `LOCK TABLE invite IN SHARE MODE`); err != nil {
+				t.Fatal(err)
+			}
+
+			answer := make(chan *http.Response, 1)
+			b := api.browser(t)
+			go func() { answer <- b.create(inviteToken, goodSecret) }()
+			deadline := time.Now().Add(3 * time.Second)
+			for waiting := 0; waiting < 1; time.Sleep(10 * time.Millisecond) {
+				err := api.pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity
+					WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("the request never reached the database")
+				}
+			}
+			if _, err := lock.Exec(t.Context(), kill); err != nil {
+				t.Fatal(err)
+			}
+			if err := lock.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+
+			response := <-answer
+			if len(response.Cookies()) != 0 {
+				t.Error("a refused invite set a cookie")
+			}
+			wantProblem(t, response, http.StatusGone, "convite_invalido")
+			if accounts, sessions := api.count(t, "account"), api.count(t, "session"); accounts != 0 || sessions != 0 {
+				t.Errorf("%d accounts and %d sessions, want none", accounts, sessions)
+			}
+		})
+	}
+}
+
+// A dead link is refused before the password is looked at, so it can never cost a password hashing.
+func TestDeadLinkIsRefusedBeforeThePasswordIsLookedAt(t *testing.T) {
+	api := newAPI(t)
+	wantProblem(t, api.browser(t).create("never-generated", "short"), http.StatusGone, "convite_invalido")
+}
