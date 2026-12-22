@@ -144,3 +144,43 @@ func TestUndoingTheEmailMigrationRefusesToDeletePeople(t *testing.T) {
 		t.Error("the account is gone")
 	}
 }
+
+// The count of wrong passwords gets its own table, so nobody who already has an account is touched by it, going or coming.
+func TestLoginFailureMigrationLeavesAccountsAlone(t *testing.T) {
+	provider, db := migrationsAt(t, 4)
+	run(t, db, discordAccount)
+	run(t, db, `INSERT INTO account (email, password_hash, owner) VALUES ('ana@x.com', 'hash', true)`)
+	accounts := func() string {
+		t.Helper()
+		var all string
+		err := db.QueryRowContext(t.Context(), `SELECT string_agg(account::text, ';' ORDER BY id) FROM account`).Scan(&all)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	before := accounts()
+
+	if _, err := provider.UpTo(t.Context(), 5); err != nil {
+		t.Fatal(err)
+	}
+	// An email without an account is counted too, so the row is tied to no account.
+	run(t, db, `INSERT INTO login_failure (email_hash, failed_at) VALUES ('\x01', now())`)
+	if got := accounts(); got != before {
+		t.Errorf("the accounts changed going up: %s", got)
+	}
+
+	if _, err := provider.DownTo(t.Context(), 4); err != nil {
+		t.Fatal(err)
+	}
+	var left bool
+	if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('login_failure') IS NOT NULL`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left {
+		t.Error("the table is still there")
+	}
+	if got := accounts(); got != before {
+		t.Errorf("the accounts changed going down: %s", got)
+	}
+}

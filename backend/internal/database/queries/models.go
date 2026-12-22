@@ -66,6 +66,12 @@ type Invite struct {
 	ExpiresAt time.Time
 }
 
+type LoginFailure struct {
+	ID        int64
+	EmailHash []byte
+	FailedAt  time.Time
+}
+
 type Session struct {
 	ID        string
 	AccountID string
