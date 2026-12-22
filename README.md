@@ -43,10 +43,25 @@ A primeira vez demora alguns minutos. Depois:
 2. Para testar a conta com e-mail e senha, siga [Primeiro acesso](backend/README.md#primeiro-acesso) e use a página de testes da API em http://localhost:8080/docs.
 3. Para parar, aperte `Ctrl+C` e rode `docker compose down`. Os dados continuam guardados.
 
-Se alguma porta já estiver ocupada, troque o número no arquivo `.env`.
+Se alguma porta já estiver ocupada, troque o número no arquivo `.env`. Depois de editar o `.env`, pare (passo 3) e suba de novo: com o app ligado, a mudança não vale.
 
 > [!CAUTION]
-> Nunca envie para o GitHub o arquivo `.env` (senhas e códigos) nem a pasta `apply_automation/dados/` (currículo e dados pessoais).
+> Nunca envie para o GitHub o arquivo `.env` (senhas e códigos) nem a pasta `apply_automation/dados/` (currículo, dados pessoais e os logins do robô).
+
+### Ligado junto com o FastApply
+
+Os dois usam as mesmas portas. Para ter os dois ligados no mesmo computador, troque estas três linhas no `.env` do AplicaAi e suba de novo:
+
+```sh
+PORTAL_PORTA=5174
+API_PORTA=8081
+BANCO_PORTA=5433
+```
+
+O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API em http://localhost:8081/docs. Onde os outros guias citam 5173 ou 8080, use esses números.
+
+- **Login:** o navegador não separa o login por porta, então entrar em um desconecta você do outro. Para usar os dois ao mesmo tempo, abra um deles em uma janela anônima.
+- **Testes da API:** eles continuam procurando o banco na porta 5432, que é a do FastApply. Antes de rodá-los, defina `TESTE_BANCO_URL=postgres://fastapply:fastapply@127.0.0.1:5433/fastapply`.
 
 ## Para quem mexe no código
 
