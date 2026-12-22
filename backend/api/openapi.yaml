@@ -207,6 +207,54 @@ paths:
               $ref: '#/components/headers/Location'
         '429':
           $ref: '#/components/responses/MuitasTentativas'
+  /v1/auth/login:
+    post:
+      tags: [Login]
+      operationId: entrar
+      summary: Entra com e-mail e senha
+      description: |
+        Não precisa de login. A resposta grava o cookie da sessão, que vale 7 dias, e encerra a sessão que este
+        navegador tinha. As sessões em outros aparelhos continuam valendo.
+
+        O e-mail vale sem os espaços das pontas e sem diferença entre maiúsculas e minúsculas. E-mail sem conta e
+        senha errada recebem a mesma resposta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, senha]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  example: ana@exemplo.com
+                senha:
+                  type: string
+                  format: password
+                  description: Usada como foi digitada, com os espaços.
+      responses:
+        '200':
+          description: Sessão aberta. O corpo é o mesmo de `GET /v1/account`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conta'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/CredenciaisInvalidas'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/LimiteDoLogin'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
   /v1/auth/logout:
     post:
       tags: [Login]
@@ -1018,6 +1066,7 @@ components:
             - conflito
             - pedido_grande
             - convite_invalido
+            - credenciais_invalidas
         campos:
           type: array
           description: Os campos errados, quando o erro é de algum campo.
@@ -1369,6 +1418,36 @@ components:
             title: Too Many Requests
             status: 429
             detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
+            codigo: muitas_tentativas
+    CredenciaisInvalidas:
+      description: E-mail sem conta ou senha errada. A resposta é a mesma e não diz qual dos dois.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            detail: E-mail ou senha incorretos.
+            codigo: credenciais_invalidas
+    LimiteDoLogin:
+      description: Nada foi contado. 4 senhas já estão sendo calculadas na API. Espere o `Retry-After` e repita.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          required: true
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.
             codigo: muitas_tentativas
     LimiteDoConvite:
       description: |
