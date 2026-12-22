@@ -1,0 +1,103 @@
+# Ambiente de desenvolvimento: portal, API e banco.
+# Suba com `docker compose up --watch`. Os valores vêm do .env (copie o .env.example).
+name: fastapply
+
+services:
+  database:
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_USER: ${BANCO_USUARIO:-fastapply}
+      POSTGRES_PASSWORD: ${BANCO_SENHA:-fastapply}
+      POSTGRES_DB: ${BANCO_NOME:-fastapply}
+    ports:
+      - '127.0.0.1:${BANCO_PORTA:-5432}:5432'
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    environment:
+      API_ENDERECO: 0.0.0.0:8080
+      API_EM_CONTAINER: 'true'
+      API_AMBIENTE: desenvolvimento
+      API_NIVEL_LOG: ${API_NIVEL_LOG:-info}
+      API_URL_PUBLICA: http://localhost:${API_PORTA:-8080}
+      PORTAL_URL: http://localhost:${PORTAL_PORTA:-5173}
+      BANCO_URL: postgres://${BANCO_USUARIO:-fastapply}:${BANCO_SENHA:-fastapply}@database:5432/${BANCO_NOME:-fastapply}
+      DISCORD_FALSO: ${DISCORD_FALSO:-true}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_SERVIDOR_ID: ${DISCORD_SERVIDOR_ID:-1422738722134298766}
+    ports:
+      - '127.0.0.1:${API_PORTA:-8080}:8080'
+    volumes:
+      - go-cache:/root/.cache/go-build
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: on-failure
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/healthz']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 3m
+    develop:
+      watch:
+        - action: rebuild
+          path: ./backend/go.mod
+        - action: rebuild
+          path: ./backend/go.sum
+        - action: sync+restart
+          path: ./backend
+          target: /app
+          ignore:
+            - .env
+            - bin/
+
+  portal:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    environment:
+      API_PROXY_ALVO: http://api:8080
+    ports:
+      - '127.0.0.1:${PORTAL_PORTA:-5173}:5173'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:5173/']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 1m
+    develop:
+      watch:
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./frontend/package-lock.json
+        - action: sync+restart
+          path: ./frontend/vite.config.ts
+          target: /app/vite.config.ts
+        - action: sync
+          path: ./frontend/src
+          target: /app/src
+        - action: sync
+          path: ./frontend/public
+          target: /app/public
+        - action: sync
+          path: ./frontend/index.html
+          target: /app/index.html
+
+volumes:
+  database:
+  go-cache:

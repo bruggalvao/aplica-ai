@@ -1,0 +1,57 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      database:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: fastapply
+          POSTGRES_PASSWORD: fastapply
+          POSTGRES_DB: fastapply
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fastapply"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Compilar
+        run: go build ./...
+      - name: Analisar
+        run: go vet ./...
+      - name: Conferir lint e formatação
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          version: v2.16.0
+          working-directory: backend
+      - name: Testar
+        run: go test -race -cover ./...
+      - name: Verificar vulnerabilidades
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

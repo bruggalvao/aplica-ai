@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# `nav` dentro do container da tela do captcha (tela-captcha.sh), com o Chrome visível no DISPLAY :1.
+# Mesma interface do nav: nav-tela <servico> <comando do agent-browser...>. Roda via ssh no host AUTOAPPLY_SSH_HOST (padrão vps).
+# Ociosidade de 2 h (a ponte usa 5 min): o Chrome tem de seguir aberto até a pessoa abrir o link e resolver o captcha.
+set -euo pipefail
+args=$(printf '%q ' "$@")
+exec ssh -o BatchMode=yes "${AUTOAPPLY_SSH_HOST:-vps}" "docker exec -i -e DISPLAY=:1 -e AGENT_BROWSER_HEADED=1 -e AGENT_BROWSER_NO_XVFB=1 -e AGENT_BROWSER_IDLE_TIMEOUT_MS=7200000 -e NAV_ARGS_EXTRA=--start-maximized -e AGENT_BROWSER_IDLE_TIMEOUT_MS=7200000 captcha-tela sh /dados/flow/bin/nav $args"

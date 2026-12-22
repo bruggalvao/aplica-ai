@@ -1,0 +1,414 @@
+@import "tailwindcss";
+@import "@usefluid/motion/theme.css";
+
+/*
+  Tema do design v2 (design/fastapply.figcraft, coleção FastApply).
+  Cada variável do arquivo vira uma cor do Tailwind com o mesmo nome, trocando "/" por "-":
+  texto/principal -> text-texto-principal, superficie/cartao -> bg-superficie-cartao.
+  O valor de cada uma é light-dark(Claro, Escuro), e o tema escolhido decide qual vale.
+*/
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-superficie-fundo: var(--superficie-fundo);
+  --color-superficie-lateral: var(--superficie-lateral);
+  --color-superficie-cartao: var(--superficie-cartao);
+  --color-superficie-elevada: var(--superficie-elevada);
+  --color-superficie-divisor: var(--superficie-divisor);
+  --color-superficie-veu: var(--superficie-veu);
+  --color-texto-principal: var(--texto-principal);
+  --color-texto-apagado: var(--texto-apagado);
+  --color-texto-fraco: var(--texto-fraco);
+  --color-texto-suave: var(--texto-suave);
+  --color-texto-sobre-cor: var(--texto-sobre-cor);
+  --color-texto-sobre-cor-suave: var(--texto-sobre-cor-suave);
+  --color-texto-sobre-ciano-suave: var(--texto-sobre-ciano-suave);
+  --color-neutro-claro: var(--neutro-claro);
+  --color-neutro-branco: var(--neutro-branco);
+  --color-marca-ciano: var(--marca-ciano);
+  --color-marca-ciano-claro: var(--marca-ciano-claro);
+  --color-marca-ciano-medio: var(--marca-ciano-medio);
+  --color-marca-ciano-escuro: var(--marca-ciano-escuro);
+  --color-marca-ciano-profundo: var(--marca-ciano-profundo);
+  --color-marca-ciano-chip: var(--marca-ciano-chip);
+  --color-marca-ciano-vivo: var(--marca-ciano-vivo);
+  --color-marca-amarelo: var(--marca-amarelo);
+  --color-marca-violeta: var(--marca-violeta);
+  --color-marca-violeta-fundo: var(--marca-violeta-fundo);
+  --color-marca-lima: var(--marca-lima);
+  --color-marca-lima-fundo: var(--marca-lima-fundo);
+  --color-marca-rosa: var(--marca-rosa);
+  --color-marca-rosa-fundo: var(--marca-rosa-fundo);
+  --color-status-verde: var(--status-verde);
+  --color-status-verde-fundo: var(--status-verde-fundo);
+  --color-status-coral: var(--status-coral);
+  --color-etapa-enviada: var(--etapa-enviada);
+  --color-etapa-triagem: var(--etapa-triagem);
+  --color-etapa-tecnica: var(--etapa-tecnica);
+  --color-etapa-final: var(--etapa-final);
+  --color-etapa-oferta: var(--etapa-oferta);
+  --color-etapa-recusada: var(--etapa-recusada);
+
+  --radius-cartao: 24px;
+  --radius-bloco: 18px;
+  --radius-controle: 14px;
+  --spacing-tela: 40px;
+  --spacing-cartao: 24px;
+  --spacing-gap: 12px;
+
+  /* Nomes antigos, apontando para as cores novas. Saem quando a última tela migrar. */
+  --color-fundo: var(--superficie-fundo);
+  --color-cartao: var(--superficie-cartao);
+  --color-suave: var(--superficie-elevada);
+  --color-tinta: var(--texto-principal);
+  --color-apagado: var(--texto-apagado);
+  --color-linha: var(--superficie-divisor);
+  --color-marca: var(--marca-ciano);
+  --color-sol: var(--marca-amarelo);
+  --color-noite: var(--texto-sobre-cor);
+  --color-brasa: var(--status-coral);
+  --color-azul: var(--marca-ciano-claro);
+  --color-folha: var(--status-verde);
+}
+
+:root {
+  color-scheme: light dark;
+
+  --superficie-fundo: light-dark(#f3f3f0, #111111);
+  --superficie-lateral: light-dark(#ffffff, #0a0a0a);
+  --superficie-cartao: light-dark(#ffffff, #1c1c1c);
+  --superficie-elevada: light-dark(#ecece8, #262626);
+  --superficie-divisor: light-dark(#e2e2de, #2a2a2a);
+  --superficie-veu: light-dark(#11111173, #050505b8);
+  --texto-principal: light-dark(#111111, #f5f5f5);
+  --texto-apagado: light-dark(#5c5c5c, #a6a6a6);
+  --texto-fraco: light-dark(#676767, #969696);
+  --texto-suave: light-dark(#3a3a3a, #c4c4c4);
+  --texto-sobre-cor: #111111;
+  --texto-sobre-cor-suave: #3d3d3d;
+  --texto-sobre-ciano-suave: #0b3440;
+  --neutro-claro: light-dark(#ecece8, #f5f5f5);
+  --neutro-branco: #ffffff;
+  --marca-ciano: #00a9d5;
+  --marca-ciano-claro: #35c3e8;
+  --marca-ciano-medio: light-dark(#7fcbe2, #2a7088);
+  --marca-ciano-escuro: #0a8aaf;
+  --marca-ciano-profundo: light-dark(#d4eef6, #11353f);
+  --marca-ciano-chip: light-dark(#d9f1f8, #0d3440);
+  --marca-ciano-vivo: #00effb;
+  --marca-amarelo: #ffce00;
+  --marca-violeta: #ae9fff;
+  --marca-violeta-fundo: light-dark(#ece8ff, #241f3f);
+  --marca-lima: #c5f05a;
+  --marca-lima-fundo: light-dark(#eaf6d2, #26310f);
+  --marca-rosa: #ff85b0;
+  --marca-rosa-fundo: light-dark(#ffe4ed, #3d1b2a);
+  --status-verde: #58cf93;
+  --status-verde-fundo: light-dark(#ddf4e7, #13301f);
+  --status-coral: #ff7a5c;
+  --etapa-enviada: #86dbf2;
+  --etapa-triagem: #ffe066;
+  --etapa-tecnica: #c4b8ff;
+  --etapa-final: #ffb8d0;
+  --etapa-oferta: #cbf27a;
+  --etapa-recusada: light-dark(#bdbdbd, #4a4a4a);
+
+  /* Nomes antigos (usados em src/dominio/tipos.ts e nos componentes Fluid). */
+  --fundo: var(--superficie-fundo);
+  --cartao: var(--superficie-cartao);
+  --suave: var(--superficie-elevada);
+  --tinta: var(--texto-principal);
+  --apagado: var(--texto-apagado);
+  --linha: var(--superficie-divisor);
+  --marca: var(--marca-ciano);
+  --sol: var(--marca-amarelo);
+  --noite: var(--texto-sobre-cor);
+  --brasa: var(--status-coral);
+  --azul: var(--marca-ciano-claro);
+  --folha: var(--status-verde);
+
+  --fluid-accent: light-dark(#111111, #ffce00);
+  --fluid-on-accent: light-dark(#ffffff, #111111);
+  --fluid-surface: var(--superficie-cartao);
+  --fluid-surface-2: var(--superficie-elevada);
+  --fluid-text: var(--texto-principal);
+  --fluid-text-2: var(--texto-apagado);
+  --fluid-border: var(--superficie-divisor);
+  --fluid-focus: var(--marca-ciano-claro);
+  --fluid-radius: 14px;
+  --fluid-font: var(--font-sans);
+  --fluid-scrim: var(--superficie-veu);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body {
+    margin: 0;
+    background: var(--superficie-fundo);
+    color: var(--texto-principal);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--marca-ciano-claro);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--marca-amarelo);
+    color: var(--texto-sobre-cor);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--superficie-divisor) transparent;
+  }
+}
+
+/* Estilos de texto do design: Títulos/* em Outfit, Texto/* em Geist. Ex.: Títulos/Tela -> titulo-tela. */
+@utility titulo-display {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 68px;
+  line-height: normal;
+  letter-spacing: -2px;
+}
+@utility titulo-tela {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 44px;
+  line-height: normal;
+  letter-spacing: -1px;
+}
+@utility titulo-numero {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 40px;
+  line-height: normal;
+}
+@utility titulo-impacto {
+  font-family: var(--font-titulo);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 43px;
+}
+@utility titulo-destaque {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 36px;
+  line-height: normal;
+}
+@utility titulo-numero-medio {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: normal;
+}
+@utility titulo-hora {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: normal;
+}
+@utility titulo-marca {
+  font-family: var(--font-titulo);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: normal;
+}
+@utility titulo-card {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  font-size: 20px;
+  line-height: normal;
+}
+@utility texto-botao-grande {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: normal;
+}
+@utility texto-corpo {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: normal;
+}
+@utility texto-corpo-medio {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 15px;
+  line-height: normal;
+}
+@utility texto-corpo-forte {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: normal;
+}
+@utility texto-campo {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: normal;
+}
+@utility texto-rotulo {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: normal;
+}
+@utility texto-rotulo-medio {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: normal;
+}
+@utility texto-botao {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: normal;
+}
+@utility texto-legenda {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: normal;
+}
+@utility texto-legenda-media {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: normal;
+}
+@utility texto-detalhe {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: normal;
+}
+@utility texto-detalhe-medio {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: normal;
+}
+@utility texto-detalhe-forte {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: normal;
+}
+@utility texto-micro {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 11px;
+  line-height: normal;
+}
+@utility texto-micro-forte {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 11px;
+  line-height: normal;
+}
+@utility texto-selo {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 10px;
+  line-height: normal;
+  letter-spacing: 0.06em;
+}
+@utility sombra-flutuante {
+  box-shadow: 0 20px 60px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.7));
+}
+
+@utility cartao {
+  background: var(--superficie-cartao);
+  border-radius: 24px;
+}
+@utility tom-marca {
+  --fluid-accent: var(--marca-ciano);
+  --fluid-on-accent: var(--texto-sobre-cor);
+}
+@utility campo {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--superficie-elevada);
+  color: var(--texto-principal);
+  font-size: 16px;
+  &::placeholder {
+    color: var(--texto-apagado);
+  }
+}
+
+[cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+[cmdk-item][data-selected="true"] {
+  background: var(--superficie-elevada);
+}
+[cmdk-group-heading] {
+  padding: 12px 12px 6px;
+  font-size: 13px;
+  color: var(--texto-apagado);
+}
+
+#avisos {
+  position: fixed;
+  inset: 12px 0 auto;
+  width: 100%;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+#avisos > * {
+  pointer-events: auto;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

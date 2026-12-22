@@ -1,0 +1,74 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "frontend/**",
+      "apply_automation/**",
+      "!**/package-lock.json",
+      // Código de terceiros: fica igual ao original para facilitar a atualização.
+      "!frontend/src/componentes/fluid",
+      "!frontend/src/componentes/icones"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 160,
+    // Aceita LF e CRLF: no Windows, o git troca a quebra de linha ao baixar os arquivos.
+    "lineEnding": "auto"
+  },
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "assist": { "enabled": false },
+  "linter": {
+    "domains": { "react": "recommended" },
+    "rules": {
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "useExhaustiveDependencies": {
+          "level": "error",
+          // Dependência a mais é permitida: alguns efeitos rodam só porque a rota ou a conversa mudou.
+          "options": { "reportUnnecessaryDependencies": false }
+        }
+      },
+      "a11y": {
+        // Os papéis group e radiogroup são usados de propósito, com nome acessível, porque fieldset e radio não aceitam o visual do portal.
+        "useSemanticElements": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // No navegador quem acusa variável inexistente é o TypeScript. No robô, é esta regra.
+      "includes": ["apply_automation/**"],
+      "linter": { "rules": { "correctness": { "noUndeclaredVariables": "error" } } }
+    },
+    {
+      // A raiz sempre existe no index.html.
+      "includes": ["frontend/src/main.tsx"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    },
+    {
+      // O !important desliga as animações para quem pede menos movimento.
+      "includes": ["frontend/src/index.css"],
+      "linter": { "rules": { "complexity": { "noImportantStyles": "off" } } }
+    },
+    {
+      // O foco no primeiro campo é esperado ao abrir o modal.
+      "includes": ["frontend/src/componentes/FormularioNova.tsx"],
+      "linter": { "rules": { "a11y": { "noAutofocus": "off" } } }
+    },
+    {
+      // Só observam o que acontece nos filhos: mostrar a dica e aceitar arquivo arrastado, que também tem botão.
+      "includes": ["frontend/src/componentes/Dica.tsx", "frontend/src/telas/Perfil.tsx"],
+      "linter": { "rules": { "a11y": { "noStaticElementInteractions": "off" } } }
+    },
+    {
+      // O baralho recebe foco para funcionar com as setas do teclado.
+      "includes": ["frontend/src/telas/Fila.tsx"],
+      "linter": { "rules": { "a11y": { "noNoninteractiveTabindex": "off" } } }
+    }
+  ]
+}

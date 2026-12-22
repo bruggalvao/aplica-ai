@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#00a9d5" />
+    <script>
+      try {
+        const { tema } = JSON.parse(localStorage.getItem('fastapply:aparencia')) ?? {}
+        if (tema === 'light' || tema === 'dark') document.documentElement.dataset.theme = tema
+      } catch {}
+    </script>
+    <title>FastApply</title>
+    <link rel="icon" href="/assets/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+    <link rel="manifest" href="/assets/site.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Outfit:wght@500..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

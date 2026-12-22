@@ -1,0 +1,5 @@
+# Dados do usuário: nunca versionar
+dados/
+.env
+*.pdf
+node_modules/

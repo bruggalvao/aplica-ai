@@ -1,0 +1,141 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
+	"github.com/lucasmarujo/FastApply/backend/internal/discord"
+	"github.com/lucasmarujo/FastApply/backend/internal/problem"
+)
+
+const maxUserAgent = 300
+
+type sessionKey struct{}
+
+// current returns who is asking. It only works behind requireSession.
+func current(ctx context.Context) queries.FindSessionRow {
+	return ctx.Value(sessionKey{}).(queries.FindSessionRow)
+}
+
+func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
+	return noStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := a.cookies.get(r, sessionCookie)
+		if !ok {
+			refuseSession(w)
+			return
+		}
+		session, err := a.queries.FindSession(r.Context(), hashToken(token))
+		if errors.Is(err, pgx.ErrNoRows) {
+			refuseSession(w)
+			return
+		}
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
+	}))
+}
+
+// Protect guards a route of another package: it needs a live session and refuses changes from other websites.
+func (a *Auth) Protect(next func(w http.ResponseWriter, r *http.Request, accountID string)) http.Handler {
+	return a.sameSite(a.requireSession(func(w http.ResponseWriter, r *http.Request) {
+		next(w, r, current(r.Context()).AccountID)
+	}))
+}
+
+func refuseSession(w http.ResponseWriter) {
+	problem.Write(w, http.StatusUnauthorized, problem.NoSession, "Entre para continuar.")
+}
+
+func (a *Auth) fail(w http.ResponseWriter, r *http.Request, err error) {
+	a.log.ErrorContext(r.Context(), "o pedido falhou", "erro", err.Error())
+	problem.Write(w, http.StatusInternalServerError, problem.Internal, "Algo deu errado. Tente de novo em instantes.")
+}
+
+// openSession also ends the session this browser already had, which nobody could reach anymore.
+func (a *Auth) openSession(ctx context.Context, person discord.Person, userAgent, previousToken string) (string, error) {
+	token := newToken()
+	err := pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
+		q := a.queries.WithTx(tx)
+		accountID, err := q.SaveAccount(ctx, queries.SaveAccountParams{
+			DiscordID:   person.ID,
+			Username:    person.Username,
+			DisplayName: person.DisplayName,
+			Avatar:      person.Avatar,
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.DeleteExpiredSessions(ctx, accountID); err != nil {
+			return err
+		}
+		if previousToken != "" {
+			if err := q.DeleteSessionByToken(ctx, hashToken(previousToken)); err != nil {
+				return err
+			}
+		}
+		return q.CreateSession(ctx, queries.CreateSessionParams{
+			AccountID: accountID,
+			TokenHash: hashToken(token),
+			UserAgent: cleanUserAgent(userAgent),
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func newToken() string {
+	var raw [32]byte
+	_, _ = rand.Read(raw[:]) // never fails: the program stops if the system has no randomness
+	return base64.RawURLEncoding.EncodeToString(raw[:])
+}
+
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// PostgreSQL refuses text that is not valid UTF-8, and browsers may send any byte here.
+func cleanUserAgent(userAgent string) string {
+	if len(userAgent) > maxUserAgent {
+		userAgent = userAgent[:maxUserAgent]
+	}
+	return strings.ToValidUTF8(userAgent, "")
+}
+
+type accountResponse struct {
+	ID        string    `json:"id"`
+	Username  string    `json:"usuario"`
+	Name      string    `json:"nome"`
+	AvatarURL *string   `json:"foto_url"`
+	CreatedAt time.Time `json:"criada_em"`
+}
+
+func (a *Auth) account(w http.ResponseWriter, r *http.Request) {
+	session := current(r.Context())
+	writeJSON(w, accountResponse{
+		ID:        session.AccountID,
+		Username:  session.Username,
+		Name:      session.DisplayName,
+		AvatarURL: discord.AvatarURL(session.DiscordID, session.Avatar),
+		CreatedAt: session.CreatedAt.UTC(),
+	})
+}
+
+func writeJSON(w http.ResponseWriter, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(body)
+}

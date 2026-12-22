@@ -1,0 +1,79 @@
+# Um PR por pasta, toda segunda. Major vem separado, porque costuma quebrar.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    labels: [Frontend]
+    commit-message:
+      prefix: build(deps)
+    open-pull-requests-limit: 5
+    groups:
+      rotina:
+        patterns: ['*']
+        update-types: [minor, patch]
+      major:
+        patterns: ['*']
+        update-types: [major]
+
+  - package-ecosystem: npm
+    directory: /apply_automation
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    labels: [IA]
+    commit-message:
+      prefix: build(deps)
+    open-pull-requests-limit: 5
+    groups:
+      rotina:
+        patterns: ['*']
+        update-types: [minor, patch]
+      major:
+        patterns: ['*']
+        update-types: [major]
+
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    labels: [Backend]
+    commit-message:
+      prefix: build(deps)
+    open-pull-requests-limit: 5
+    groups:
+      rotina:
+        patterns: ['*']
+        update-types: [minor, patch]
+      major:
+        patterns: ['*']
+        update-types: [major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: America/Sao_Paulo
+    labels: [Devops]
+    commit-message:
+      prefix: build(deps)
+    open-pull-requests-limit: 5
+    groups:
+      rotina:
+        patterns: ['*']
+        update-types: [minor, patch]
+      major:
+        patterns: ['*']
+        update-types: [major]

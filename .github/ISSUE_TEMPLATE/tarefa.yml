@@ -1,0 +1,120 @@
+name: Tarefa
+description: Card de trabalho com contexto, escopo e critérios de aceite
+title: "[Squad] Verbo + resultado"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Siga o [padrão oficial dos cards](https://github.com/lucasmarujo/FastApply/blob/main/docs/cards.md) em toda issue do FastApply.
+        Troque `[Squad]` por `[IA]` para o robô, `[Frontend]` para o portal, `[Backend]` para a API ou `[Devops]` para tarefas gerais do projeto.
+        Use o mesmo nome sem colchetes no campo Squad, na label da issue e no Project.
+        **Não cole dados pessoais, senhas ou tokens:** este repositório é público.
+  - type: dropdown
+    id: squad
+    attributes:
+      label: Squad
+      options:
+        - IA
+        - Backend
+        - Frontend
+        - Devops
+    validations:
+      required: true
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options:
+        - Funcionalidade
+        - Melhoria
+        - Correção de bug
+        - Tarefa técnica
+        - Pesquisa
+    validations:
+      required: true
+  - type: dropdown
+    id: prioridade
+    attributes:
+      label: Prioridade
+      options:
+        - P0 - Urgente, para tudo
+        - P1 - Alta, é a próxima
+        - P2 - Normal
+        - P3 - Baixa, pode esperar
+      default: 2
+    validations:
+      required: true
+  - type: dropdown
+    id: tamanho
+    attributes:
+      label: Tamanho
+      description: Se for G, tente quebrar em cards menores.
+      options:
+        - P - até 1 dia
+        - M - de 2 a 3 dias
+        - G - mais de 3 dias
+    validations:
+      required: true
+  - type: textarea
+    id: contexto
+    attributes:
+      label: Contexto
+      description: Qual é o problema, quem sente e por que resolver agora. Se for bug, inclua os passos para repetir.
+    validations:
+      required: true
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      value: |
+        **Como** [quem usa],
+        **quero** [o que precisa],
+        **para** [o ganho que isso traz].
+    validations:
+      required: true
+  - type: textarea
+    id: escopo
+    attributes:
+      label: Escopo
+      value: |
+        **Entra**
+        - 
+
+        **Não entra**
+        - 
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de aceite
+      description: Cada item precisa dar para testar com sim ou não. Cubra o caminho feliz, o erro e os limites.
+      value: |
+        - [ ] **Caminho feliz:** dado [situação], quando [ação], então [resultado].
+        - [ ] **Erro:** dado [situação], quando [algo falha], então [o que a pessoa vê].
+        - [ ] **Limite:** dado [caso extremo], quando [ação], então [resultado].
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas técnicas
+      description: Arquivos, contrato da API, telas e decisões já tomadas.
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependências
+      description: Issues que precisam terminar antes, ou que esta destrava.
+      placeholder: "Bloqueada por #12. Destrava #15."
+  - type: textarea
+    id: pronto
+    attributes:
+      label: Definição de pronto
+      value: |
+        - [ ] Todos os critérios de aceite conferidos
+        - [ ] Testes novos cobrindo a mudança, e todos passando
+        - [ ] Documentação atualizada, se algo mudou para quem usa
+        - [ ] Sem dado pessoal, senha ou token no código e nos logs
+        - [ ] Código na `main`
+    validations:
+      required: true

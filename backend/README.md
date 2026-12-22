@@ -1,0 +1,145 @@
+# API do FastApply
+
+API em Go que guarda os dados e vai ligar o portal, o robô e o MCP.
+
+Hoje ela tem o login pelo Discord e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
+
+## Rodar
+
+O jeito mais simples é subir tudo com Docker, pela raiz do repositório: veja [Tudo com Docker](../README.md#tudo-com-docker). O passo a passo abaixo roda a API direto na sua máquina.
+
+Precisa do [Go](https://go.dev/dl/) e do [Docker](https://www.docker.com/products/docker-desktop/), que sobe o banco. A versão do Go está no `go.mod`, e o próprio Go baixa a certa se a sua for outra.
+
+Só na primeira vez, crie a configuração:
+
+```sh
+cd backend
+cp .env.example .env
+```
+
+Depois, suba o banco pela raiz do repositório e a API em `backend/`:
+
+```sh
+docker compose up -d --wait database
+cd backend
+go run ./cmd/api
+```
+
+As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/healthz: a resposta é `{"status":"ok"}`. Para parar a API, aperte `Ctrl+C`: ela termina os pedidos em andamento antes de sair.
+
+> Use sempre `localhost`, e não `127.0.0.1`: o cookie do login só vale no endereço em que ele começou.
+
+### Entrar
+
+1. Abra http://localhost:8080/v1/auth/discord.
+2. Escolha uma pessoa na página do **Discord de mentira**. Ele vem ligado no `.env.example`, para ninguém precisar de credencial.
+3. Você volta para o endereço do portal. Se o portal não estiver no ar, o navegador mostra um erro, mas o login já valeu.
+4. Abra http://localhost:8080/v1/account e veja a conta.
+
+### Ver as rotas
+
+Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rotas, respostas e erros. Depois de entrar, dá para testar as rotas ali mesmo. O contrato puro fica em http://localhost:8080/openapi.yaml.
+
+### Usar as candidaturas e as entrevistas
+
+Duas regras evitam perder dados. Quem chama a API precisa seguir as duas, nas candidaturas e nas entrevistas:
+
+- **Ao criar**, mande o cabeçalho `Idempotency-Key` com um código único por envio, como um UUID. Se a resposta não chegar, repita com o mesmo código e os mesmos dados: a API devolve o que já existe, sem criar outro.
+- **Ao mudar**, mande a `atualizadaEm` que está na tela: na candidatura, ao mudar etapa ou notas; na entrevista, ao remarcar ou cancelar. Se a resposta for 409, ela mudou em outro lugar: busque de novo antes de repetir.
+
+Uma entrevista guarda o `inicio` como instante, em milissegundos, e o `fuso` em que a pessoa marcou, com nome IANA, como `America/Sao_Paulo`. A consulta por período traz as entrevistas que tocam o período, sem as canceladas.
+
+### Entrar com o Discord de verdade
+
+1. Em https://discord.com/developers/applications, crie um aplicativo.
+2. Em **OAuth2 > Redirects**, adicione `http://localhost:8080/v1/auth/discord/callback`.
+3. No `.env`, mude `DISCORD_FALSO` para `false` e preencha `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET`.
+
+Só entra quem é membro do servidor em `DISCORD_SERVIDOR_ID`. Não precisa de bot. Quem hospeda a própria cópia usa o ID do próprio servidor.
+
+## Configuração
+
+A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvolver, e a variável do ambiente sempre vence. Nunca suba o `.env`.
+
+| Variável | Obrigatória | Para que serve |
+|---|---|---|
+| `API_ENDERECO` | Sim | Endereço e porta em que a API escuta, como `127.0.0.1:8080` |
+| `API_NIVEL_LOG` | Não | `debug`, `info`, `warn` ou `error`. O padrão é `info` |
+| `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao` |
+| `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |
+| `PORTAL_URL` | Sim | Endereço do portal, para onde a pessoa volta depois do login |
+| `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
+| `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0` |
+| `DISCORD_FALSO` | Não | `true` liga o Discord de mentira. Só funciona em desenvolvimento e em `localhost` |
+| `API_EM_CONTAINER` | Não | `true` deixa o Discord de mentira escutar em `0.0.0.0`, dentro do container. Só o `compose.yaml` da raiz usa, e ele abre a porta só em `127.0.0.1` |
+| `DISCORD_CLIENT_ID` | Sem o Discord de mentira | Identificação do aplicativo no Discord |
+| `DISCORD_CLIENT_SECRET` | Sem o Discord de mentira | Segredo do aplicativo |
+| `DISCORD_SERVIDOR_ID` | Sem o Discord de mentira | Servidor de que a pessoa precisa ser membro |
+
+Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
+
+`API_URL_PUBLICA` e `PORTAL_URL` precisam ter o mesmo nome de host. Em produção, precisam ser o mesmo endereço `https`: a hospedagem do portal repassa `/v1` para a API, e o endereço cadastrado no Discord é o do portal.
+
+### Bloqueio por tentativas
+
+Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele por 15 minutos. Contam código recusado pelo Discord e pessoa fora da comunidade. Quem já está logado continua usando. A contagem fica na memória: reiniciar a API zera.
+
+**Antes de publicar**, confira duas coisas:
+
+- **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras.
+- **Sem acesso direto à API por fora do portal.** Por ele, dá para inventar o `X-Forwarded-For` e escapar do bloqueio.
+
+## Pastas
+
+| Pasta | O que vai nela |
+|---|---|
+| `api/` | O contrato OpenAPI e a conferência dele nos testes |
+| `cmd/api/` | O começo do programa: lê a configuração e liga as peças |
+| `internal/app/` | Monta as rotas a partir da configuração |
+| `internal/application/` | Candidaturas: criar, listar, mudar de etapa, anotar e arquivar |
+| `internal/auth/` | Login, sessões e a proteção das rotas |
+| `internal/config/` | Leitura e conferência das variáveis de ambiente |
+| `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
+| `internal/discord/` | Conversa com o Discord, e o Discord de mentira |
+| `internal/interview/` | Entrevistas: marcar, remarcar, cancelar e consultar por período |
+| `internal/docs/` | A página do Swagger e o contrato publicado |
+| `internal/problem/` | Formato único de erro, o da RFC 9457 |
+| `internal/request/` | O que todo assunto repete: ler o corpo e a consulta, recusar e responder |
+| `internal/servidor/` | Servidor HTTP, rotas e registro dos pedidos |
+
+Cada assunto novo ganha a própria pasta em `internal/`, com os testes ao lado do código. Código novo e rotas são em inglês. Campos do JSON e mensagens para as pessoas são em português.
+
+### Mudar o banco
+
+1. Crie uma migração nova em `internal/database/migrations/`, com o próximo número. Nunca mude uma que já está na `main`.
+2. Escreva a consulta em `internal/database/queries/*.sql`.
+3. Gere o código Go com o [sqlc](https://sqlc.dev/). Os arquivos `.go` dessa pasta são gerados: não mude na mão.
+
+```sh
+docker run --rm -v "$(pwd):/src" -w /src sqlc/sqlc:1.31.1 generate
+```
+
+### Mudar uma rota
+
+Mude junto o `api/openapi.yaml`. Um teste falha se uma rota ou uma resposta não estiver nele.
+
+## Verificações
+
+Os testes usam um PostgreSQL de verdade: deixe o `docker compose up -d --wait database` da raiz rodando. Cada teste cria e apaga o próprio banco, sem mexer nos seus dados. Para usar outro servidor, defina `TESTE_BANCO_URL`.
+
+Instale o [golangci-lint v2.16.0](https://github.com/golangci/golangci-lint/releases/tag/v2.16.0), a mesma versão usada no GitHub. O detector de corrida exige CGO habilitado e um compilador C. Rode os comandos em `backend/`.
+
+| Comando | Faz |
+|---|---|
+| `go build ./...` | Compila e confere os tipos |
+| `go vet ./...` | Procura erros comuns |
+| `golangci-lint run ./...` | Confere erros ignorados e o estilo com gofumpt e goimports |
+| `golangci-lint fmt ./...` | Corrige a formatação e organiza os imports |
+| `go test -race -cover ./...` | Detecta corridas de dados e mostra a cobertura por pacote |
+| `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` | Procura vulnerabilidades conhecidas |
+
+O GitHub roda as verificações sem alterar arquivos em todo push na `main` e em todo PR que mexe em `backend/` ou no workflow da API.
+
+## Logs
+
+Saem em JSON, uma linha por evento. O registro de cada pedido guarda o modelo da rota, e não o endereço completo, para nenhum dado pessoal ou token parar no log. Login recusado registra só o motivo.

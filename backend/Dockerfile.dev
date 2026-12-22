@@ -1,0 +1,8 @@
+# Só para desenvolvimento: o compose.yaml da raiz usa esta imagem.
+FROM golang:1.27.5-alpine3.25
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+EXPOSE 8080
+CMD ["go", "run", "./cmd/api"]

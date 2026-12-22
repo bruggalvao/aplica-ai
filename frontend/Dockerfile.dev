@@ -1,0 +1,8 @@
+# Só para desenvolvimento: o compose.yaml da raiz usa esta imagem.
+FROM node:26.15.0-alpine3.25
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+EXPOSE 5173
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

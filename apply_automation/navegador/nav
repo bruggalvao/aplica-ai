@@ -1,0 +1,49 @@
+#!/bin/sh
+# agent-browser com perfil persistente do Chrome por serviço, sem as marcas de robô.
+# Uso: nav <servico> <comando do agent-browser...>   (ex.: nav flow open https://flow.google.com/)
+#   Saída residencial: serviço listado em $NAV_PERFIS/.saida-residencial (um por linha) sai pelo IP de casa do usuário
+#   (proxy socks5://saida:1055, container saida-residencial). NAV_SAIDA=0 desliga, NAV_SAIDA=1 força.
+#   Sessão: <servico>. Perfil: $NAV_PERFIS/<servico> (padrão /dados/perfis), chmod 700.
+#   Cookies, localStorage e logins ficam no perfil e sobrevivem ao close, ao tempo ocioso e ao restart.
+set -eu
+
+if [ $# -lt 2 ]; then
+  echo "uso: nav <servico> <comando do agent-browser...>" >&2
+  exit 2
+fi
+servico=$1
+shift
+case "$servico" in
+  ''|*[!a-z0-9-]*|-*) echo "nav: serviço inválido '$servico' (use só a-z, 0-9 e -)" >&2; exit 2 ;;
+esac
+
+base="${NAV_PERFIS:-/dados/perfis}"
+perfil="$base/$servico"
+if [ ! -d "$perfil" ]; then
+  mkdir -p "$perfil"
+  chmod 700 "$base" "$perfil"
+fi
+
+# Trava órfã (container reiniciado ou Chrome morto): sem Chrome usando o perfil, o Chrome
+# recusa abrir ("SingletonLock: File exists"). Só apaga se nenhum processo usa o perfil.
+if [ -e "$perfil/SingletonLock" ] || [ -L "$perfil/SingletonLock" ]; then
+  # A tela remota (tela-remota.sh, outro container) segura o perfil durante um login manual.
+  case "$(readlink "$perfil/SingletonLock" 2>/dev/null)" in
+    tela-remota-*) echo "nav: perfil '$servico' aberto na tela remota (login manual); tente depois" >&2; exit 3 ;;
+  esac
+  if ! pgrep -f -- "user-data-dir=$perfil( |$)" >/dev/null 2>&1; then
+    rm -f "$perfil/SingletonLock" "$perfil/SingletonCookie" "$perfil/SingletonSocket"
+  fi
+fi
+
+chromium="${AGENT_BROWSER_EXECUTABLE_PATH:-/usr/local/bin/chromium}"
+versao=$("$chromium" --version 2>/dev/null | grep -o '[0-9][0-9]*\.' | head -n 1 | tr -d .)
+versao=${versao:-155}
+
+export AGENT_BROWSER_ARGS="--no-sandbox,--disable-blink-features=AutomationControlled,--lang=pt-BR${NAV_ARGS_EXTRA:+,$NAV_ARGS_EXTRA}"
+export AGENT_BROWSER_USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$versao.0.0.0 Safari/537.36"
+proxy=
+if [ "${NAV_SAIDA:-}" = 1 ] || { [ "${NAV_SAIDA:-}" != 0 ] && grep -qx "$servico" "$base/.saida-residencial" 2>/dev/null; }; then
+  proxy="socks5://${NAV_SAIDA_PROXY:-saida:1055}"
+fi
+exec agent-browser --session "$servico" --profile "$perfil" ${proxy:+--proxy "$proxy"} "$@"

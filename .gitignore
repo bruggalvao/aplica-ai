@@ -1,0 +1,13 @@
+# Segredos: nunca versionar. Os exemplos ficam.
+.env
+.env.*
+!.env.example
+
+# Dados pessoais. Só a pasta do robô: frontend/src/dados/ tem dados de exemplo e é versionada.
+*.pdf
+/dados/
+/apply_automation/dados/
+
+# Gerados
+node_modules/
+dist/

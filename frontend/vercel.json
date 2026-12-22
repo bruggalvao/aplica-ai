@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "rewrites": [{ "source": "/v1/:path*", "destination": "https://api-production-fd20060f.up.railway.app/v1/:path*" }]
+}

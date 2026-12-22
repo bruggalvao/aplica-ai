@@ -1,0 +1,48 @@
+name: Repositório
+
+on:
+  push:
+    branches: [main]
+    paths: ['.gitignore', '**/.gitignore', '.github/workflows/repositorio.yml']
+  pull_request:
+    paths: ['.gitignore', '**/.gitignore', '.github/workflows/repositorio.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repositorio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gitignore:
+    name: Conferir o .gitignore
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Segredos e dados pessoais ficam de fora
+        run: |
+          falhou=0
+          for f in .env x/.env.local apply_automation/.env curriculo.pdf apply_automation/curriculo/saida.pdf \
+                   dados/a.json apply_automation/dados/a.json node_modules/a frontend/dist/a; do
+            git check-ignore -q --no-index "$f" || { echo "::error::$f deveria estar ignorado"; falhou=1; }
+          done
+          exit $falhou
+      - name: Exemplos continuam versionados
+        run: |
+          falhou=0
+          for f in .env.example backend/.env.example apply_automation/.env.example frontend/src/dados/novo.ts; do
+            ! git check-ignore -q --no-index "$f" || { echo "::error::$f não pode estar ignorado"; falhou=1; }
+          done
+          exit $falhou
+      - name: Nenhum arquivo versionado fica escondido
+        run: |
+          escondidos=$(git ls-files -ci --exclude-standard)
+          if [ -n "$escondidos" ]; then
+            echo "::error::Arquivos versionados que o .gitignore esconde:"
+            echo "$escondidos"
+            exit 1
+          fi
