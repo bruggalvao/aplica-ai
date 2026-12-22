@@ -62,6 +62,7 @@ O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API 
 
 - **Login:** o navegador não separa o login por porta, então entrar em um desconecta você do outro. Para usar os dois ao mesmo tempo, abra um deles em uma janela anônima.
 - **Testes da API:** eles continuam procurando o banco na porta 5432, que é a do FastApply. Antes de rodá-los, defina `TESTE_BANCO_URL=postgres://fastapply:fastapply@127.0.0.1:5433/fastapply`.
+- **API fora do Docker:** antes de rodá-la, troque 5432 por 5433 em `BANCO_URL` no `backend/.env`. Sem isso, ela liga no banco do FastApply e altera as tabelas dele, mesmo que depois pare porque a porta está ocupada. Nesse arquivo, mude também `API_ENDERECO=127.0.0.1:8081`, `API_URL_PUBLICA=http://localhost:8081` e `PORTAL_URL=http://localhost:5174`.
 
 ## Para quem mexe no código
 
