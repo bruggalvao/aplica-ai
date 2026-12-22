@@ -2,8 +2,11 @@ package auth
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
@@ -20,6 +23,8 @@ const (
 	argonLanes  = 1
 	saltBytes   = 16
 	keyBytes    = 32
+	// A stored key shorter than this was cut, and would be too easy to hit by chance.
+	minKeyBytes = 16
 
 	// Each hash holds 19 MiB while it runs, so this caps what a burst of requests can take from the process.
 	maxHashing = 4
@@ -66,6 +71,38 @@ func hashPassword(password string) string {
 	var salt [saltBytes]byte
 	_, _ = rand.Read(salt[:]) // never fails: the program stops if the system has no randomness
 	key := argon2.IDKey([]byte(password), salt[:], argonPasses, argonMemory, argonLanes, keyBytes)
+	return encodePassword(salt[:], key)
+}
+
+func encodePassword(salt, key []byte) string {
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonPasses, argonLanes,
-		base64.RawStdEncoding.EncodeToString(salt[:]), base64.RawStdEncoding.EncodeToString(key))
+		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key))
+}
+
+// noPassword has the current cost and a key no password produces. Writing it computes nothing.
+var noPassword = encodePassword(make([]byte, saltBytes), make([]byte, keyBytes))
+
+var errStoredPassword = errors.New("auth: the stored password hash cannot be read")
+
+// passwordMatches computes password with the salt and the cost written in stored, and compares in constant time.
+func passwordMatches(stored, password string) (bool, error) {
+	parts := strings.Split(stored, "$")
+	if len(parts) != 6 || parts[0] != "" || parts[1] != "argon2id" || parts[2] != fmt.Sprintf("v=%d", argon2.Version) {
+		return false, errStoredPassword
+	}
+	var memory, passes uint32
+	var lanes uint8
+	const cost = "m=%d,t=%d,p=%d"
+	// Writing the numbers back refuses anything left over after them. Argon2 panics on zero passes or lanes.
+	if _, err := fmt.Sscanf(parts[3], cost, &memory, &passes, &lanes); err != nil ||
+		fmt.Sprintf(cost, memory, passes, lanes) != parts[3] || passes == 0 || lanes == 0 {
+		return false, errStoredPassword
+	}
+	salt, saltErr := base64.RawStdEncoding.DecodeString(parts[4])
+	key, keyErr := base64.RawStdEncoding.DecodeString(parts[5])
+	if saltErr != nil || keyErr != nil || len(key) < minKeyBytes {
+		return false, errStoredPassword
+	}
+	computed := argon2.IDKey([]byte(password), salt, passes, memory, lanes, uint32(len(key)))
+	return subtle.ConstantTimeCompare(computed, key) == 1, nil
 }
