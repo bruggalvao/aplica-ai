@@ -126,7 +126,7 @@ A regra que segura o desenho: **tudo passa pela API**. Portal e MCP não acessam
 
 ### Login e segurança
 
-**No FastApply, a pessoa entra só com o Discord**, e só quem é membro do servidor da Acelera Dev. Não há cadastro nem senha. Quem hospeda a própria cópia escolhe o servidor. A sessão dura 7 dias: quem sai do servidor perde o acesso em até 7 dias.
+**No FastApply, a pessoa entra só com o Discord**, e só quem é membro do servidor da Acelera Dev. Não há cadastro nem senha. Quem hospeda a própria cópia escolhe o servidor. A sessão acaba depois de 30 dias sem uso: quem sai do servidor do Discord continua conectado enquanto usar o app, até esse login sair.
 
 O login nas plataformas fica guardado como **sessão (cookie ou token JWT), sempre com criptografia**.
 
