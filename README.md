@@ -96,7 +96,16 @@ Abra o endereço que aparecer no terminal (normalmente http://localhost:5173). O
 |---|---|
 | `npm run dev` | Sobe o portal e atualiza a tela a cada mudança |
 | `npm test` | Roda os testes |
+| `npm run test:e2e` | Abre o portal num navegador de verdade e confere se a tela inicial aparece |
 | `npm run build` | Confere os tipos e gera a versão final em `dist/` |
+
+O teste de tela não precisa da API, do Go nem do Docker. Na primeira vez, e quando o Playwright for atualizado, baixe o navegador dele com `npx playwright install chromium` (no Linux, acrescente `--with-deps`). O comando liga o portal na porta 4180 e desliga no final. Para testar um endereço que já está no ar, informe `E2E_URL`:
+
+```sh
+E2E_URL=https://exemplo.com npm run test:e2e
+```
+
+No PowerShell: `$env:E2E_URL = 'https://exemplo.com'; npm run test:e2e`.
 
 As verificações de código estão em [Como contribuir](#verificações).
 
