@@ -89,10 +89,11 @@ func (a *Auth) Routes() []servidor.Route {
 		{Pattern: "POST /v1/auth/login", Handler: noStore(a.sameSite(http.HandlerFunc(a.passwordLogin)))},
 		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.attempts, blockedLogin, a.start)},
 		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.attempts, blockedLogin, a.callback)},
+		// Not useSession: a renewed cookie in the same answer could give back the one that leaving erases.
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
-		{Pattern: "GET /v1/account", Handler: a.requireSession(a.account)},
-		{Pattern: "GET /v1/sessions", Handler: a.requireSession(a.listSessions)},
-		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.requireSession(a.endSession))},
+		{Pattern: "GET /v1/account", Handler: a.useSession(a.account)},
+		{Pattern: "GET /v1/sessions", Handler: a.useSession(a.listSessions)},
+		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.useSession(a.endSession))},
 	}
 }
 

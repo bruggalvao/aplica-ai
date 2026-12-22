@@ -5,10 +5,15 @@ ON CONFLICT (discord_id) DO UPDATE
 SET username = EXCLUDED.username, display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar
 RETURNING id;
 
--- The lifetime is fixed on purpose: membership is only checked at login, so using a session must not extend it.
 -- name: CreateSession :exec
 INSERT INTO session (account_id, token_hash, user_agent, expires_at)
-VALUES ($1, $2, $3, now() + interval '168 hours');
+VALUES (@account_id, @token_hash, @user_agent, now() + make_interval(secs => @lifetime_seconds::float8));
+
+-- Only a live session is extended, so one that ended never comes back.
+-- name: RenewSession :execrows
+UPDATE session SET expires_at = now() + make_interval(secs => @lifetime_seconds::float8)
+WHERE id = @id AND expires_at > now()
+  AND expires_at <= now() + make_interval(secs => @renew_below_seconds::float8);
 
 -- name: DeleteExpiredSessions :exec
 DELETE FROM session WHERE account_id = $1 AND expires_at <= now();
@@ -31,10 +36,11 @@ DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now();
 SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
     COALESCE(account.username, account.email)::text AS username,
     COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at, account.email, account.owner
+    account.avatar, account.created_at, account.email, account.owner,
+    (session.expires_at <= now() + make_interval(secs => @renew_below_seconds::float8))::boolean AS renewal_due
 FROM session
 JOIN account ON account.id = session.account_id
-WHERE session.token_hash = $1 AND session.expires_at > now();
+WHERE session.token_hash = @token_hash AND session.expires_at > now();
 
 -- The database clock decides if an invite is still alive.
 -- name: FindLiveInvite :one

@@ -110,7 +110,7 @@ paths:
       summary: Cria a conta a partir de um convite
       description: |
         Não precisa de login. Cria a conta, gasta o convite e já entra: a resposta grava o cookie da sessão, que vale
-        7 dias, e encerra a sessão que este navegador tinha.
+        30 dias depois do último uso, e encerra a sessão que este navegador tinha.
 
         O e-mail é o do convite (ou o `DONO_EMAIL`, no primeiro acesso). Um e-mail mandado no corpo é ignorado.
       requestBody:
@@ -170,7 +170,7 @@ paths:
       operationId: concluirLogin
       summary: Recebe a volta do Discord
       description: |
-        Quem chama é o Discord. Com a pessoa confirmada, cria a sessão de 7 dias e volta ao portal.
+        Quem chama é o Discord. Com a pessoa confirmada, cria a sessão de 30 dias e volta ao portal.
 
         Sem sucesso, volta ao portal com `?erro_login=<código>`:
 
@@ -213,8 +213,8 @@ paths:
       operationId: entrar
       summary: Entra com e-mail e senha
       description: |
-        Não precisa de login. A resposta grava o cookie da sessão, que vale 7 dias, e encerra a sessão que este
-        navegador tinha. As sessões em outros aparelhos continuam valendo.
+        Não precisa de login. A resposta grava o cookie da sessão, que vale 30 dias depois do último uso, e encerra a
+        sessão que este navegador tinha. As sessões em outros aparelhos continuam valendo.
 
         O e-mail vale sem os espaços das pontas e sem diferença entre maiúsculas e minúsculas. E-mail sem conta e
         senha errada recebem a mesma resposta.
@@ -979,7 +979,9 @@ components:
       type: apiKey
       in: cookie
       name: __Host-fa_sessao
-      description: Gravado pelo login e pela criação da conta, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`.
+      description: |
+        Gravado pelo login e pela criação da conta, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`. Qualquer resposta
+        a um pedido com sessão, menos a de sair, pode gravar o cookie de novo: o mesmo valor, por mais 30 dias.
   headers:
     Location:
       description: Para onde o navegador vai.
@@ -1034,7 +1036,7 @@ components:
         expira_em:
           type: string
           format: date-time
-          description: 7 dias depois do login. Usar a sessão não aumenta o prazo.
+          description: 30 dias depois do último uso. O prazo é renovado no máximo uma vez por hora.
         atual:
           type: boolean
           description: Verdadeiro só na sessão que fez este pedido.

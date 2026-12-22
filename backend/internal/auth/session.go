@@ -18,7 +18,11 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 )
 
-const maxUserAgent = 300
+const (
+	maxUserAgent = 300
+	// A session with this much left, or less, is due to start its lifetime again.
+	renewBelow = sessionLifetime - sessionRenewInterval
+)
 
 type sessionKey struct{}
 
@@ -34,7 +38,10 @@ func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
 			refuseSession(w)
 			return
 		}
-		session, err := a.queries.FindSession(r.Context(), hashToken(token))
+		session, err := a.queries.FindSession(r.Context(), queries.FindSessionParams{
+			TokenHash:         hashToken(token),
+			RenewBelowSeconds: renewBelow.Seconds(),
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			refuseSession(w)
 			return
@@ -47,9 +54,39 @@ func (a *Auth) requireSession(next http.HandlerFunc) http.Handler {
 	}))
 }
 
+// useSession is requireSession for the routes where asking counts as using the app, which renews the session.
+func (a *Auth) useSession(next http.HandlerFunc) http.Handler {
+	return a.requireSession(func(w http.ResponseWriter, r *http.Request) {
+		a.renewSession(w, r)
+		next(w, r)
+	})
+}
+
+// renewSession never fails the request: the session is still alive, and the next use tries again.
+func (a *Auth) renewSession(w http.ResponseWriter, r *http.Request) {
+	session := current(r.Context())
+	if !session.RenewalDue {
+		return
+	}
+	renewed, err := a.queries.RenewSession(r.Context(), queries.RenewSessionParams{
+		ID:                session.SessionID,
+		LifetimeSeconds:   sessionLifetime.Seconds(),
+		RenewBelowSeconds: renewBelow.Seconds(),
+	})
+	if err != nil {
+		a.log.ErrorContext(r.Context(), "a sessão não foi renovada", "erro", err.Error())
+		return
+	}
+	// Zero rows: another request renewed it first, or it has just ended.
+	if renewed == 1 {
+		token, _ := a.cookies.get(r, sessionCookie)
+		a.cookies.set(w, sessionCookie, token, sessionLifetime)
+	}
+}
+
 // Protect guards a route of another package: it needs a live session and refuses changes from other websites.
 func (a *Auth) Protect(next func(w http.ResponseWriter, r *http.Request, accountID string)) http.Handler {
-	return a.sameSite(a.requireSession(func(w http.ResponseWriter, r *http.Request) {
+	return a.sameSite(a.useSession(func(w http.ResponseWriter, r *http.Request) {
 		next(w, r, current(r.Context()).AccountID)
 	}))
 }
@@ -98,9 +135,10 @@ func startSession(ctx context.Context, q *queries.Queries, accountID, userAgent,
 	}
 	token := newToken()
 	err := q.CreateSession(ctx, queries.CreateSessionParams{
-		AccountID: accountID,
-		TokenHash: hashToken(token),
-		UserAgent: cleanUserAgent(userAgent),
+		AccountID:       accountID,
+		TokenHash:       hashToken(token),
+		UserAgent:       cleanUserAgent(userAgent),
+		LifetimeSeconds: sessionLifetime.Seconds(),
 	})
 	return token, err
 }

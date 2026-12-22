@@ -65,18 +65,23 @@ func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (C
 
 const createSession = `-- name: CreateSession :exec
 INSERT INTO session (account_id, token_hash, user_agent, expires_at)
-VALUES ($1, $2, $3, now() + interval '168 hours')
+VALUES ($1, $2, $3, now() + make_interval(secs => $4::float8))
 `
 
 type CreateSessionParams struct {
-	AccountID string
-	TokenHash []byte
-	UserAgent string
+	AccountID       string
+	TokenHash       []byte
+	UserAgent       string
+	LifetimeSeconds float64
 }
 
-// The lifetime is fixed on purpose: membership is only checked at login, so using a session must not extend it.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
-	_, err := q.db.Exec(ctx, createSession, arg.AccountID, arg.TokenHash, arg.UserAgent)
+	_, err := q.db.Exec(ctx, createSession,
+		arg.AccountID,
+		arg.TokenHash,
+		arg.UserAgent,
+		arg.LifetimeSeconds,
+	)
 	return err
 }
 
@@ -181,11 +186,17 @@ const findSession = `-- name: FindSession :one
 SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
     COALESCE(account.username, account.email)::text AS username,
     COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at, account.email, account.owner
+    account.avatar, account.created_at, account.email, account.owner,
+    (session.expires_at <= now() + make_interval(secs => $1::float8))::boolean AS renewal_due
 FROM session
 JOIN account ON account.id = session.account_id
-WHERE session.token_hash = $1 AND session.expires_at > now()
+WHERE session.token_hash = $2 AND session.expires_at > now()
 `
+
+type FindSessionParams struct {
+	RenewBelowSeconds float64
+	TokenHash         []byte
+}
 
 type FindSessionRow struct {
 	SessionID   string
@@ -197,11 +208,12 @@ type FindSessionRow struct {
 	CreatedAt   time.Time
 	Email       *string
 	Owner       bool
+	RenewalDue  bool
 }
 
 // An account made from an invite has no Discord profile, so its email stands in for both names.
-func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessionRow, error) {
-	row := q.db.QueryRow(ctx, findSession, tokenHash)
+func (q *Queries) FindSession(ctx context.Context, arg FindSessionParams) (FindSessionRow, error) {
+	row := q.db.QueryRow(ctx, findSession, arg.RenewBelowSeconds, arg.TokenHash)
 	var i FindSessionRow
 	err := row.Scan(
 		&i.SessionID,
@@ -213,6 +225,7 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.CreatedAt,
 		&i.Email,
 		&i.Owner,
+		&i.RenewalDue,
 	)
 	return i, err
 }
@@ -275,6 +288,27 @@ SELECT pg_advisory_xact_lock($1::bigint)
 func (q *Queries) LockLoginEmail(ctx context.Context, key int64) error {
 	_, err := q.db.Exec(ctx, lockLoginEmail, key)
 	return err
+}
+
+const renewSession = `-- name: RenewSession :execrows
+UPDATE session SET expires_at = now() + make_interval(secs => $1::float8)
+WHERE id = $2 AND expires_at > now()
+  AND expires_at <= now() + make_interval(secs => $3::float8)
+`
+
+type RenewSessionParams struct {
+	LifetimeSeconds   float64
+	ID                string
+	RenewBelowSeconds float64
+}
+
+// Only a live session is extended, so one that ended never comes back.
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renewSession, arg.LifetimeSeconds, arg.ID, arg.RenewBelowSeconds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const saveAccount = `-- name: SaveAccount :one
