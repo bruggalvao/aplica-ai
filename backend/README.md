@@ -48,10 +48,11 @@ Serve para criar a conta do dono, a primeira do portal, sem convite.
 
 2. No `.env`, preencha `DONO_EMAIL` com o seu e-mail e `DONO_CODIGO` com o código. Com o Docker da raiz, é o `.env` da raiz; rodando direto, é o `backend/.env`.
 3. Suba a API e abra `<endereço do portal>/#convite/<código>`.
+4. Com a conta criada, apague `DONO_CODIGO` e `DONO_EMAIL` da configuração (o `.env` ou as variáveis do servidor) e reinicie a API. Apague os dois: com um só, ela não sobe. O código não vale enquanto o dono existe, mas, se essa conta for apagada, um código que ficou na configuração volta a valer.
 
 A tela de criar a conta ainda não existe: ela chega na tarefa APAI-10. Até lá, teste pelo Swagger, em http://localhost:8080/docs, com `POST /v1/accounts`, mandando o código em `convite` e a senha em `senha`. A senha precisa ter de 8 a 256 caracteres.
 
-O código para de funcionar assim que o dono existe. O login com essa senha também ainda não existe (APAI-7): a criação da conta já entra, por 7 dias.
+O login com essa senha também ainda não existe (APAI-7): a criação da conta já entra, por 7 dias.
 
 ### Ver as rotas
 
