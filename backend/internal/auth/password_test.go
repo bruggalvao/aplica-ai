@@ -84,3 +84,15 @@ func TestStandInHashHasTheCurrentCostAndMatchesNothing(t *testing.T) {
 		t.Fatalf("matches: %v, err: %v, want no match and no error", matches, err)
 	}
 }
+
+// The shortest key that is still read: one byte more of demand would refuse a record that is whole.
+func TestShortestAcceptedKeyStillMatches(t *testing.T) {
+	salt := []byte("0123456789abcdef")
+	key := argon2.IDKey([]byte("senha antiga"), salt, 2, 19*1024, 1, 16)
+	stored := fmt.Sprintf("$argon2id$v=19$m=19456,t=2,p=1$%s$%s",
+		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key))
+
+	if matches, err := passwordMatches(stored, "senha antiga"); err != nil || !matches {
+		t.Fatalf("matches: %v, err: %v, want a match", matches, err)
+	}
+}

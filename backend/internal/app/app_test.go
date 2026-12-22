@@ -171,5 +171,19 @@ func TestOwnerAndGuestUseTheAPIWithAccountsMadeFromALink(t *testing.T) {
 
 	call(guest, http.MethodPost, "/v1/auth/logout", "", http.StatusNoContent)
 	call(guest, http.MethodGet, "/v1/account", "", http.StatusUnauthorized)
-	call(owner, http.MethodGet, "/v1/account", "", http.StatusOK)
+
+	// Coming back: the guest logs in with email and password and finds their own account again.
+	login := `{"email":"ana@x.com","senha":"senha-boa-de-teste"}`
+	back := call(nil, http.MethodPost, "/v1/auth/login", login, http.StatusOK).Cookies()
+	got := text(call(back, http.MethodGet, "/v1/account", "", http.StatusOK))
+	if !strings.Contains(got, `"email":"ana@x.com"`) || !strings.Contains(got, `"dono":false`) {
+		t.Errorf("the guest is told %s", got)
+	}
+	if seen := text(call(back, http.MethodGet, "/v1/applications", "", http.StatusOK)); strings.Contains(seen, "Acme") {
+		t.Errorf("after logging in, the guest sees what the owner saved: %s", seen)
+	}
+	got = text(call(owner, http.MethodGet, "/v1/account", "", http.StatusOK))
+	if !strings.Contains(got, `"email":"dona@exemplo.com"`) || !strings.Contains(got, `"dono":true`) {
+		t.Errorf("the owner is told %s", got)
+	}
 }
