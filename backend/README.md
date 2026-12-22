@@ -1,8 +1,8 @@
-# API do FastApply
+# API do AplicaAi
 
-API em Go que guarda os dados e vai ligar o portal, o robô e o MCP.
+API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela tem o login pelo Discord, cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
+Hoje ela tem o login pelo Discord, cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -161,6 +161,8 @@ Instale o [golangci-lint v2.16.0](https://github.com/golangci/golangci-lint/rele
 | `golangci-lint fmt ./...` | Corrige a formatação e organiza os imports |
 | `go test -race -cover ./...` | Detecta corridas de dados e mostra a cobertura por pacote |
 | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` | Procura vulnerabilidades conhecidas |
+
+Dois testes guardam o desempenho das consultas de candidaturas e de entrevistas com 40.000 linhas: `go test -v -run 'Indexes|PeriodReads' ./internal/database/queries`. Eles falham se uma consulta voltar a ler a tabela inteira.
 
 O GitHub roda as verificações sem alterar arquivos em todo push na `main` e em todo PR que mexe em `backend/` ou no workflow da API.
 
