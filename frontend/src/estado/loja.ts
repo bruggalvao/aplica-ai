@@ -35,7 +35,7 @@ type Loja = {
 
 const PERFIL_EXEMPLO: Perfil = { nome: 'Alex Moreira', cargo: 'Software Engineer', tex: TEX_EXEMPLO }
 
-function lerPerfil(): Perfil {
+export function lerPerfil(): Perfil {
   try {
     const salvo: unknown = JSON.parse(localStorage.getItem(CHAVE_PERFIL) ?? 'null')
     if (typeof salvo !== 'object' || salvo === null) return PERFIL_EXEMPLO

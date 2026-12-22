@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useAparencia, useTema } from '@/estado/aparencia'
 import { useLoja } from '@/estado/loja'
 import { irPara } from '@/estado/rota'
-import { useSessao } from '@/estado/sessao'
+import { FALHA_AO_SAIR, useSessao } from '@/estado/sessao'
 import { cn } from '@/lib/cn'
 import { Avatar } from './ui/Avatar'
 import { ItemMenu } from './ui/ItemMenu'
@@ -13,7 +13,10 @@ import { ItemMenu } from './ui/ItemMenu'
 export function usePessoa() {
   const conta = useSessao((s) => s.conta)
   const nomePerfil = useLoja((s) => s.perfil.nome)
-  return { nome: conta?.nome || nomePerfil, usuario: conta?.usuario ?? null, foto: conta?.foto_url ?? null }
+  const nome = conta?.nome || nomePerfil
+  // Na conta por e-mail, usuário e nome são o mesmo texto: aparece uma vez só.
+  const usuario = conta && conta.usuario !== nome ? conta.usuario : null
+  return { nome, usuario, foto: conta?.foto_url ?? null }
 }
 
 type Props = { posicao: 'acima' | 'abaixo'; className?: string; gatilho: (aberto: boolean) => ReactNode; rotulo: string }
@@ -25,6 +28,7 @@ export function MenuConta({ posicao, className, gatilho, rotulo }: Props) {
   const menu = useId()
   const pessoa = usePessoa()
   const sair = useSessao((s) => s.sair)
+  const avisar = useLoja((s) => s.avisar)
   const escuro = useTema() === 'dark'
   const mudarTema = useAparencia((s) => s.mudarTema)
 
@@ -82,7 +86,7 @@ export function MenuConta({ posicao, className, gatilho, rotulo }: Props) {
               <Avatar nome={pessoa.nome} foto={pessoa.foto} className="bg-superficie-cartao" />
               <div className="min-w-0">
                 <p className="truncate text-texto-principal texto-corpo-forte">{pessoa.nome}</p>
-                {pessoa.usuario && <p className="truncate text-texto-apagado texto-detalhe">{pessoa.usuario} no Discord</p>}
+                {pessoa.usuario && <p className="truncate text-texto-apagado texto-detalhe">{pessoa.usuario}</p>}
               </div>
             </div>
             <ItemMenu role="menuitem" onClick={escolher(() => irPara('perfil'))}>
@@ -94,7 +98,7 @@ export function MenuConta({ posicao, className, gatilho, rotulo }: Props) {
             <div aria-hidden className="py-1.5">
               <div className="h-px bg-superficie-divisor" />
             </div>
-            <ItemMenu role="menuitem" onClick={escolher(() => void sair())}>
+            <ItemMenu role="menuitem" onClick={escolher(() => void sair().then((saiu) => saiu || avisar({ texto: FALHA_AO_SAIR })))}>
               Sair
             </ItemMenu>
           </m.div>

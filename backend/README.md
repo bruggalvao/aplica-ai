@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela tem o login pelo Discord, cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
+Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O login pelo Discord continua na API até a APAI-11, mas o portal não o usa mais. O portal ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -50,9 +50,9 @@ Serve para criar a conta do dono, a primeira do portal, sem convite.
 3. Suba a API e abra `<endereço do portal>/#convite/<código>`.
 4. Com a conta criada, apague `DONO_CODIGO` e `DONO_EMAIL` da configuração (o `.env` ou as variáveis do servidor) e reinicie a API. Apague os dois: com um só, ela não sobe. O código não vale enquanto o dono existe, mas, se essa conta for apagada, um código que ficou na configuração volta a valer.
 
-A tela de criar a conta ainda não existe: ela chega na tarefa APAI-10. Até lá, teste pelo Swagger, em http://localhost:8080/docs, com `POST /v1/accounts`, mandando o código em `convite` e a senha em `senha`. A senha precisa ter de 8 a 256 caracteres.
+O endereço abre a tela **Criar conta**, já com o seu e-mail. A senha precisa ter de 8 a 256 caracteres.
 
-A criação da conta já entra. A sessão acaba depois de 30 dias sem uso: cada uso renova o prazo. Para entrar de novo depois, use `POST /v1/auth/login` no Swagger, com o e-mail em `email` e a senha em `senha`. A tela de entrar também chega na APAI-10.
+A criação da conta já entra. A sessão acaba depois de 30 dias sem uso: cada uso renova o prazo. Para entrar de novo depois, use o e-mail e a senha na tela **Entrar**.
 
 ### Ver as rotas
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './api'
 
 // A API não precisa estar ligada: o próprio teste responde como ela responde a quem não entrou.
 const SEM_SESSAO = { type: 'about:blank', title: 'Unauthorized', status: 401, detail: 'Entre para continuar.', codigo: 'sem_sessao' }
