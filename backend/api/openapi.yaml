@@ -1432,7 +1432,12 @@ components:
             detail: E-mail ou senha incorretos.
             codigo: credenciais_invalidas
     LimiteDoLogin:
-      description: Nada foi contado. 4 senhas já estão sendo calculadas na API. Espere o `Retry-After` e repita.
+      description: |
+        O `Retry-After` separa os dois casos:
+
+        - Até 900: dez senhas erradas em 15 minutos para este e-mail, com ou sem conta. Novas tentativas ficam
+          bloqueadas por 15 minutos a partir da décima, mesmo com a senha certa. Vale em todas as instâncias da API.
+        - 1: 4 senhas já estão sendo calculadas na API. Nada foi contado. Repita o pedido.
       headers:
         Retry-After:
           description: Segundos até poder tentar de novo.
@@ -1447,7 +1452,7 @@ components:
             type: about:blank
             title: Too Many Requests
             status: 429
-            detail: Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.
+            detail: Foram muitas tentativas. Espere 15 minutos para tentar de novo.
             codigo: muitas_tentativas
     LimiteDoConvite:
       description: |

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -43,10 +44,13 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		refuseBusy(w)
 		return
 	}
-	found, matches, err := a.checkPassword(r.Context(), email, password)
-	release() // the slot is for the calculation only, not for saving the session
+	found, matches, wait, err := a.attemptPassword(r.Context(), release, email, password)
 	if err != nil {
 		request.Fail(w, r, a.log, err)
+		return
+	}
+	if wait > 0 {
+		tooMany(w, wait, blockedPasswordLogin)
 		return
 	}
 	if !matches {
@@ -59,7 +63,15 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	previous, _ := a.cookies.get(r, sessionCookie)
 	var token string
 	err = pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
-		token, err = startSession(ctx, a.queries.WithTx(tx), found.ID, r.UserAgent(), previous)
+		q := a.queries.WithTx(tx)
+		hash := emailHash(email)
+		if err := lockEmail(ctx, q, hash); err != nil {
+			return err
+		}
+		if err := q.DeleteLoginFailures(ctx, hash); err != nil {
+			return err
+		}
+		token, err = startSession(ctx, q, found.ID, r.UserAgent(), previous)
 		return err
 	})
 	if err != nil {
@@ -86,6 +98,19 @@ func readCredentials(body request.Fields) (email, password string, wrong []probl
 		wrong = append(wrong, problem.Field{Name: passwordField, Message: "Escreva a sua senha."})
 	}
 	return email, password, wrong
+}
+
+// attemptPassword counts the attempt and then checks the password. It frees the calculation slot of the caller.
+func (a *Auth) attemptPassword(ctx context.Context, release func(), email, password string) (
+	found queries.FindPasswordAccountRow, matches bool, wait time.Duration, err error,
+) {
+	defer release()
+	wait, err = a.reserveAttempt(ctx, email)
+	if err != nil || wait > 0 {
+		return found, false, wait, err
+	}
+	found, matches, err = a.checkPassword(ctx, email, password)
+	return found, matches, 0, err
 }
 
 // checkPassword computes even for an email without account, so that the time it takes tells nothing either.

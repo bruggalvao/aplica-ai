@@ -96,12 +96,17 @@ func (f *failures) forget(now time.Time) {
 func (a *Auth) limitAttempts(counter *attempts, detail string, next http.HandlerFunc) http.Handler {
 	return noStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if wait := counter.blockedFor(a.origin(r)); wait > 0 {
-			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-			problem.Write(w, http.StatusTooManyRequests, problem.TooManyAttempts, detail)
+			tooMany(w, wait, detail)
 			return
 		}
 		next(w, r)
 	}))
+}
+
+// tooMany answers that the same request may work after wait.
+func tooMany(w http.ResponseWriter, wait time.Duration, detail string) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+	problem.Write(w, http.StatusTooManyRequests, problem.TooManyAttempts, detail)
 }
 
 // origin groups IPv6 by /64, because a single home connection owns a whole block.
