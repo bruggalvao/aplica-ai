@@ -116,6 +116,16 @@ test.describe('no celular', () => {
   test('entrar com erro e depois certo', async ({ page }) => {
     await entrarComErroEDepoisCerto(page)
   })
+
+  // Com menos de 16px, o iPhone dá zoom ao tocar no campo.
+  test('e-mail e senha têm texto de 16px', async ({ page }) => {
+    await simular(page, '/v1/account', SEM_SESSAO)
+
+    await page.goto('/')
+
+    await expect(page.getByLabel('E-mail')).toHaveCSS('font-size', '16px')
+    await expect(page.getByLabel('Senha', { exact: true })).toHaveCSS('font-size', '16px')
+  })
 })
 
 // O botão fica fora do portal: sem o carregador de animações, o ícone nunca aparecia.

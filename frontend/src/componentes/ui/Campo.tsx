@@ -2,8 +2,9 @@ import { type ComponentProps, type ReactNode, useId, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { Botao } from './Botao'
 
+// 16px: com menos que isso, o iPhone dá zoom ao tocar no campo (docs/DESIGN.md).
 const CAIXA =
-  'w-full rounded-controle bg-superficie-elevada px-4 text-texto-principal texto-corpo outline-none transition-shadow placeholder:text-texto-fraco focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)] aria-invalid:shadow-[inset_0_0_0_2px_var(--texto-erro)]'
+  'w-full rounded-controle bg-superficie-elevada px-4 text-texto-principal texto-corpo text-[16px] outline-none transition-shadow placeholder:text-texto-fraco focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)] aria-invalid:shadow-[inset_0_0_0_2px_var(--texto-erro)]'
 
 type Base = { rotulo: string; erro?: string | null }
 

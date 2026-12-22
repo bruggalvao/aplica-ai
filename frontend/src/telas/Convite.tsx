@@ -132,7 +132,7 @@ function CriarConta({ codigo, convite, aoMorrer }: PropsDeCriarConta) {
     const resposta = await enviar(senha, () => criarConta(codigo, senha))
     if (resposta?.tipo === 'recusa' && resposta.status === 410) aoMorrer(resposta)
     if (resposta?.tipo !== 'ok') return
-    // Primeiro o endereço, depois a conta: ao contrário, a tela "outra pessoa" pisca.
+    // Primeiro o endereço, depois a conta: a tela 'outra pessoa' nunca pode aparecer entre os dois.
     location.replace('#perfil')
     useSessao.getState().definirConta(resposta.dados)
   }
