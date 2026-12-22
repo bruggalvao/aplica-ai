@@ -2,7 +2,7 @@
 
 Instruções para quem trabalha no robô, pessoa ou agente de código. O robô acha vagas remotas, adapta o currículo para cada uma e envia a candidatura. Roda na máquina da pessoa candidata, com os dados dela em `dados/`, fora do git.
 
-O produto inteiro está no [`PRODUTO.md`](../PRODUTO.md). Como rodar e o que configurar estão no [`README.md`](README.md).
+O produto inteiro está no [`docs/PRD.md`](../docs/PRD.md). Como rodar e o que configurar estão no [`README.md`](README.md).
 
 ## Peças
 
