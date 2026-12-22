@@ -52,7 +52,7 @@ Serve para criar a conta do dono, a primeira do portal, sem convite.
 
 A tela de criar a conta ainda não existe: ela chega na tarefa APAI-10. Até lá, teste pelo Swagger, em http://localhost:8080/docs, com `POST /v1/accounts`, mandando o código em `convite` e a senha em `senha`. A senha precisa ter de 8 a 256 caracteres.
 
-A criação da conta já entra, por 7 dias. Para entrar de novo depois, use `POST /v1/auth/login` no Swagger, com o e-mail em `email` e a senha em `senha`. A tela de entrar também chega na APAI-10.
+A criação da conta já entra. A sessão acaba depois de 30 dias sem uso: cada uso renova o prazo. Para entrar de novo depois, use `POST /v1/auth/login` no Swagger, com o e-mail em `email` e a senha em `senha`. A tela de entrar também chega na APAI-10.
 
 ### Ver as rotas
 

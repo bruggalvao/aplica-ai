@@ -38,7 +38,7 @@ func TestMemberLogsInAndSeesTheirAccount(t *testing.T) {
 		if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.Path != "/" {
 			t.Errorf("unsafe cookie: %+v", cookie)
 		}
-		if cookie.Name == "fa_sessao" && cookie.MaxAge != 7*24*60*60 {
+		if cookie.Name == "fa_sessao" && cookie.MaxAge != 30*24*60*60 {
 			t.Errorf("session cookie lasts %d seconds", cookie.MaxAge)
 		}
 	}
@@ -95,24 +95,32 @@ func TestProtectedRouteRefusesRequestsWithoutALiveSession(t *testing.T) {
 	wantProblem(t, api.browser(t).do(http.MethodGet, accountPath, "Cookie", "fa_sessao=unknown"), http.StatusUnauthorized, "sem_sessao")
 }
 
-func TestSessionEndsSevenDaysAfterTheLoginEvenIfUsed(t *testing.T) {
+func TestSessionEndsThirtyDaysAfterTheLastUse(t *testing.T) {
 	api := newAPI(t)
 	b := api.browser(t)
 	b.login(maria)
-	b.account()
 
 	var lifetime time.Duration
 	if err := api.pool.QueryRow(t.Context(), `SELECT expires_at - created_at FROM session`).Scan(&lifetime); err != nil {
 		t.Fatal(err)
 	}
-	if lifetime != 7*24*time.Hour {
+	if lifetime != thirtyDays {
 		t.Errorf("session lasts %v", lifetime)
 	}
 
-	api.exec(t, `UPDATE session SET expires_at = now() + interval '1 minute'`)
+	// 29 days without use: still in, and the 30 days start again.
+	api.expiresIn(t, 24*time.Hour)
 	b.account()
-	api.exec(t, `UPDATE session SET expires_at = now() - interval '1 second'`)
-	wantProblem(t, b.do(http.MethodGet, accountPath), http.StatusUnauthorized, "sem_sessao")
+	api.wantFullLifetime(t)
+
+	// More than 30 days without use.
+	api.expiresIn(t, -time.Second)
+	response := b.do(http.MethodGet, accountPath)
+	wantNoSessionCookie(t, response)
+	wantProblem(t, response, http.StatusUnauthorized, "sem_sessao")
+	if left := api.timeLeft(t); left > 0 {
+		t.Errorf("the session that ended got %v more", left)
+	}
 }
 
 func TestDatabaseOnlyHoldsTheHashOfTheSession(t *testing.T) {

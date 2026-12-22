@@ -9,11 +9,14 @@ import (
 )
 
 const (
-	sessionCookie   = "fa_sessao"
-	stateCookie     = "fa_login_"
-	sessionLifetime = 7 * 24 * time.Hour // same as in the CreateSession query
-	stateLifetime   = 10 * time.Minute
-	maxStateLength  = 100
+	sessionCookie = "fa_sessao"
+	stateCookie   = "fa_login_"
+	// A session ends this long after it was last used.
+	sessionLifetime = 30 * 24 * time.Hour
+	// The lifetime starts again at most this often, so that not every request writes to the database.
+	sessionRenewInterval = time.Hour
+	stateLifetime        = 10 * time.Minute
+	maxStateLength       = 100
 )
 
 type cookieJar struct{ secure bool }

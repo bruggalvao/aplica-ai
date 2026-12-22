@@ -141,7 +141,7 @@ func TestValidInviteCreatesTheAccountAndLogsIn(t *testing.T) {
 	}
 	cookies := response.Cookies()
 	if len(cookies) != 1 || cookies[0].Name != "fa_sessao" || !cookies[0].HttpOnly ||
-		cookies[0].SameSite != http.SameSiteLaxMode || cookies[0].MaxAge != 7*24*60*60 {
+		cookies[0].SameSite != http.SameSiteLaxMode || cookies[0].MaxAge != 30*24*60*60 {
 		t.Errorf("unexpected cookies: %v", cookies)
 	}
 	created, err := io.ReadAll(response.Body)
