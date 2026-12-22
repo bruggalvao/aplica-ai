@@ -1,6 +1,6 @@
 # Ambiente de desenvolvimento: portal, API e banco.
 # Suba com `docker compose up --watch`. Os valores vêm do .env (copie o .env.example).
-name: fastapply
+name: aplicaai
 
 services:
   database:
