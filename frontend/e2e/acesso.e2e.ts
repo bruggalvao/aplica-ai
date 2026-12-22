@@ -80,6 +80,35 @@ test('com outra conta aberta, sai antes de usar o convite', async ({ page }) => 
   await expect(titulo(page, 'Seu convite chegou.')).toBeVisible()
 })
 
+test('a conta criada pelo convite não vê o que a anterior deixou na memória', async ({ page }) => {
+  await simular(page, '/v1/account', { status: 200, json: { ...conta, id: '2', email: 'bia@exemplo.com' } })
+  await simular(page, '/v1/invites/check', CONVITE)
+  await simular(page, '/v1/auth/logout', { status: 204 })
+  await simular(page, '/v1/accounts', { status: 201, json: conta })
+  const recado = 'recado que só a outra pessoa escreveu'
+  const conversa = page.getByRole('log', { name: 'Conversa' })
+
+  await page.goto('/#mentor')
+  await page.getByRole('textbox').fill(recado)
+  await page.getByRole('textbox').press('Enter')
+  await expect(conversa).toContainText(recado)
+
+  // Na mesma aba, sem recarregar: só muda o que vem depois do #.
+  await page.evaluate((codigo) => {
+    location.hash = `convite/${codigo}`
+  }, CODIGO)
+  await page.getByRole('button', { name: 'Sair e abrir o convite' }).click()
+  await page.getByLabel('Crie uma senha').fill(SENHA)
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page).toHaveURL(/#perfil$/)
+  await page.evaluate(() => {
+    location.hash = 'mentor'
+  })
+
+  await expect(conversa).toBeVisible()
+  await expect(conversa).not.toContainText(recado)
+})
+
 test('sair volta para Entrar', async ({ page }) => {
   await simular(page, '/v1/account', { status: 200, json: conta })
   await simular(page, '/v1/auth/logout', { status: 204 })

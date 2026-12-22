@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '@/App'
 import { conferirConvite, criarConta, entrar } from '@/estado/acesso'
+import { useIntegracoes } from '@/estado/integracoes'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
+import { useTela } from '@/estado/tela'
 
 const CODIGO = 'Ab3_cod-igo'
 const SENHA = ' segredo comprido '
@@ -476,5 +478,114 @@ describe('conta aberta no portal', () => {
     expect(document.body).not.toHaveTextContent(/discord/i)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(await titulo('Entrar')).toBeInTheDocument()
+  })
+})
+
+describe('o que uma conta deixa na memória não passa para a seguinte', () => {
+  const RECADO = 'recado que só uma pessoa escreveu'
+  const EMPRESA = 'Empresa que só uma pessoa adicionou'
+  const NOTA = 'nota que só uma pessoa anotou'
+  const conversa = () => screen.findByRole('log', { name: 'Conversa' })
+
+  // O aviso do portal usa popover, que o jsdom não tem.
+  beforeAll(() => {
+    HTMLElement.prototype.showPopover = () => {}
+    HTMLElement.prototype.hidePopover = () => {}
+  })
+
+  /** Mexe nas três lojas de dados, como quem usa o portal. */
+  const usarOPortal = async () => {
+    await conversa()
+    act(() => {
+      const loja = useLoja.getState()
+      loja.adicionarRecado('pessoa', RECADO)
+      loja.adicionar({ empresa: EMPRESA, cargo: 'Dev', plataforma: 'Gupy' })
+      loja.anotar(useLoja.getState().candidaturas[0]?.id ?? '', NOTA)
+      useIntegracoes.getState().conectarGoogle()
+      useTela.getState().filtrarEtapa('tecnica')
+    })
+    expect(await conversa()).toHaveTextContent(RECADO)
+  }
+  const sairPeloMenu = async () => {
+    const [abrirMenu] = screen.getAllByRole('button', { name: /, abrir menu da conta$/ })
+    await userEvent.click(abrirMenu as HTMLElement)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
+  }
+  const entrarComo = async (email: string) => {
+    await userEvent.type(await screen.findByLabelText('E-mail'), email)
+    await userEvent.type(screen.getByLabelText('Senha'), SENHA)
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  }
+  const lojasZeradas = () => {
+    const guardado = JSON.stringify(useLoja.getState())
+    for (const texto of [RECADO, EMPRESA, NOTA]) expect(guardado).not.toContain(texto)
+    expect(useIntegracoes.getState().google.conectado).toBe(false)
+    expect(useTela.getState().etapa).toBe('todas')
+  }
+
+  it('sair e entrar com outra conta, sem apagar o perfil salvo no aparelho', async () => {
+    simular('/v1/account', json(200, conta))
+    simular('/v1/auth/logout', json(204))
+    simular('/v1/auth/login', json(200, outra))
+    abrir('/#mentor')
+    await usarOPortal()
+    act(() => useLoja.getState().salvarPerfil({ nome: 'Lia Souza' }))
+    const salvo = localStorage.getItem('fastapply:perfil')
+
+    await sairPeloMenu()
+    await entrarComo(outra.usuario)
+
+    expect(await conversa()).not.toHaveTextContent(RECADO)
+    lojasZeradas()
+    // O currículo só existe neste aparelho: separar por conta é outra tarefa (APAI-24).
+    expect(localStorage.getItem('fastapply:perfil')).toBe(salvo)
+    expect(useLoja.getState().perfil.nome).toBe('Lia Souza')
+  })
+  it('"Sair e abrir o convite" cria a conta nova sem nada da anterior, no mesmo convite', async () => {
+    simular('/v1/account', json(200, outra))
+    simular('/v1/auth/logout', json(204))
+    simular('/v1/invites/check', json(200, convite))
+    simular('/v1/accounts', json(201, conta))
+    abrir('/#mentor')
+    await usarOPortal()
+
+    await trocarEndereco(`/#convite/${CODIGO}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sair e abrir o convite' }))
+    await userEvent.type(await screen.findByLabelText('Crie uma senha'), SENHA)
+    await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
+    await screen.findByRole('navigation', { name: 'Principal' })
+
+    lojasZeradas()
+    expect(corpo('/v1/accounts')).toEqual({ convite: CODIGO, senha: SENHA })
+  })
+  it('sessão vencida, percebida pelo link morto, também não deixa nada', async () => {
+    simular('/v1/account', json(200, conta), json(401))
+    simular('/v1/invites/check', problema(410, 'Convite inválido.'))
+    simular('/v1/auth/login', json(200, outra))
+    abrir('/#mentor')
+    await usarOPortal()
+
+    await trocarEndereco(`/#convite/${CODIGO}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Já tenho conta' }))
+    await screen.findByRole('button', { name: 'Entrar' })
+    // Ainda sem o portal na tela: ele já abre direto no Mentor.
+    await trocarEndereco('/#mentor')
+    await entrarComo(outra.usuario)
+
+    expect(await conversa()).not.toHaveTextContent(RECADO)
+    lojasZeradas()
+  })
+  it('se a saída falha, não limpa nada', async () => {
+    simular('/v1/account', json(200, conta))
+    simular('/v1/auth/logout', html(500))
+    abrir('/#mentor')
+    await usarOPortal()
+
+    await sairPeloMenu()
+
+    await screen.findAllByText('Não deu para sair. Tente de novo')
+    expect(await conversa()).toHaveTextContent(RECADO)
+    expect(JSON.stringify(useLoja.getState())).toContain(NOTA)
+    expect(useIntegracoes.getState().google.conectado).toBe(true)
   })
 })

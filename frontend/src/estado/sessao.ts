@@ -1,4 +1,7 @@
 import { create } from 'zustand'
+import { useIntegracoes } from './integracoes'
+import { lerPerfil, useLoja } from './loja'
+import { useTela } from './tela'
 
 export type Conta = { id: string; usuario: string; nome: string; foto_url: string | null; criada_em: string; email: string | null; dono: boolean }
 
@@ -39,3 +42,15 @@ export const useSessao = create<Sessao>((set) => ({
     return saiu
   },
 }))
+
+/** As lojas de dados voltam ao começo. O perfil é relido do aparelho, onde continua salvo. */
+function esquecerDados() {
+  useLoja.setState({ ...useLoja.getInitialState(), perfil: lerPerfil() }, true)
+  useIntegracoes.setState({ ...useIntegracoes.getInitialState(), ultimoSinal: Date.now() }, true)
+  useTela.setState(useTela.getInitialState(), true)
+}
+
+// Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.
+useSessao.subscribe(({ conta }, antes) => {
+  if (antes.conta && conta?.id !== antes.conta.id) esquecerDados()
+})
