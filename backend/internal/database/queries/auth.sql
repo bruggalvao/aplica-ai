@@ -52,14 +52,12 @@ INSERT INTO account (email, password_hash, owner)
 VALUES (@email::text, @password_hash::text, @owner)
 RETURNING id, created_at;
 
--- The password login. The clock is clock_timestamp() on purpose: now() is when the transaction started, which is
--- before it waited for the lock.
-
 -- Two attempts for one email go one at a time, in this process and in any other on the same database.
 -- name: LockLoginEmail :exec
 SELECT pg_advisory_xact_lock(@key::bigint);
 
 -- It must be a command of its own, after the lock: in the same one it would count the rows as they were before waiting.
+-- The clock is clock_timestamp() because now() is when the transaction started, which is before it waited.
 -- name: CountLoginFailures :one
 SELECT count(*) AS total, COALESCE(EXTRACT(EPOCH FROM clock_timestamp() - max(failed_at)), 0)::float8 AS seconds_since_last
 FROM login_failure

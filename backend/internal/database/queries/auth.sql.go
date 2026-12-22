@@ -31,6 +31,7 @@ type CountLoginFailuresRow struct {
 }
 
 // It must be a command of its own, after the lock: in the same one it would count the rows as they were before waiting.
+// The clock is clock_timestamp() because now() is when the transaction started, which is before it waited.
 func (q *Queries) CountLoginFailures(ctx context.Context, emailHash []byte) (CountLoginFailuresRow, error) {
 	row := q.db.QueryRow(ctx, countLoginFailures, emailHash)
 	var i CountLoginFailuresRow
@@ -263,12 +264,9 @@ func (q *Queries) ListSessions(ctx context.Context, accountID string) ([]ListSes
 }
 
 const lockLoginEmail = `-- name: LockLoginEmail :exec
-
 SELECT pg_advisory_xact_lock($1::bigint)
 `
 
-// The password login. The clock is clock_timestamp() on purpose: now() is when the transaction started, which is
-// before it waited for the lock.
 // Two attempts for one email go one at a time, in this process and in any other on the same database.
 func (q *Queries) LockLoginEmail(ctx context.Context, key int64) error {
 	_, err := q.db.Exec(ctx, lockLoginEmail, key)
