@@ -7,15 +7,14 @@ Um app para receber vagas de emprego que combinam com você e acompanhar suas ca
 
 ## O que já existe
 
-- **Criar conta e entrar com e-mail e senha:** funciona só na API (a parte que roda por trás das telas). As telas ainda não existem. Por enquanto, só a conta do dono pode ser criada, porque ainda não dá para gerar convites.
-- **Entrar pela tela:** ainda é pelo Discord. No computador, é um **Discord de mentira**: você escolhe uma pessoa de exemplo e entra.
-- **Telas:** são as herdadas do projeto original e ainda mostram o nome FastApply. As vagas e os números são **de exemplo**, e o que as telas prometem (como o envio automático) não acontece de verdade.
+- **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. Por enquanto, só a conta do dono pode ser criada, porque ainda não dá para gerar convites.
+- **Telas de dentro do app:** são as herdadas do projeto original e ainda mostram o nome FastApply. As vagas e os números são **de exemplo**, e o que as telas prometem (como o envio automático) não acontece de verdade.
 - **Candidaturas e entrevistas:** a API já sabe guardar, mas as telas ainda não usam isso.
 - **Robô:** busca vagas e envia candidaturas por comandos digitados no computador. Ele não está ligado ao app.
 
 ## O que ainda vem na primeira versão
 
-- Telas para criar conta, entrar, recuperar a senha e convidar pessoas, sem Discord.
+- Telas para recuperar a senha e convidar pessoas.
 - Perfil com o que você procura (cargo, nível, cidade, remoto ou presencial).
 - Busca automática de vagas, até 2 vezes por dia.
 - Favoritar, descartar e um botão **Candidatar**, que abre o site da vaga. Quem se candidata é você.
@@ -39,8 +38,8 @@ docker compose up --watch
 
 A primeira vez demora alguns minutos. Depois:
 
-1. Abra http://localhost:5173, clique em **Entrar com o Discord** e escolha uma pessoa marcada como **(membro)**.
-2. Para testar a conta com e-mail e senha, siga [Primeiro acesso](backend/README.md#primeiro-acesso) e use a página de testes da API em http://localhost:8080/docs.
+1. Crie a sua conta, a do dono: siga [Primeiro acesso](backend/README.md#primeiro-acesso). Você preenche `DONO_EMAIL` e `DONO_CODIGO` no `.env` e abre `http://localhost:5173/#convite/<código>`.
+2. Nas próximas vezes, entre em http://localhost:5173 com o seu e-mail e a sua senha.
 3. Para parar, aperte `Ctrl+C` e rode `docker compose down`. Os dados continuam guardados.
 
 Se alguma porta já estiver ocupada, troque o número no arquivo `.env`. Depois de editar o `.env`, pare (passo 3) e suba de novo: com o app ligado, a mudança não vale.
@@ -60,6 +59,7 @@ BANCO_PORTA=5433
 
 O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API em http://localhost:8081/docs. Onde os outros guias citam 5173 ou 8080, use esses números.
 
+- **Portal fora do Docker:** `npm run dev` manda os pedidos para a porta 8080. Com os dois ligados, essa é a API do FastApply. Antes de rodar, aponte para a do AplicaAi: `API_PROXY_ALVO=http://localhost:8081 npm run dev` (no PowerShell: `$env:API_PROXY_ALVO='http://localhost:8081'; npm run dev`).
 - **Login:** o navegador não separa o login por porta, então entrar em um desconecta você do outro. Para usar os dois ao mesmo tempo, abra um deles em uma janela anônima.
 - **Testes da API:** eles continuam procurando o banco na porta 5432, que é a do FastApply. Antes de rodá-los, defina `TESTE_BANCO_URL=postgres://fastapply:fastapply@127.0.0.1:5433/fastapply`.
 - **API fora do Docker:** antes de rodá-la, troque 5432 por 5433 em `BANCO_URL` no `backend/.env`. Sem isso, ela liga no banco do FastApply e altera as tabelas dele, mesmo que depois pare porque a porta está ocupada. Nesse arquivo, mude também `API_ENDERECO=127.0.0.1:8081`, `API_URL_PUBLICA=http://localhost:8081` e `PORTAL_URL=http://localhost:5174`.

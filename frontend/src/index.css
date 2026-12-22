@@ -19,6 +19,9 @@
   --color-superficie-divisor: var(--superficie-divisor);
   --color-superficie-veu: var(--superficie-veu);
   --color-texto-principal: var(--texto-principal);
+  --color-texto-erro: var(--texto-erro);
+  --color-texto-ciano: var(--texto-ciano);
+  --color-foco: var(--foco);
   --color-texto-apagado: var(--texto-apagado);
   --color-texto-fraco: var(--texto-fraco);
   --color-texto-suave: var(--texto-suave);
@@ -84,6 +87,9 @@
   --superficie-veu: light-dark(#11111173, #050505b8);
   --texto-principal: light-dark(#111111, #f5f5f5);
   --texto-apagado: light-dark(#5c5c5c, #a6a6a6);
+  --texto-erro: light-dark(#b3341a, #ff7a5c);
+  --texto-ciano: light-dark(#066a87, #35c3e8);
+  --foco: light-dark(#0a8aaf, #35c3e8);
   --texto-fraco: light-dark(#676767, #969696);
   --texto-suave: light-dark(#3a3a3a, #c4c4c4);
   --texto-sobre-cor: #111111;
