@@ -48,6 +48,8 @@ type Auth struct {
 	ownerEmail string
 	// ownerCodeHash stays nil without a configured code, so that no value matches it.
 	ownerCodeHash []byte
+	hash          func(password string) string
+	hashing       slots
 }
 
 func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *Auth {
@@ -61,6 +63,8 @@ func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *A
 		attempts: newAttempts(time.Now),
 		sameSite: trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:      log,
+		hash:     hashPassword,
+		hashing:  make(slots, maxHashing),
 	}
 	if cfg.OwnerCode != "" {
 		a.ownerEmail, a.ownerCodeHash = normalizeEmail(cfg.OwnerEmail), hashToken(cfg.OwnerCode)

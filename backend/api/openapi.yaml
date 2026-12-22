@@ -144,6 +144,8 @@ paths:
           $ref: '#/components/responses/PedidoGrande'
         '422':
           $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/ServidorOcupado'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/auth/discord:
@@ -1358,6 +1360,26 @@ components:
             title: Too Many Requests
             status: 429
             detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
+            codigo: muitas_tentativas
+    ServidorOcupado:
+      description: |
+        Muitas senhas sendo calculadas ao mesmo tempo (o limite é de 4 na API toda). Nada foi gasto: o convite
+        continua valendo e o mesmo pedido pode ser repetido.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          required: true
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.
             codigo: muitas_tentativas
     OrigemRecusada:
       description: O navegador fez o pedido a partir de outro site.

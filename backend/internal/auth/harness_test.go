@@ -70,6 +70,7 @@ func (p *stubProvider) prepare(code string, person discord.Person, err error) {
 
 type testAPI struct {
 	url      string
+	login    *auth.Auth
 	provider *stubProvider
 	pool     *pgxpool.Pool
 	spec     *openapi3.T
@@ -107,8 +108,8 @@ func newAPI(t *testing.T, changes ...func(*auth.Config)) *testAPI {
 	for _, change := range changes {
 		change(&cfg)
 	}
-	routes := auth.New(cfg, api.provider, api.pool, log).Routes()
-	server := httptest.NewServer(servidor.Novo(log, routes...).Handler)
+	api.login = auth.New(cfg, api.provider, api.pool, log)
+	server := httptest.NewServer(servidor.Novo(log, api.login.Routes()...).Handler)
 	t.Cleanup(server.Close)
 	api.url = server.URL
 	return api

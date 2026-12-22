@@ -122,7 +122,11 @@ func (a *Auth) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Hashing is slow on purpose, so it happens before the transaction holds any row.
-	hash := hashPassword(password)
+	hash, free := a.newPasswordHash(password)
+	if !free {
+		refuseBusy(w)
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), saveTimeout)
 	defer cancel()
@@ -135,6 +139,12 @@ func (a *Auth) createAccount(w http.ResponseWriter, r *http.Request) {
 	// Only after the commit, so that the browser never holds a session that was rolled back.
 	a.cookies.set(w, sessionCookie, token, sessionLifetime)
 	request.WriteJSON(w, http.StatusCreated, account)
+}
+
+// refuseBusy comes before anything is spent, so the same request works a moment later.
+func refuseBusy(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "1")
+	problem.Write(w, http.StatusTooManyRequests, problem.TooManyAttempts, "Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.")
 }
 
 // saveAccount spends the invite, creates the account and logs it in, all or nothing.

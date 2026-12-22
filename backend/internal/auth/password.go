@@ -20,7 +20,33 @@ const (
 	argonLanes  = 1
 	saltBytes   = 16
 	keyBytes    = 32
+
+	// Each hash holds 19 MiB while it runs, so this caps what a burst of requests can take from the process.
+	maxHashing = 4
 )
+
+// slots refuses instead of queuing, so that a burst holds neither memory nor connections.
+// Whatever computes Argon2id takes one first, the login of APAI-7 included.
+type slots chan struct{}
+
+func (s slots) take() (release func(), free bool) {
+	select {
+	case s <- struct{}{}:
+		return func() { <-s }, true
+	default:
+		return nil, false
+	}
+}
+
+// newPasswordHash answers false, without hashing, when every slot is taken.
+func (a *Auth) newPasswordHash(password string) (string, bool) {
+	release, free := a.hashing.take()
+	if !free {
+		return "", false
+	}
+	defer release()
+	return a.hash(password), true
+}
 
 // passwordProblem says what is wrong with a new password, or "" when it can be used.
 func passwordProblem(password string) string {
