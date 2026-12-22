@@ -195,3 +195,20 @@ func TestAnotherWebsiteCannotBlockAnAddress(t *testing.T) {
 		t.Errorf("checking answered %d", response.StatusCode)
 	}
 }
+
+// A failure of the API is nobody's guess: counting it would lock people out while it is already broken.
+func TestServerFailuresDoNotCount(t *testing.T) {
+	api := newAPI(t)
+	api.invite(t, "ana@x.com", inviteToken, time.Hour)
+	api.exec(t, `ALTER TABLE session ADD CONSTRAINT broken CHECK (false) NOT VALID`)
+	b := api.browser(t)
+	for i := range 10 {
+		if response := b.createFrom(attackerIP, inviteToken, goodSecret); response.StatusCode != http.StatusInternalServerError {
+			t.Fatalf("failure %d answered %d", i+1, response.StatusCode)
+		}
+	}
+
+	if response := b.checkFrom(attackerIP, inviteToken); response.StatusCode != http.StatusOK {
+		t.Errorf("checking answered %d", response.StatusCode)
+	}
+}
