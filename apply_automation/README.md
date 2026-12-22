@@ -1,6 +1,6 @@
 # AutoApply (core)
 
-Núcleo da candidatura automática do FastApply. Só o motor: sem LP, sem plataforma, sem tracker e sem nenhum dado do usuário (respostas, currículo, sessões e tokens ficam em `dados/`, fora do git).
+Núcleo da candidatura automática do AplicaAi. Só o motor: sem LP, sem plataforma, sem tracker e sem nenhum dado do usuário (respostas, currículo, sessões e tokens ficam em `dados/`, fora do git).
 
 ## O que tem
 
@@ -24,7 +24,7 @@ Requisitos: Node 22+, [agent-browser](https://github.com/vercel-labs/agent-brows
 ```sh
 npm install             # ferramentas de desenvolvimento
 cp .env.example .env    # ajuste os caminhos
-npm test                # 121 testes; os 14 do camaleão só rodam quando houver dados/curriculos
+npm test                # 129 testes; os 14 do camaleão só rodam quando houver dados/curriculos
 node vagas/vagas.mjs buscar --dias 3 --limite 20
 node vagas/candidatar.mjs envios
 ```
