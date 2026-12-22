@@ -64,7 +64,6 @@ Nota por IA, currículo, CPF, telefone, importar ou exportar dados (todos fora d
 - Trocar parte das empresas monitoradas (hoje pendem para startups de fora) por brasileiras — Architect — antes da spec da busca.
 - Rodar a busca 1x por dia, por 5 dias, no Render, para ver se o LinkedIn bloqueia — usuário — antes de construir a busca.
 - API em Go e envio de e-mail na Vercel, ainda não testados — Architect — antes da primeira publicação.
-- Ferramenta de teste de telas (proposta do Architect: Playwright) — usuário — antes da primeira tarefa de tela.
 - Travar a publicação quando um teste falhar — Architect — quando o GitHub for desbloqueado.
 - Notificação de vaga nova no celular (proposta do PM: entrega 2) — usuário — antes da spec da entrega 2.
 - O que o Muse aceita conectar — Architect — antes do tutorial de agentes.
