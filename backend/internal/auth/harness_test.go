@@ -102,7 +102,7 @@ func newAPI(t *testing.T, changes ...func(*auth.Config)) *testAPI {
 		spec:     apitest.Load(t),
 		logs:     &safeBuffer{},
 	}
-	log := slog.New(slog.NewJSONHandler(api.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	log := slogTo(api.logs)
 	// One proxy, so that a test can pretend to come from any address.
 	cfg := auth.Config{PublicURL: parse(t, "http://localhost:8080"), PortalURL: parse(t, portal), Proxies: 1}
 	for _, change := range changes {
@@ -113,6 +113,10 @@ func newAPI(t *testing.T, changes ...func(*auth.Config)) *testAPI {
 	t.Cleanup(server.Close)
 	api.url = server.URL
 	return api
+}
+
+func slogTo(logs *safeBuffer) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 }
 
 func parse(t *testing.T, raw string) *url.URL {

@@ -10,6 +10,35 @@ import (
 	"time"
 )
 
+const addLoginFailure = `-- name: AddLoginFailure :exec
+INSERT INTO login_failure (email_hash, failed_at) VALUES ($1, clock_timestamp())
+`
+
+func (q *Queries) AddLoginFailure(ctx context.Context, emailHash []byte) error {
+	_, err := q.db.Exec(ctx, addLoginFailure, emailHash)
+	return err
+}
+
+const countLoginFailures = `-- name: CountLoginFailures :one
+SELECT count(*) AS total, COALESCE(EXTRACT(EPOCH FROM clock_timestamp() - max(failed_at)), 0)::float8 AS seconds_since_last
+FROM login_failure
+WHERE email_hash = $1
+`
+
+type CountLoginFailuresRow struct {
+	Total            int64
+	SecondsSinceLast float64
+}
+
+// It must be a command of its own, after the lock: in the same one it would count the rows as they were before waiting.
+// The clock is clock_timestamp() because now() is when the transaction started, which is before it waited.
+func (q *Queries) CountLoginFailures(ctx context.Context, emailHash []byte) (CountLoginFailuresRow, error) {
+	row := q.db.QueryRow(ctx, countLoginFailures, emailHash)
+	var i CountLoginFailuresRow
+	err := row.Scan(&i.Total, &i.SecondsSinceLast)
+	return i, err
+}
+
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO account (email, password_hash, owner)
 VALUES ($1::text, $2::text, $3)
@@ -60,6 +89,30 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context, accountID string) e
 	return err
 }
 
+const deleteLoginFailures = `-- name: DeleteLoginFailures :exec
+DELETE FROM login_failure WHERE email_hash = $1
+`
+
+func (q *Queries) DeleteLoginFailures(ctx context.Context, emailHash []byte) error {
+	_, err := q.db.Exec(ctx, deleteLoginFailures, emailHash)
+	return err
+}
+
+const deleteOldLoginFailures = `-- name: DeleteOldLoginFailures :exec
+DELETE FROM login_failure
+WHERE email_hash = $1 AND failed_at <= clock_timestamp() - make_interval(secs => $2::float8)
+`
+
+type DeleteOldLoginFailuresParams struct {
+	EmailHash  []byte
+	AgeSeconds float64
+}
+
+func (q *Queries) DeleteOldLoginFailures(ctx context.Context, arg DeleteOldLoginFailuresParams) error {
+	_, err := q.db.Exec(ctx, deleteOldLoginFailures, arg.EmailHash, arg.AgeSeconds)
+	return err
+}
+
 const deleteSession = `-- name: DeleteSession :execrows
 DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now()
 `
@@ -99,11 +152,36 @@ func (q *Queries) FindLiveInvite(ctx context.Context, tokenHash []byte) (string,
 	return email, err
 }
 
+const findPasswordAccount = `-- name: FindPasswordAccount :one
+SELECT id, password_hash::text AS password_hash, owner, created_at
+FROM account
+WHERE email = $1::text AND password_hash IS NOT NULL
+`
+
+type FindPasswordAccountRow struct {
+	ID           string
+	PasswordHash string
+	Owner        bool
+	CreatedAt    time.Time
+}
+
+func (q *Queries) FindPasswordAccount(ctx context.Context, email string) (FindPasswordAccountRow, error) {
+	row := q.db.QueryRow(ctx, findPasswordAccount, email)
+	var i FindPasswordAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.PasswordHash,
+		&i.Owner,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const findSession = `-- name: FindSession :one
 SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
     COALESCE(account.username, account.email)::text AS username,
     COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at
+    account.avatar, account.created_at, account.email, account.owner
 FROM session
 JOIN account ON account.id = session.account_id
 WHERE session.token_hash = $1 AND session.expires_at > now()
@@ -117,6 +195,8 @@ type FindSessionRow struct {
 	DisplayName string
 	Avatar      *string
 	CreatedAt   time.Time
+	Email       *string
+	Owner       bool
 }
 
 // An account made from an invite has no Discord profile, so its email stands in for both names.
@@ -131,6 +211,8 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.DisplayName,
 		&i.Avatar,
 		&i.CreatedAt,
+		&i.Email,
+		&i.Owner,
 	)
 	return i, err
 }
@@ -185,6 +267,16 @@ func (q *Queries) ListSessions(ctx context.Context, accountID string) ([]ListSes
 	return items, nil
 }
 
+const lockLoginEmail = `-- name: LockLoginEmail :exec
+SELECT pg_advisory_xact_lock($1::bigint)
+`
+
+// Two attempts for one email go one at a time, in this process and in any other on the same database.
+func (q *Queries) LockLoginEmail(ctx context.Context, key int64) error {
+	_, err := q.db.Exec(ctx, lockLoginEmail, key)
+	return err
+}
+
 const saveAccount = `-- name: SaveAccount :one
 INSERT INTO account (discord_id, username, display_name, avatar)
 VALUES ($1, $2, $3, $4)
@@ -210,6 +302,22 @@ func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) (strin
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const sweepLoginFailures = `-- name: SweepLoginFailures :exec
+DELETE FROM login_failure
+WHERE id IN (
+    SELECT id FROM login_failure
+    WHERE failed_at <= (SELECT clock_timestamp()) - make_interval(secs => $1::float8)
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+// Rows of any email that no block can still need. A few at a time, and skipping the ones another request holds.
+func (q *Queries) SweepLoginFailures(ctx context.Context, ageSeconds float64) error {
+	_, err := q.db.Exec(ctx, sweepLoginFailures, ageSeconds)
+	return err
 }
 
 const useInvite = `-- name: UseInvite :one

@@ -105,7 +105,7 @@ Run each in its own folder. Source: `README.md`, `backend/README.md`, `apply_aut
 
 | Purpose | Command |
 |---|---|
-| Install | `npm ci` (`frontend/`, `apply_automation/`); Go modules download on build (`backend/`) |
+| Install | `npm ci` (`frontend/`, `apply_automation/`); `npx playwright install chromium` (`frontend/`, once, for the screen tests); Go modules download on build (`backend/`) |
 | Dev server | `docker compose up --watch` (root: portal, API and DB) |
 | Lint | `npm run lint` (`frontend/`, `apply_automation/`); `go vet ./...` and `golangci-lint run ./...` (`backend/`) |
 | Format check | `npm run format:check` (`frontend/`, `apply_automation/`); `golangci-lint` covers `backend/` |

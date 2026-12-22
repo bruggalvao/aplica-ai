@@ -2,28 +2,51 @@
 
 Spec: `specs/001-acesso-por-convite.md` (aprovada em 2026-12-22). Decisões: ADRs 0002, 0006, 0007, 0008. Desenho: `docs/visuals/APAI-1/1` a `5`.
 Estado: aprovado pelo usuário em 2026-12-22 (desenho, telas e Playwright). Cada Task é um PR e ganha seu `plans/<KEY>.md`.
-Jira: Story A = APAI-2, B = APAI-3, C = APAI-4, D = APAI-5. T1 a T11 = APAI-6 a APAI-16 (em ordem), T12 = APAI-17.
+Jira: Story A = APAI-2, B = APAI-3, C = APAI-4, D = APAI-5. T1 a T11 = APAI-6 a APAI-16 (em ordem), T12 = APAI-17, T13 = APAI-18, T14 = APAI-19.
 "C7" quer dizer critério de aceite 7 da spec.
 
 ## Ordem
+
+Ordem em duas frentes, aprovada pelo usuário em 2026-12-22 (substitui a fila única).
 
 ```mermaid
 flowchart LR
   T1[T1 API: criar conta] --> T2[T2 API: entrar]
   T2 --> T3[T3 API: sessão de 30 dias]
-  T3 --> T5[T5 Telas: entrar e criar conta]
+  T2 --> T5[T5 Telas: entrar e criar conta]
   T4[T4 Teste de telas] --> T5
+  T3 --> T7[T7 API: convites]
   T5 --> T6[T6 Tirar o Discord]
-  T6 --> T7[T7 API: convites]
-  T7 --> T8[T8 Tela Convidados]
+  T7 --> T6
+  T5 --> T8[T8 Tela Convidados]
+  T7 --> T8
   T8 --> T9[T9 Bloquear]
-  T9 --> T10[T10 API: nova senha]
-  T10 --> T11[T11 Telas: nova senha]
-  T12[T12 Teste na Vercel] -.-> P[Primeira publicação]
+  T6 --> T10[T10 API: nova senha]
+  T12[T12 Teste na Vercel] --> T10
+  T9 --> T11[T11 Telas: nova senha]
+  T10 --> T11
+  T12 --> T13[T13 Limite por origem]
+  T13 -.-> P[Primeira publicação]
   T11 -.-> P
 ```
 
-T4 e T12 podem andar em paralelo com as demais. T7 a T10 mexem no mesmo contrato e na mesma tela, por isso vão em fila, mesmo onde a dependência técnica é menor.
+| Rodada | Frente 1 | Frente 2 |
+|---|---|---|
+| 1 | T3: sessão de 30 dias | T5: telas de entrar e criar conta |
+| 2 | T7: API de convites | T12: teste na Vercel, quando o usuário liberar |
+| 3 | T6: tirar o Discord | T8: tela Convidados |
+| 4 | T9: bloquear | T10: API da nova senha |
+| 5 | T11: telas da nova senha | T13: limite por origem no login |
+
+Regras para as duas frentes:
+
+- Cada tarefa tem sua própria worktree e seu próprio PR. Ninguém troca o branch da pasta principal.
+- O contrato da API sai no plano. Quem entra por último se atualiza com a `main` e repete os testes.
+- T6 e T10 mexem no banco, em rodadas diferentes.
+- Telas iguais seguem em fila: Convidados (T8, T9, T11) e Entrar (T5, T11).
+- T6 mexe em quase todos os testes da API: nenhuma outra tarefa de API na mesma rodada.
+- No máximo duas tarefas em programação ao mesmo tempo. Com um só Coder, ele adianta a próxima enquanto a anterior está em revisão.
+- T8 e T11 podem começar com respostas simuladas, com o contrato definido; só entram na `main` depois da API real e de um teste com ela.
 
 | Task | Story | Depende de | risk:high | Critérios |
 |---|---|---|---|---|
@@ -31,14 +54,18 @@ T4 e T12 podem andar em paralelo com as demais. T7 a T10 mexem no mesmo contrato
 | T2 API: entrar e limite de tentativas | A | T1 | sim | C7, C8 |
 | T3 API: sessão de 30 dias | A | T2 | sim | C9, C10 |
 | T4 Preparar teste de telas | A | OK na ferramenta | não | nenhum direto |
-| T5 Telas: entrar e criar conta | A | T3, T4 | sim | C2, C3, C6, C7, C8, C10 |
-| T6 Tirar o Discord | A | T5 | sim | C21 |
-| T7 API: convites | B | T6 | sim | C1, C3, C4, C5, C19 |
-| T8 Tela Convidados | B | T7 | sim | C1, C4, C5, C19 |
+| T5 Telas: entrar e criar conta | A | T2, T4 | sim | C2, C3, C6, C7, C8, C10 |
+| T6 Tirar o Discord | A | T5, T7 | sim | C21 |
+| T7 API: convites | B | T3 | sim | C1, C3, C4, C5, C19 |
+| T8 Tela Convidados | B | T5, T7 | sim | C1, C4, C5, C19 |
 | T9 Bloquear e desbloquear | C | T8 | sim | C15, C16, C17, C18 |
-| T10 API: nova senha e e-mail | D | T9 | sim | C6, C11, C12, C13, C14 |
-| T11 Telas: nova senha | D | T10 | sim | C6, C11, C12, C13, C14 |
+| T10 API: nova senha e e-mail | D | T6, T7, T12 | sim | C6, C11, C12, C13, C14 |
+| T11 Telas: nova senha | D | T9, T10 | sim | C6, C11, C12, C13, C14 |
 | T12 Teste pequeno na Vercel | infra | Gmail e OK para publicar | sim | risco aberto da spec |
+| T13 Limite por origem no login (APAI-18) | infra | T12, antes de publicar | sim | achado da Segurança |
+| T14 Recusar senhas comuns (APAI-19) | infra | OK do usuário | sim | fora da spec 001 |
+
+Mudanças de escopo junto com a nova ordem: T5 também tira os textos do Discord das telas (antes na T6); T9 confere o bloqueio também no login e na sessão; T6 também tira do README o link para o portal do FastApply.
 
 `risk:high` porque quase tudo mexe em login, permissão ou dado pessoal. O Security confirma a etiqueta.
 

@@ -130,6 +130,14 @@ type accountResponse struct {
 	Name      string    `json:"nome"`
 	AvatarURL *string   `json:"foto_url"`
 	CreatedAt time.Time `json:"criada_em"`
+	// Email is null for the account that only has Discord.
+	Email *string `json:"email"`
+	Owner bool    `json:"dono"`
+}
+
+// emailAccount is an account made from an invite: it has no Discord profile, so the email stands in for both names.
+func emailAccount(id, email string, owner bool, createdAt time.Time) accountResponse {
+	return accountResponse{ID: id, Username: email, Name: email, CreatedAt: createdAt.UTC(), Email: &email, Owner: owner}
 }
 
 func (a *Auth) account(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +152,8 @@ func (a *Auth) account(w http.ResponseWriter, r *http.Request) {
 		Name:      session.DisplayName,
 		AvatarURL: avatar,
 		CreatedAt: session.CreatedAt.UTC(),
+		Email:     session.Email,
+		Owner:     session.Owner,
 	})
 }
 

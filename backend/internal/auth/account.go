@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -152,8 +153,7 @@ func (a *Auth) createAccount(w http.ResponseWriter, r *http.Request) {
 
 // refuseBusy comes before anything is spent, so the same request works a moment later.
 func refuseBusy(w http.ResponseWriter) {
-	w.Header().Set("Retry-After", "1")
-	problem.Write(w, http.StatusTooManyRequests, problem.TooManyAttempts, "Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.")
+	tooMany(w, time.Second, "Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.")
 }
 
 // saveAccount spends the invite, creates the account and logs it in, all or nothing.
@@ -178,7 +178,7 @@ func (a *Auth) saveAccount(ctx context.Context, found invitation, value, hash, u
 		if err != nil {
 			return err
 		}
-		account = accountResponse{ID: created.ID, Username: found.email, Name: found.email, CreatedAt: created.CreatedAt.UTC()}
+		account = emailAccount(created.ID, found.email, found.owner, created.CreatedAt)
 		token, err = startSession(ctx, q, created.ID, userAgent, previousToken)
 		return err
 	})

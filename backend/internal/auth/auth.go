@@ -56,6 +56,7 @@ type Auth struct {
 	// ownerCodeHash stays nil without a configured code, so that no value matches it.
 	ownerCodeHash []byte
 	hash          func(password string) string
+	verify        func(stored, password string) (bool, error)
 	hashing       slots
 }
 
@@ -72,6 +73,7 @@ func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *A
 		sameSite:       trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:            log,
 		hash:           hashPassword,
+		verify:         passwordMatches,
 		hashing:        make(slots, maxHashing),
 	}
 	if cfg.OwnerCode != "" {
@@ -84,6 +86,7 @@ func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
 		{Pattern: "POST /v1/invites/check", Handler: a.inviteRoute(a.checkInvite)},
 		{Pattern: "POST /v1/accounts", Handler: a.inviteRoute(a.createAccount)},
+		{Pattern: "POST /v1/auth/login", Handler: noStore(a.sameSite(http.HandlerFunc(a.passwordLogin)))},
 		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.attempts, blockedLogin, a.start)},
 		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.attempts, blockedLogin, a.callback)},
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},

@@ -31,7 +31,7 @@ DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now();
 SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
     COALESCE(account.username, account.email)::text AS username,
     COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at
+    account.avatar, account.created_at, account.email, account.owner
 FROM session
 JOIN account ON account.id = session.account_id
 WHERE session.token_hash = $1 AND session.expires_at > now();
@@ -51,3 +51,39 @@ SELECT EXISTS (SELECT 1 FROM account WHERE owner);
 INSERT INTO account (email, password_hash, owner)
 VALUES (@email::text, @password_hash::text, @owner)
 RETURNING id, created_at;
+
+-- Two attempts for one email go one at a time, in this process and in any other on the same database.
+-- name: LockLoginEmail :exec
+SELECT pg_advisory_xact_lock(@key::bigint);
+
+-- It must be a command of its own, after the lock: in the same one it would count the rows as they were before waiting.
+-- The clock is clock_timestamp() because now() is when the transaction started, which is before it waited.
+-- name: CountLoginFailures :one
+SELECT count(*) AS total, COALESCE(EXTRACT(EPOCH FROM clock_timestamp() - max(failed_at)), 0)::float8 AS seconds_since_last
+FROM login_failure
+WHERE email_hash = $1;
+
+-- name: AddLoginFailure :exec
+INSERT INTO login_failure (email_hash, failed_at) VALUES ($1, clock_timestamp());
+
+-- name: DeleteOldLoginFailures :exec
+DELETE FROM login_failure
+WHERE email_hash = @email_hash AND failed_at <= clock_timestamp() - make_interval(secs => @age_seconds::float8);
+
+-- name: DeleteLoginFailures :exec
+DELETE FROM login_failure WHERE email_hash = $1;
+
+-- Rows of any email that no block can still need. A few at a time, and skipping the ones another request holds.
+-- name: SweepLoginFailures :exec
+DELETE FROM login_failure
+WHERE id IN (
+    SELECT id FROM login_failure
+    WHERE failed_at <= (SELECT clock_timestamp()) - make_interval(secs => @age_seconds::float8)
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+);
+
+-- name: FindPasswordAccount :one
+SELECT id, password_hash::text AS password_hash, owner, created_at
+FROM account
+WHERE email = @email::text AND password_hash IS NOT NULL;

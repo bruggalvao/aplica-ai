@@ -19,6 +19,8 @@ const (
 	Conflict        Code = "conflito"
 	TooLarge        Code = "pedido_grande"
 	InvalidInvite   Code = "convite_invalido"
+	// WrongCredentials never says which of the email and the password was wrong.
+	WrongCredentials Code = "credenciais_invalidas"
 )
 
 // Field says what is wrong with one field of the request.
