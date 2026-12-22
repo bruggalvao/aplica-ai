@@ -98,6 +98,6 @@ func (a *Auth) checkPassword(ctx context.Context, email, password string) (queri
 	if err != nil {
 		return found, false, err
 	}
-	matches, err := passwordMatches(found.PasswordHash, password)
+	matches, err := a.verify(found.PasswordHash, password)
 	return found, matches && known, err
 }

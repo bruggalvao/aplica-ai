@@ -181,3 +181,25 @@ func TestLoginLogsNeverHoldThePasswordTheEmailOrTheHash(t *testing.T) {
 		}
 	}
 }
+
+// An email without account must cost what a real one costs, or the time of the answer would tell them apart.
+// Counting the calculations proves that without measuring time.
+func TestEmailWithoutAccountCostsTheSameCalculation(t *testing.T) {
+	api := withAccount(t)
+	var costs []string
+	api.login.WrapVerify(func(verify func(string, string) (bool, error)) func(string, string) (bool, error) {
+		return func(stored, password string) (bool, error) {
+			// Without the salt and the hash, what is left is the algorithm and the cost.
+			costs = append(costs, strings.Join(strings.Split(stored, "$")[:4], "$"))
+			return verify(stored, password)
+		}
+	})
+
+	for _, email := range []string{"ana@x.com", "ninguem@x.com"} {
+		wantProblem(t, api.browser(t).enter(email, wrongSecret), http.StatusUnauthorized, "credenciais_invalidas")
+	}
+
+	if len(costs) != 2 || costs[0] != costs[1] || costs[0] != "$argon2id$v=19$m=19456,t=2,p=1" {
+		t.Errorf("calculations %q, want two with the current cost", costs)
+	}
+}
