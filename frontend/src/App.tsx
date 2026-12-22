@@ -24,13 +24,15 @@ const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
 
 export function App() {
   const dentro = useSessao((s) => s.situacao === 'dentro')
+  const contaId = useSessao((s) => s.conta?.id)
   const convite = useConvite()
   useEffect(() => {
     void useSessao.getState().carregar()
   }, [])
   // O link do convite vale mais que a sessão. Outro link na mesma aba recomeça do zero.
   if (convite !== null) return <Convite key={convite} codigo={convite} />
-  if (dentro) return <Portal />
+  // Outra conta remonta as telas: rascunho, relógio e janela aberta não passam de uma para a outra.
+  if (dentro) return <Portal key={contaId} />
   // O botão de tema é animado: sem o carregador, o ícone não aparece.
   return (
     <LazyMotion features={domMax} strict>

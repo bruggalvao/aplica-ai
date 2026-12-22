@@ -48,6 +48,9 @@ const trocarEndereco = (endereco: string) =>
 
 beforeAll(() => {
   Element.prototype.scrollTo = () => {}
+  // O aviso do portal usa popover, que o jsdom não tem.
+  HTMLElement.prototype.showPopover = () => {}
+  HTMLElement.prototype.hidePopover = () => {}
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -481,17 +484,25 @@ describe('conta aberta no portal', () => {
   })
 })
 
+const NOME_DE_EXEMPLO = 'Alex Moreira'
+const ANTIGA = 'fastapply:perfil'
+const MARCA = 'aplicaai:perfil-antigo'
+const chaveDe = (c: Conta) => `aplicaai:perfil:${c.id}`
+const dono: Conta = { ...conta, id: '9', usuario: 'dono@exemplo.com', nome: 'dono@exemplo.com', email: 'dono@exemplo.com', dono: true }
+const CURRICULO = '\\section{Skills} segredo de uma pessoa'
+// Com espaços e campo a mais: qualquer regravação mudaria o texto.
+const VALOR_ANTIGO = '{ "nome": "Dona Antiga",  "cargo": "Dev", "tex": "antigo", "sobra": 1 }'
+
+const abrirConta = (c: Conta) => act(() => useSessao.getState().definirConta(c))
+const fecharConta = () => act(() => useSessao.setState({ situacao: 'fora', conta: null }))
+const nomeNaLoja = () => useLoja.getState().perfil.nome
+const salvarNome = (nome: string) => act(() => useLoja.getState().salvarPerfil({ nome, tex: CURRICULO }))
+
 describe('o que uma conta deixa na memória não passa para a seguinte', () => {
   const RECADO = 'recado que só uma pessoa escreveu'
   const EMPRESA = 'Empresa que só uma pessoa adicionou'
   const NOTA = 'nota que só uma pessoa anotou'
   const conversa = () => screen.findByRole('log', { name: 'Conversa' })
-
-  // O aviso do portal usa popover, que o jsdom não tem.
-  beforeAll(() => {
-    HTMLElement.prototype.showPopover = () => {}
-    HTMLElement.prototype.hidePopover = () => {}
-  })
 
   /** Mexe nas três lojas de dados, como quem usa o portal. */
   const usarOPortal = async () => {
@@ -530,16 +541,17 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     abrir('/#mentor')
     await usarOPortal()
     act(() => useLoja.getState().salvarPerfil({ nome: 'Lia Souza' }))
-    const salvo = localStorage.getItem('fastapply:perfil')
+    const salvo = localStorage.getItem('aplicaai:perfil:1')
+    expect(salvo).toContain('Lia Souza')
 
     await sairPeloMenu()
     await entrarComo(outra.usuario)
 
     expect(await conversa()).not.toHaveTextContent(RECADO)
     lojasZeradas()
-    // O currículo só existe neste aparelho: separar por conta é outra tarefa (APAI-24).
-    expect(localStorage.getItem('fastapply:perfil')).toBe(salvo)
-    expect(useLoja.getState().perfil.nome).toBe('Lia Souza')
+    // O currículo só existe neste aparelho: fica guardado, mas só quem salvou o vê.
+    expect(localStorage.getItem('aplicaai:perfil:1')).toBe(salvo)
+    expect(useLoja.getState().perfil.nome).toBe(NOME_DE_EXEMPLO)
   })
   it('"Sair e abrir o convite" cria a conta nova sem nada da anterior, no mesmo convite', async () => {
     simular('/v1/account', json(200, outra))
@@ -587,5 +599,393 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     expect(await conversa()).toHaveTextContent(RECADO)
     expect(JSON.stringify(useLoja.getState())).toContain(NOTA)
     expect(useIntegracoes.getState().google.conectado).toBe(true)
+  })
+})
+
+describe('o perfil de cada conta', () => {
+  const sairPeloMenu = async () => {
+    const [abrirMenu] = screen.getAllByRole('button', { name: /, abrir menu da conta$/ })
+    await userEvent.click(abrirMenu as HTMLElement)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
+  }
+  const entrarComo = async (email: string) => {
+    await userEvent.type(await screen.findByLabelText('E-mail'), email)
+    await userEvent.type(screen.getByLabelText('Senha'), SENHA)
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  }
+  const campoNome = () => screen.findByLabelText('Nome')
+  const campoCurriculo = () => screen.getByLabelText('Currículo em LaTeX')
+
+  it('B não vê o que A salvou, e A volta a ver o seu', async () => {
+    simular('/v1/account', json(200, conta))
+    simular('/v1/auth/logout', json(204))
+    simular('/v1/auth/login', json(200, outra), json(200, conta))
+    abrir('/#perfil')
+    await userEvent.clear(await campoNome())
+    await userEvent.type(await campoNome(), 'Lia Souza')
+    fireEvent.change(campoCurriculo(), { target: { value: CURRICULO } })
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await sairPeloMenu()
+    await entrarComo(outra.usuario)
+    expect(await campoNome()).toHaveValue(NOME_DE_EXEMPLO)
+    expect(campoCurriculo()).not.toHaveValue(CURRICULO)
+
+    await sairPeloMenu()
+    await entrarComo(conta.usuario)
+    expect(await campoNome()).toHaveValue('Lia Souza')
+    expect(campoCurriculo()).toHaveValue(CURRICULO)
+  })
+
+  it('a conta criada pelo convite não vê o perfil de quem estava antes', async () => {
+    abrirConta(outra)
+    salvarNome('Bia Lima')
+    fecharConta()
+    simular('/v1/account', json(200, outra))
+    simular('/v1/auth/logout', json(204))
+    simular('/v1/invites/check', json(200, convite))
+    simular('/v1/accounts', json(201, conta))
+    abrirConvite()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sair e abrir o convite' }))
+    await enviarConvite()
+
+    expect(await campoNome()).toHaveValue(NOME_DE_EXEMPLO)
+    expect(campoCurriculo()).not.toHaveValue(CURRICULO)
+    expect(localStorage.getItem(chaveDe(outra))).toContain('Bia Lima')
+    expect(localStorage.getItem(chaveDe(conta))).toBeNull()
+  })
+
+  it('recarregar a página lê o perfil da conta que está dentro', async () => {
+    abrirConta(conta)
+    salvarNome('Lia Souza')
+    fecharConta()
+
+    /** Módulos novos, como na página recarregada. Sem o canal, como num navegador antigo. */
+    const recarregar = async (quem: Conta) => {
+      vi.stubGlobal('BroadcastChannel', undefined)
+      vi.resetModules()
+      const sessao = await import('@/estado/sessao')
+      const loja = await import('@/estado/loja')
+      simular('/v1/account', json(200, quem))
+      await sessao.useSessao.getState().carregar()
+      return loja.useLoja.getState().perfil
+    }
+
+    expect((await recarregar(outra)).nome).toBe(NOME_DE_EXEMPLO)
+    expect((await recarregar(conta)).nome).toBe('Lia Souza')
+  })
+
+  it('na troca direta, a tela Perfil não leva o rascunho nem o perfil de A', async () => {
+    simular('/v1/account', json(200, conta))
+    abrir('/#perfil')
+    await campoNome()
+    salvarNome('Lia Souza')
+    fireEvent.change(campoCurriculo(), { target: { value: 'rascunho que não foi salvo' } })
+
+    abrirConta(outra)
+
+    expect(await campoNome()).toHaveValue(NOME_DE_EXEMPLO)
+    expect(campoCurriculo()).not.toHaveValue('rascunho que não foi salvo')
+    expect(campoCurriculo()).not.toHaveValue(CURRICULO)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+  })
+
+  it('na troca direta, o Mentor não leva a pergunta digitada nem a resposta que estava a caminho', async () => {
+    simular('/v1/account', json(200, conta))
+    abrir('/#mentor')
+    const campo = () => screen.findByLabelText('Sua pergunta')
+    await userEvent.type(await campo(), 'pergunta de A{Enter}')
+    await userEvent.type(await campo(), 'rascunho de A')
+
+    abrirConta(outra)
+
+    expect(await campo()).toHaveValue('')
+    // Mais que o tempo que o Mentor leva para responder.
+    await act(() => new Promise((pronto) => setTimeout(pronto, 900)))
+    expect(useLoja.getState().recados).toEqual([])
+  })
+
+  it('a mesma conta conferida de novo não apaga nada', async () => {
+    abrirConta(conta)
+    salvarNome('Lia Souza')
+    act(() => {
+      const loja = useLoja.getState()
+      loja.adicionarRecado('pessoa', 'recado')
+      loja.adicionar({ empresa: 'Empresa', cargo: 'Dev', plataforma: 'Gupy' })
+      loja.anotar(useLoja.getState().candidaturas[0]?.id ?? '', 'nota')
+    })
+    const { recados, candidaturas, perfil } = useLoja.getState()
+    simular('/v1/account', json(200, conta))
+
+    abrirConta({ ...conta })
+    await act(() => useSessao.getState().carregar())
+
+    expect(useLoja.getState().recados).toBe(recados)
+    expect(useLoja.getState().candidaturas).toBe(candidaturas)
+    expect(useLoja.getState().perfil).toBe(perfil)
+  })
+})
+
+describe('o perfil que já estava no aparelho', () => {
+  beforeEach(() => {
+    useLoja.setState(useLoja.getInitialState(), true)
+    localStorage.setItem(ANTIGA, VALOR_ANTIGO)
+  })
+  const antigoIntacto = () => expect(localStorage.getItem(ANTIGA)).toBe(VALOR_ANTIGO)
+
+  it('vai para o dono, que fica com uma cópia na própria chave', () => {
+    abrirConta(dono)
+    expect(useLoja.getState().perfil).toEqual({ nome: 'Dona Antiga', cargo: 'Dev', tex: 'antigo' })
+    expect(localStorage.getItem(MARCA)).toBe(dono.id)
+    expect(localStorage.getItem(chaveDe(dono))).toContain('Dona Antiga')
+    antigoIntacto()
+  })
+
+  it('não vai para convidado, nem antes nem depois do dono', () => {
+    abrirConta(conta)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    expect(localStorage.getItem(MARCA)).toBeNull()
+    abrirConta(dono)
+    abrirConta(outra)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    antigoIntacto()
+  })
+
+  it('não vai para um segundo dono', () => {
+    abrirConta(dono)
+    fecharConta()
+    abrirConta({ ...dono, id: '10' })
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    expect(localStorage.getItem(MARCA)).toBe(dono.id)
+    antigoIntacto()
+  })
+
+  it('não passa por cima do perfil que o dono já tem', () => {
+    const proprio = JSON.stringify({ nome: 'Dona Nova', cargo: 'Dev', tex: 'novo' })
+    localStorage.setItem(chaveDe(dono), proprio)
+    abrirConta(dono)
+    expect(nomeNaLoja()).toBe('Dona Nova')
+    expect(localStorage.getItem(chaveDe(dono))).toBe(proprio)
+    antigoIntacto()
+  })
+
+  it('o dono que salva de novo não mexe no valor antigo', () => {
+    abrirConta(dono)
+    salvarNome('Dona Nova')
+    expect(localStorage.getItem(chaveDe(dono))).toContain('Dona Nova')
+    antigoIntacto()
+  })
+
+  it.each(['não é JSON', '42', 'null'])('ilegível (%s) não quebra', (valor) => {
+    localStorage.setItem(ANTIGA, valor)
+    abrirConta(dono)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    expect(localStorage.getItem(ANTIGA)).toBe(valor)
+  })
+
+  it('valor ilegível na própria chave mostra o exemplo, nunca o de outra conta', () => {
+    localStorage.setItem(chaveDe(dono), '{quebrado')
+    abrirConta(dono)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    antigoIntacto()
+  })
+
+  it('não aparece se não der para marcar quem ficou com ele', () => {
+    const gravar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cheio', 'QuotaExceededError')
+    })
+    abrirConta(dono)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    gravar.mockRestore()
+    antigoIntacto()
+  })
+
+  it('aparece mesmo se só a cópia falhar, e é copiado na vez seguinte', () => {
+    const original = Storage.prototype.setItem
+    const gravar = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, chave, valor) {
+      if (chave === chaveDe(dono)) throw new DOMException('cheio', 'QuotaExceededError')
+      original.call(this, chave, valor)
+    })
+    abrirConta(dono)
+    expect(nomeNaLoja()).toBe('Dona Antiga')
+    expect(localStorage.getItem(chaveDe(dono))).toBeNull()
+    gravar.mockRestore()
+    fecharConta()
+    abrirConta(dono)
+    expect(localStorage.getItem(chaveDe(dono))).toContain('Dona Antiga')
+  })
+
+  it('com o armazenamento bloqueado, abre com o exemplo e avisa ao salvar', () => {
+    const bloqueado = () => {
+      throw new DOMException('bloqueado', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(bloqueado)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(bloqueado)
+    abrirConta(dono)
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+    salvarNome('Dona Nova')
+    expect(useLoja.getState().aviso?.texto).toBe('Este navegador não deixou salvar')
+  })
+
+  it('sem conta aberta, não grava nada', () => {
+    salvarNome('Sem Conta')
+    expect(useLoja.getState().aviso?.texto).toBe('Este navegador não deixou salvar')
+    expect(Object.keys({ ...localStorage })).toEqual([ANTIGA])
+    antigoIntacto()
+  })
+})
+
+describe('duas abas', () => {
+  const canais: BroadcastChannel[] = []
+  /** Faz o papel da outra aba. */
+  const outraAba = () => {
+    const canal = new BroadcastChannel('aplicaai:conta')
+    const recebidas: unknown[] = []
+    canal.onmessage = ({ data }) => recebidas.push(data)
+    canais.push(canal)
+    return { avisar: (id: string | null) => canal.postMessage(id), recebidas }
+  }
+  afterEach(() => {
+    for (const canal of canais.splice(0)) canal.close()
+  })
+
+  const RECADO = 'recado de A'
+  const esperarCanal = () => act(() => new Promise((pronto) => setTimeout(pronto, 50)))
+  const comADentro = () => {
+    abrirConta(conta)
+    salvarNome('Lia Souza')
+    act(() => useLoja.getState().adicionarRecado('pessoa', RECADO))
+  }
+  const semNadaDeA = () => {
+    expect(useSessao.getState().conta).toBeNull()
+    expect(useLoja.getState().recados).toEqual([])
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+  }
+  const adiada = () => {
+    let responder: (resposta: Simulada) => void = () => {}
+    let falhar: () => void = () => {}
+    const promessa = new Promise<Response>((resolver, rejeitar) => {
+      responder = (resposta) => resolver(resposta())
+      falhar = () => rejeitar(new TypeError('rede'))
+    })
+    return { simulada: () => promessa, responder, falhar }
+  }
+
+  it.each([outra.id, null])('o aviso "%s" tira os dados de A na hora, antes de a API responder', async (id) => {
+    comADentro()
+    simular('/v1/account', nuncaResponde)
+
+    outraAba().avisar(id)
+    await esperarCanal()
+
+    semNadaDeA()
+    expect(useSessao.getState().situacao).toBe('carregando')
+    expect(pedidos('/v1/account')).toHaveLength(1)
+  })
+
+  it('quem a aba passa a mostrar é o que a API responde, não o que veio no aviso', async () => {
+    comADentro()
+    simular('/v1/account', json(200, outra))
+
+    outraAba().avisar('id-inventado')
+    await esperarCanal()
+
+    expect(useSessao.getState().conta).toEqual(outra)
+    expect(useLoja.getState().recados).toEqual([])
+    expect(nomeNaLoja()).toBe(NOME_DE_EXEMPLO)
+  })
+
+  it('com a API fora do ar, A não volta', async () => {
+    comADentro()
+    simular('/v1/account', semRede)
+
+    outraAba().avisar(null)
+    await esperarCanal()
+
+    semNadaDeA()
+    expect(useSessao.getState().situacao).toBe('erro')
+  })
+
+  it('aviso da mesma conta não faz pedido nem apaga', async () => {
+    comADentro()
+
+    outraAba().avisar(conta.id)
+    await esperarCanal()
+
+    expect(pedidos('/v1/account')).toHaveLength(0)
+    expect(useLoja.getState().recados).toHaveLength(1)
+  })
+
+  it('o aviso da mesma conta vale se a aba ainda está conferindo quem é', async () => {
+    simular('/v1/account', nuncaResponde, json(200, conta))
+    void useSessao.getState().carregar()
+
+    outraAba().avisar(null)
+    await esperarCanal()
+
+    expect(pedidos('/v1/account')).toHaveLength(2)
+    expect(useSessao.getState().conta).toEqual(conta)
+  })
+
+  it('avisa as outras abas ao entrar e ao sair', async () => {
+    const aba = outraAba()
+    simular('/v1/auth/logout', json(204))
+
+    abrirConta(conta)
+    await act(async () => {
+      await useSessao.getState().sair()
+    })
+    await esperarCanal()
+
+    expect(aba.recebidas).toEqual([conta.id, null])
+  })
+
+  it('não avisa ao conferir a sessão nem quando a saída falha', async () => {
+    const aba = outraAba()
+    simular('/v1/account', json(200, conta), json(401))
+    simular('/v1/auth/logout', html(500))
+
+    await act(() => useSessao.getState().carregar())
+    await act(async () => {
+      await useSessao.getState().sair()
+    })
+    await act(() => useSessao.getState().carregar())
+    await esperarCanal()
+
+    expect(aba.recebidas).toEqual([])
+  })
+
+  it.each(['entrar com outra conta', 'sair', 'conferir de novo'])('resposta atrasada de A é descartada depois de %s', async (depois) => {
+    const antiga = adiada()
+    simular('/v1/account', antiga.simulada, json(200, outra))
+    simular('/v1/auth/logout', json(204))
+    const primeiro = useSessao.getState().carregar()
+
+    if (depois === 'entrar com outra conta') abrirConta(outra)
+    if (depois === 'sair')
+      await act(async () => {
+        await useSessao.getState().sair()
+      })
+    if (depois === 'conferir de novo') {
+      simular('/v1/account', json(200, outra))
+      await act(() => useSessao.getState().carregar())
+    }
+    antiga.responder(json(200, conta))
+    await act(() => primeiro)
+
+    expect(useSessao.getState().conta).toEqual(depois === 'sair' ? null : outra)
+  })
+
+  it('falha atrasada não derruba quem acabou de entrar', async () => {
+    const antiga = adiada()
+    simular('/v1/account', antiga.simulada)
+    const primeiro = useSessao.getState().carregar()
+
+    abrirConta(outra)
+    antiga.falhar()
+    await act(() => primeiro)
+
+    expect(useSessao.getState()).toMatchObject({ situacao: 'dentro', conta: outra })
   })
 })

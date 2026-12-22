@@ -1,11 +1,10 @@
 import { create } from 'zustand'
-import { TEX_EXEMPLO } from '@/dados/curriculo-exemplo'
 import { criarExemplo } from '@/dados/exemplo'
 import { type Candidatura, type Entrevista, type Etapa, NOME_ETAPA, type Pendencia, type Perfil, type Plataforma, type Vaga } from '@/dominio/tipos'
+import { gravarPerfil, PERFIL_EXEMPLO } from './perfil-salvo'
 
 export const META_DO_DIA = 20
 export const TETO_DO_DIA = 30
-const CHAVE_PERFIL = 'fastapply:perfil'
 
 export type Aviso = { texto: string; desfazer?: () => void }
 export type Recado = { id: number; de: 'pessoa' | 'mentor'; texto: string }
@@ -17,6 +16,8 @@ type Loja = {
   fila: Vaga[]
   pendencias: Pendencia[]
   perfil: Perfil
+  /** A conta dona do `perfil`. `null` sem conta: aí ele é o de exemplo e não é gravado. */
+  contaId: string | null
   recados: Recado[]
   roboLigado: boolean
   aviso: Aviso | null
@@ -31,29 +32,6 @@ type Loja = {
   salvarPerfil(mudanca: Partial<Perfil>): void
   adicionarRecado(de: Recado['de'], texto: string): void
   avisar(aviso: Aviso | null): void
-}
-
-const PERFIL_EXEMPLO: Perfil = { nome: 'Alex Moreira', cargo: 'Software Engineer', tex: TEX_EXEMPLO }
-
-export function lerPerfil(): Perfil {
-  try {
-    const salvo: unknown = JSON.parse(localStorage.getItem(CHAVE_PERFIL) ?? 'null')
-    if (typeof salvo !== 'object' || salvo === null) return PERFIL_EXEMPLO
-    const campos = salvo as Record<string, unknown>
-    const texto = (campo: keyof Perfil) => (typeof campos[campo] === 'string' ? campos[campo] : PERFIL_EXEMPLO[campo])
-    return { nome: texto('nome'), cargo: texto('cargo'), tex: texto('tex') }
-  } catch {
-    return PERFIL_EXEMPLO
-  }
-}
-
-function gravarPerfil(perfil: Perfil): boolean {
-  try {
-    localStorage.setItem(CHAVE_PERFIL, JSON.stringify(perfil))
-    return true
-  } catch {
-    return false
-  }
 }
 
 let sequencia = 0
@@ -79,7 +57,8 @@ function novaCandidatura(dados: NovaCandidatura & Partial<Candidatura>): Candida
 
 export const useLoja = create<Loja>((set, get) => ({
   ...criarExemplo(),
-  perfil: lerPerfil(),
+  perfil: PERFIL_EXEMPLO,
+  contaId: null,
   recados: [],
   roboLigado: true,
   aviso: null,
@@ -145,8 +124,10 @@ export const useLoja = create<Loja>((set, get) => ({
   alternarRobo: (roboLigado) => set({ roboLigado }),
 
   salvarPerfil(mudanca) {
-    const perfil = { ...get().perfil, ...mudanca }
-    set({ perfil, aviso: { texto: gravarPerfil(perfil) ? 'Perfil salvo' : 'Este navegador não deixou salvar' } })
+    const { contaId, perfil: atual } = get()
+    const perfil = { ...atual, ...mudanca }
+    const salvou = contaId !== null && gravarPerfil(contaId, perfil)
+    set({ perfil, aviso: { texto: salvou ? 'Perfil salvo' : 'Este navegador não deixou salvar' } })
   },
 
   adicionarRecado: (de, texto) => set(({ recados }) => ({ recados: [...recados, { id: sequencia++, de, texto }] })),
