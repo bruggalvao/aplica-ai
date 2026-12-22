@@ -1,0 +1,67 @@
+/* Mudança na v1: favoritar, arrastar (com tutorial) e "Candidatar". Base aprovada em ../design-v1. */
+@import url(../design-v1/estilo.css);
+:root { --violeta: #ae9fff; }
+
+.segmento { overflow-x: auto; scrollbar-width: none; }
+.segmento button { padding: 0 8px; }
+.vaga { position: relative; flex-direction: column; gap: 12px; }
+.vaga .cima { display: flex; gap: 14px; }
+.vaga .cima > div:last-child { min-width: 0; flex: 1; }
+.vaga h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+.vaga h2 a:focus-visible { outline: 0; }
+.vaga h2 a:focus-visible::after { outline: 2px solid var(--foco); outline-offset: 2px; }
+.vaga .chips { margin-bottom: 0; }
+.gestos { display: flex; position: relative; z-index: 1; }
+.gestos .btn { flex: 1; }
+.chip.favorita { background: var(--violeta); color: #111; gap: 5px; padding-left: 9px; }
+.chip.favorita .coracao { fill: currentColor; }
+.vazio .icone { width: 44px; height: 44px; border-radius: 50%; background: var(--elevada); display: grid; place-items: center; }
+.btn[aria-pressed=true] { background: var(--violeta); color: #111; }
+[aria-pressed=true] .coracao { fill: currentColor; }
+
+.abas, .pe-fixo { z-index: 2; }
+
+/* Arrastar */
+.trilho { position: relative; overflow: hidden; border-radius: 18px; display: flex; align-items: center; padding: 0 22px; }
+.trilho .rotulo { position: absolute; display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.trilho.favorita { background: var(--violeta); color: #111; }
+.trilho.favorita .rotulo { left: 26px; }
+.trilho.descarta { background: var(--texto); color: var(--fundo); }
+.trilho.descarta .rotulo { right: 26px; }
+.trilho .vaga { color: var(--texto); margin: 0 -22px; width: calc(100% + 44px); flex: none; }
+.trilho.favorita .vaga { transform: translateX(128px); }
+.trilho.descarta .vaga { transform: translateX(-128px); }
+.trilho .rotulo .coracao { fill: currentColor; }
+
+/* Aviso rápido */
+.rapido { position: fixed; z-index: 3; bottom: 104px; left: 16px; right: 16px; min-height: 56px; border-radius: 99px; background: var(--texto); color: var(--fundo); display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 22px; font-size: 14px; font-weight: 500; }
+.rapido button { min-height: 44px; padding: 0 18px; border-radius: 99px; font-weight: 600; background: light-dark(#333, #dcdcdc); }
+
+/* Pergunta */
+.veu { position: fixed; inset: 0; z-index: 4; background: rgb(0 0 0 / .55); display: grid; align-items: end; }
+.pergunta { background: var(--cartao); border-radius: 28px 28px 0 0; padding: 32px 20px 28px; display: grid; gap: 24px; }
+.pergunta h2 { font-size: 30px; line-height: 1.15; letter-spacing: -.6px; }
+.pergunta p { color: var(--apagado); margin-top: 8px; }
+
+/* Tutorial de arrastar: só onde o gesto existe */
+.demos { display: grid; gap: 20px; }
+.pergunta .demos p { color: var(--texto); font-size: 16px; margin-top: 10px; }
+.demo { height: 84px; border-radius: 18px; overflow: hidden; display: flex; align-items: center; }
+.demo > span { width: 96px; display: grid; place-items: center; flex: none; }
+.demo.favorita { background: var(--violeta); color: #111; }
+.demo.favorita .coracao { fill: currentColor; }
+.demo.descarta { background: var(--texto); color: var(--fundo); flex-direction: row-reverse; }
+.mini { flex: 1; height: 100%; background: var(--elevada); color: var(--texto); border-radius: 18px; padding: 0 18px; display: flex; align-items: center; gap: 12px; }
+.favorita .mini { border-radius: 18px 0 0 18px; }
+.descarta .mini { border-radius: 0 18px 18px 0; }
+.pergunta .demos + p { margin-top: 0; }
+.mini > div { flex: 1; display: grid; gap: 8px; }
+.mini i { display: block; height: 10px; border-radius: 5px; background: light-dark(#d2d2cc, #444); }
+.mini div i:last-child { width: 60%; }
+.mini .bola { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+
+@media (min-width: 1024px) {
+  .rapido { left: auto; right: 42px; bottom: 32px; width: 380px; }
+  .veu { place-items: center; }
+  .pergunta { width: 460px; border-radius: 32px; padding: 36px; }
+}

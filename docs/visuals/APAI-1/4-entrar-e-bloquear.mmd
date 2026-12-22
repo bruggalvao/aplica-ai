@@ -1,0 +1,22 @@
+flowchart TB
+  subgraph P1["1. AO ENTRAR"]
+    E(["Pessoa digita e-mail e senha"]) --> L{{"Já errou 10 vezes em 15 minutos?"}}
+    L -- Sim --> W["Espere 15 minutos"]
+    L -- Não --> S{{"E-mail e senha certos?"}}
+    S -- Não --> N["E-mail ou senha errados<br/>(não diz qual)"]
+    S -- Sim --> K{{"Está bloqueada?"}}
+    K -- Sim --> X["Seu acesso está bloqueado"]
+    K -- Não --> O["Entra e fica conectada até<br/>passar 30 dias sem usar"]
+  end
+  subgraph P2["2. AO BLOQUEAR"]
+    B(["Dono toca em Bloquear"]) --> C["Todos os aparelhos da<br/>pessoa são desconectados"]
+    C --> D["Os dados dela ficam guardados"]
+    D --> V["Na próxima ação dela,<br/>volta para a tela Entrar"]
+    V --> R["Desbloqueou? Ela entra<br/>com a mesma senha"]
+  end
+  classDef ok fill:#cdf0da,stroke:#1c7a45,color:#111
+  classDef nao fill:#ffd6de,stroke:#a3304c,color:#111
+  classDef ini fill:#ffe48a,stroke:#8a6d00,color:#111
+  class O,R ok
+  class W,N,X,C,V nao
+  class E,B ini

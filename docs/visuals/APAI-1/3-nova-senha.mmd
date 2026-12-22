@@ -1,0 +1,23 @@
+sequenceDiagram
+  actor P as Pessoa
+  participant A as AplicaAi
+  participant B as Banco
+  participant G as Gmail do projeto
+  actor D as Dono
+  P->>A: Esqueci minha senha + e-mail
+  A->>B: Existe conta liberada com este e-mail?
+  opt Existe e não está bloqueada
+    A->>B: Guarda o pedido, que vale 1 hora
+    A->>G: Envia o link
+    G-->>P: E-mail com o link
+  end
+  A-->>P: Mesma resposta, no mesmo tempo, exista a conta ou não
+  opt O e-mail não chegou
+    P->>D: Pede ajuda
+    D->>A: Link de nova senha, em Convidados
+    A-->>D: Mostra o link uma única vez
+    D->>P: Manda o link
+  end
+  P->>A: Abre o link e cria a senha nova
+  A->>B: Troca a senha e desconecta todos os aparelhos
+  A-->>P: Entre com a senha nova

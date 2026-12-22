@@ -1,0 +1,20 @@
+sequenceDiagram
+  actor D as Dono
+  participant A as AplicaAi
+  participant B as Banco
+  actor P as Pessoa convidada
+  D->>A: Digita o e-mail e toca em Gerar convite
+  A->>B: Guarda o convite (só o código embaralhado)
+  A-->>D: Mostra o link uma única vez
+  D->>P: Manda o link por onde quiser
+  P->>A: Abre o link
+  A->>B: O convite ainda vale?
+  alt Usado, cancelado, trocado ou com mais de 24 horas
+    A-->>P: Este link não vale mais
+  else Vale
+    A-->>P: E-mail preenchido, aviso de privacidade e campo de senha
+    P->>A: Cria a senha (8 caracteres ou mais)
+    A->>B: Apaga o convite e cria a conta, os dois juntos
+    A-->>P: Já entra logada, no Perfil
+  end
+  Note over D,B: Primeira conta: o dono abre um link com um código secreto<br/>guardado na configuração do servidor. Depois disso o código não serve mais.

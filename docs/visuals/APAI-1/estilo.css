@@ -1,0 +1,40 @@
+/* APAI-1: acesso por convite. Base aprovada em ../design-v1 e ../favoritar-candidatar. */
+@import url(../favoritar-candidatar/estilo.css);
+
+/* Campo: dica, senha com "Mostrar", e-mail travado */
+.campo small { font-size: 13px; color: var(--apagado); }
+.campo .dentro { position: relative; }
+.campo .dentro input { padding-right: 104px; }
+.campo .dentro .btn { position: absolute; right: 3px; top: 3px; padding: 0 16px; }
+.campo .dentro > svg { position: absolute; right: 17px; top: 16px; color: var(--apagado); }
+.campo input[readonly] { background: var(--fundo); }
+.campo .travado { padding-right: 48px; }
+.campo [aria-invalid=true] { box-shadow: inset 0 0 0 2px var(--texto-erro); }
+.btn:disabled { background: var(--elevada); color: var(--apagado); cursor: default; }
+
+/* Telas de um assunto só: uma coluna, sem chamada ao lado */
+.acesso.simples { grid-template-columns: minmax(0, 460px); justify-content: center; gap: 28px; }
+.acesso.simples form, .acesso.simples section { background: var(--cartao); border-radius: 32px; padding: 28px 24px; display: grid; gap: 18px; }
+.acesso.simples h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.5px; margin: 0; }
+.acesso.simples h1 + p { margin-top: 8px; color: var(--suave); overflow-wrap: anywhere; }
+.alerta { background: var(--elevada); border-radius: 18px; padding: 16px; font-size: 14px; font-weight: 500; }
+.alerta.ruim { color: var(--texto-erro); }
+.alerta.bom { background: var(--verde-fundo); color: var(--texto-verde); }
+
+/* Convidados */
+.convidar { display: grid; gap: 12px; }
+.pessoa { padding: 12px 0; flex-wrap: wrap; }
+.pessoa .quem { display: flex; align-items: center; gap: 12px; flex: 1 0 210px; min-width: 0; }
+.pessoa .quem div { min-width: 0; overflow-wrap: anywhere; }
+.pessoa .quem strong { display: block; font-size: 14px; font-weight: 600; }
+.pessoa .fazer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.corpo .pilha { grid-template-columns: minmax(0, 1fr); }
+.cartao > h2 + .linha { margin-top: 8px; }
+.cartao > .pessoa:last-child { padding-bottom: 0; }
+.pergunta h2 { overflow-wrap: anywhere; }
+
+@media (min-width: 1024px) {
+  .acesso.simples form, .acesso.simples section { padding: 40px; }
+  .convidar { grid-template-columns: 1fr auto; align-items: start; }
+  .convidar > .btn { min-height: 50px; margin-top: 26px; }
+}

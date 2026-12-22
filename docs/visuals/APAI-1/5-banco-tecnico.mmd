@@ -1,0 +1,37 @@
+erDiagram
+  account ||--o{ session : "aparelhos"
+  account ||--o{ password_reset : "pedidos"
+  account ||--o{ application : "não muda"
+  account {
+    uuid id PK
+    text email UK "NOT NULL, minúsculo e sem espaços"
+    text password_hash "NOT NULL, Argon2id"
+    boolean owner "NOT NULL, no máximo 1 true"
+    timestamptz blocked_at "NULL = liberada"
+    timestamptz created_at
+  }
+  session {
+    uuid id PK
+    uuid account_id FK
+    bytea token_hash UK
+    text user_agent
+    timestamptz created_at
+    timestamptz expires_at "agora + 30 dias a cada uso"
+  }
+  invite {
+    uuid id PK
+    text email UK "um por e-mail: gerar outro troca o anterior"
+    bytea token_hash UK
+    timestamptz created_at
+    timestamptz expires_at "24 horas"
+  }
+  password_reset {
+    bytea token_hash PK
+    uuid account_id FK "apaga junto com a conta"
+    timestamptz expires_at "1 hora"
+  }
+  login_failure {
+    bigint id PK
+    bytea email_hash "e-mail digitado, exista ou não a conta"
+    timestamptz failed_at "apagado depois de 15 minutos"
+  }

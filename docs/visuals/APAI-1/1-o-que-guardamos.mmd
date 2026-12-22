@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph HOJE["HOJE"]
+    direction TB
+    A1["<b>Conta</b><br/>número do Discord<br/>usuário, nome e foto do Discord"]
+    A2["<b>Aparelho conectado</b><br/>vale 7 dias fixos"]
+    A1 --- A2
+  end
+  subgraph DEPOIS["DEPOIS"]
+    direction TB
+    B1["<b>Conta</b><br/>e-mail<br/>senha embaralhada (ninguém lê)<br/>é o dono? · está bloqueada?"]
+    B2["<b>Aparelho conectado</b><br/>vale 30 dias sem usar<br/>cada uso renova"]
+    B3["<b>Convite pendente</b><br/>um por e-mail, vale 24 horas<br/>some quando é usado ou cancelado"]
+    B4["<b>Pedido de nova senha</b><br/>vale 1 hora<br/>some quando a senha é trocada"]
+    B5["<b>Erros de senha</b><br/>só dos últimos 15 minutos<br/>10 erros seguram por 15 minutos"]
+    B1 --- B2
+    B1 --- B4
+    B3 -. "vira" .-> B1
+    B1 ~~~ B5
+  end
+  HOJE ==> DEPOIS
+  classDef novo fill:#d7f1f8,stroke:#0b6b85,color:#111
+  classDef muda fill:#ffe48a,stroke:#8a6d00,color:#111
+  classDef velho fill:#ececea,stroke:#8b8b86,color:#111
+  class A1,A2 velho
+  class B1,B2 muda
+  class B3,B4,B5 novo
