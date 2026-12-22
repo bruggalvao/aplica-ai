@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
 	"net/url"
+	"regexp"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -25,7 +28,13 @@ const (
 	// VarInContainer lets the fake Discord listen on every address of a container,
 	// whose ports Docker Compose publishes only on 127.0.0.1.
 	VarInContainer = "API_EM_CONTAINER"
+	// The owner variables open the first access of a portal without any account. They only work together.
+	VarOwnerEmail = "DONO_EMAIL"
+	VarOwnerCode  = "DONO_CODIGO"
 )
+
+// The code travels in the link after "#convite/", and a short one could be guessed.
+var ownerCodePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{32,}$`)
 
 const (
 	development = "desenvolvimento"
@@ -43,6 +52,9 @@ type Config struct {
 	// Proxies is how many proxies of ours stand between the internet and the API.
 	Proxies int
 	Discord Discord
+	// OwnerEmail and OwnerCode are both empty when the first access is not configured.
+	OwnerEmail string
+	OwnerCode  string
 }
 
 type Discord struct {
@@ -155,6 +167,16 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		cfg.Discord.ServerID = obrigatoria(VarDiscordServerID)
 		if _, err := strconv.ParseUint(cfg.Discord.ServerID, 10, 64); err != nil && cfg.Discord.ServerID != "" {
 			reject("a variável %s deve ser o ID do servidor, só com números", VarDiscordServerID)
+		}
+	}
+	cfg.OwnerEmail, _ = buscar(VarOwnerEmail)
+	cfg.OwnerCode, _ = buscar(VarOwnerCode)
+	if cfg.OwnerEmail != "" || cfg.OwnerCode != "" {
+		if parsed, err := mail.ParseAddress(cfg.OwnerEmail); err != nil || parsed.Address != strings.TrimSpace(cfg.OwnerEmail) {
+			reject("a variável %s deve ser só o e-mail, como voce@exemplo.com, e vai junto com %s", VarOwnerEmail, VarOwnerCode)
+		}
+		if !ownerCodePattern.MatchString(cfg.OwnerCode) {
+			reject("a variável %s deve ter pelo menos 32 caracteres, só letras sem acento, números, - e _, e vai junto com %s", VarOwnerCode, VarOwnerEmail)
 		}
 	}
 	return cfg, errors.Join(erros...)

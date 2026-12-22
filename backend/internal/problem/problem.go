@@ -18,6 +18,7 @@ const (
 	InvalidFields   Code = "validacao_falhou"
 	Conflict        Code = "conflito"
 	TooLarge        Code = "pedido_grande"
+	InvalidInvite   Code = "convite_invalido"
 )
 
 // Field says what is wrong with one field of the request.

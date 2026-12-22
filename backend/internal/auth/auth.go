@@ -1,4 +1,4 @@
-// Package auth logs people in through Discord and keeps their sessions.
+// Package auth creates accounts, logs people in and keeps their sessions.
 package auth
 
 import (
@@ -30,22 +30,28 @@ type Config struct {
 	PortalURL *url.URL
 	// Proxies is how many proxies of ours add themselves to X-Forwarded-For.
 	Proxies int
+	// OwnerEmail and OwnerCode open the first access, while there is no owner. Both empty turn it off.
+	OwnerEmail string
+	OwnerCode  string
 }
 
 type Auth struct {
-	provider Provider
-	pool     *pgxpool.Pool
-	queries  *queries.Queries
-	portal   *url.URL
-	proxies  int
-	cookies  cookieJar
-	attempts *attempts
-	sameSite func(http.Handler) http.Handler
-	log      *slog.Logger
+	provider   Provider
+	pool       *pgxpool.Pool
+	queries    *queries.Queries
+	portal     *url.URL
+	proxies    int
+	cookies    cookieJar
+	attempts   *attempts
+	sameSite   func(http.Handler) http.Handler
+	log        *slog.Logger
+	ownerEmail string
+	// ownerCodeHash stays nil without a configured code, so that no value matches it.
+	ownerCodeHash []byte
 }
 
 func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *Auth {
-	return &Auth{
+	a := &Auth{
 		provider: provider,
 		pool:     pool,
 		queries:  queries.New(pool),
@@ -56,10 +62,16 @@ func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *A
 		sameSite: trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:      log,
 	}
+	if cfg.OwnerCode != "" {
+		a.ownerEmail, a.ownerCodeHash = normalizeEmail(cfg.OwnerEmail), hashToken(cfg.OwnerCode)
+	}
+	return a
 }
 
 func (a *Auth) Routes() []servidor.Route {
 	return []servidor.Route{
+		{Pattern: "POST /v1/invites/check", Handler: noStore(a.sameSite(http.HandlerFunc(a.checkInvite)))},
+		{Pattern: "POST /v1/accounts", Handler: noStore(a.sameSite(http.HandlerFunc(a.createAccount)))},
 		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.start)},
 		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.callback)},
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},

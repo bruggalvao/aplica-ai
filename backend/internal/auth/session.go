@@ -63,38 +63,46 @@ func (a *Auth) fail(w http.ResponseWriter, r *http.Request, err error) {
 	problem.Write(w, http.StatusInternalServerError, problem.Internal, "Algo deu errado. Tente de novo em instantes.")
 }
 
-// openSession also ends the session this browser already had, which nobody could reach anymore.
+// openSession saves the Discord profile and logs the person in.
 func (a *Auth) openSession(ctx context.Context, person discord.Person, userAgent, previousToken string) (string, error) {
-	token := newToken()
+	var token string
 	err := pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
 		q := a.queries.WithTx(tx)
 		accountID, err := q.SaveAccount(ctx, queries.SaveAccountParams{
-			DiscordID:   person.ID,
-			Username:    person.Username,
-			DisplayName: person.DisplayName,
+			DiscordID:   &person.ID,
+			Username:    &person.Username,
+			DisplayName: &person.DisplayName,
 			Avatar:      person.Avatar,
 		})
 		if err != nil {
 			return err
 		}
-		if err := q.DeleteExpiredSessions(ctx, accountID); err != nil {
-			return err
-		}
-		if previousToken != "" {
-			if err := q.DeleteSessionByToken(ctx, hashToken(previousToken)); err != nil {
-				return err
-			}
-		}
-		return q.CreateSession(ctx, queries.CreateSessionParams{
-			AccountID: accountID,
-			TokenHash: hashToken(token),
-			UserAgent: cleanUserAgent(userAgent),
-		})
+		token, err = startSession(ctx, q, accountID, userAgent, previousToken)
+		return err
 	})
 	if err != nil {
 		return "", err
 	}
 	return token, nil
+}
+
+// startSession also ends the session this browser already had, which nobody could reach anymore.
+func startSession(ctx context.Context, q *queries.Queries, accountID, userAgent, previousToken string) (string, error) {
+	if err := q.DeleteExpiredSessions(ctx, accountID); err != nil {
+		return "", err
+	}
+	if previousToken != "" {
+		if err := q.DeleteSessionByToken(ctx, hashToken(previousToken)); err != nil {
+			return "", err
+		}
+	}
+	token := newToken()
+	err := q.CreateSession(ctx, queries.CreateSessionParams{
+		AccountID: accountID,
+		TokenHash: hashToken(token),
+		UserAgent: cleanUserAgent(userAgent),
+	})
+	return token, err
 }
 
 func newToken() string {
@@ -126,11 +134,15 @@ type accountResponse struct {
 
 func (a *Auth) account(w http.ResponseWriter, r *http.Request) {
 	session := current(r.Context())
+	var avatar *string
+	if session.DiscordID != nil {
+		avatar = discord.AvatarURL(*session.DiscordID, session.Avatar)
+	}
 	writeJSON(w, accountResponse{
 		ID:        session.AccountID,
 		Username:  session.Username,
 		Name:      session.DisplayName,
-		AvatarURL: discord.AvatarURL(session.DiscordID, session.Avatar),
+		AvatarURL: avatar,
 		CreatedAt: session.CreatedAt.UTC(),
 	})
 }

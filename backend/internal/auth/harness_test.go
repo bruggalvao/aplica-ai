@@ -9,6 +9,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 
@@ -92,7 +93,7 @@ func (b *safeBuffer) String() string {
 	return b.buffer.String()
 }
 
-func newAPI(t *testing.T) *testAPI {
+func newAPI(t *testing.T, changes ...func(*auth.Config)) *testAPI {
 	t.Helper()
 	api := &testAPI{
 		provider: &stubProvider{answers: map[string]answer{}},
@@ -103,6 +104,9 @@ func newAPI(t *testing.T) *testAPI {
 	log := slog.New(slog.NewJSONHandler(api.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	// One proxy, so that a test can pretend to come from any address.
 	cfg := auth.Config{PublicURL: parse(t, "http://localhost:8080"), PortalURL: parse(t, portal), Proxies: 1}
+	for _, change := range changes {
+		change(&cfg)
+	}
 	routes := auth.New(cfg, api.provider, api.pool, log).Routes()
 	server := httptest.NewServer(servidor.Novo(log, routes...).Handler)
 	t.Cleanup(server.Close)
@@ -140,7 +144,12 @@ func (a *testAPI) browser(t *testing.T) *browser {
 
 func (b *browser) do(method, path string, headers ...string) *http.Response {
 	b.t.Helper()
-	request, err := http.NewRequestWithContext(b.t.Context(), method, b.api.url+path, nil)
+	return b.send(method, path, "", headers...)
+}
+
+func (b *browser) send(method, path, body string, headers ...string) *http.Response {
+	b.t.Helper()
+	request, err := http.NewRequestWithContext(b.t.Context(), method, b.api.url+path, strings.NewReader(body))
 	if err != nil {
 		b.t.Fatal(err)
 	}

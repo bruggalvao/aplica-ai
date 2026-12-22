@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal, o robô e o MCP.
 
-Hoje ela tem o login pelo Discord e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
+Hoje ela tem o login pelo Discord, cria contas com e-mail e senha a partir de um convite e guarda as candidaturas de cada pessoa. O portal já usa o login, mas ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -35,6 +35,23 @@ As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/heal
 2. Escolha uma pessoa na página do **Discord de mentira**. Ele vem ligado no `.env.example`, para ninguém precisar de credencial.
 3. Você volta para o endereço do portal. Se o portal não estiver no ar, o navegador mostra um erro, mas o login já valeu.
 4. Abra http://localhost:8080/v1/account e veja a conta.
+
+### Primeiro acesso
+
+Serve para criar a conta do dono, a primeira do portal, sem convite.
+
+1. Gere um código de pelo menos 32 caracteres, só com letras sem acento, números, `-` e `_`:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+2. No `.env`, preencha `DONO_EMAIL` com o seu e-mail e `DONO_CODIGO` com o código. Com o Docker da raiz, é o `.env` da raiz; rodando direto, é o `backend/.env`.
+3. Suba a API e abra `<endereço do portal>/#convite/<código>`.
+
+A tela de criar a conta ainda não existe: ela chega na tarefa APAI-10. Até lá, teste pelo Swagger, em http://localhost:8080/docs, com `POST /v1/accounts`, mandando o código em `convite` e a senha em `senha`. A senha precisa ter de 8 a 256 caracteres.
+
+O código para de funcionar assim que o dono existe. O login com essa senha também ainda não existe (APAI-7): a criação da conta já entra, por 7 dias.
 
 ### Ver as rotas
 
@@ -75,6 +92,8 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 | `DISCORD_CLIENT_ID` | Sem o Discord de mentira | Identificação do aplicativo no Discord |
 | `DISCORD_CLIENT_SECRET` | Sem o Discord de mentira | Segredo do aplicativo |
 | `DISCORD_SERVIDOR_ID` | Sem o Discord de mentira | Servidor de que a pessoa precisa ser membro |
+| `DONO_EMAIL` | Com `DONO_CODIGO` | E-mail da conta do dono, usado no primeiro acesso |
+| `DONO_CODIGO` | Com `DONO_EMAIL` | Código secreto do primeiro acesso, com 32 caracteres ou mais: letras sem acento, números, `-` e `_` |
 
 Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
@@ -97,7 +116,7 @@ Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele p
 | `cmd/api/` | O começo do programa: lê a configuração e liga as peças |
 | `internal/app/` | Monta as rotas a partir da configuração |
 | `internal/application/` | Candidaturas: criar, listar, mudar de etapa, anotar e arquivar |
-| `internal/auth/` | Login, sessões e a proteção das rotas |
+| `internal/auth/` | Contas por convite, login, sessões e a proteção das rotas |
 | `internal/config/` | Leitura e conferência das variáveis de ambiente |
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
 | `internal/discord/` | Conversa com o Discord, e o Discord de mentira |

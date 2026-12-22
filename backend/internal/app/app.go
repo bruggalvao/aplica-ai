@@ -19,7 +19,13 @@ import (
 )
 
 func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.Route {
-	authConfig := auth.Config{PublicURL: cfg.PublicURL, PortalURL: cfg.PortalURL, Proxies: cfg.Proxies}
+	authConfig := auth.Config{
+		PublicURL:  cfg.PublicURL,
+		PortalURL:  cfg.PortalURL,
+		Proxies:    cfg.Proxies,
+		OwnerEmail: cfg.OwnerEmail,
+		OwnerCode:  cfg.OwnerCode,
+	}
 	callbackURL := cfg.PublicURL.JoinPath(auth.CallbackPath)
 	if !cfg.Discord.Fake {
 		client := discord.NewClient(cfg.Discord.ClientID, cfg.Discord.ClientSecret, cfg.Discord.ServerID, callbackURL)

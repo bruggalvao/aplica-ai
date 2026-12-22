@@ -6,15 +6,21 @@ package queries
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Account struct {
-	ID          string
-	DiscordID   string
-	Username    string
-	DisplayName string
-	Avatar      *string
-	CreatedAt   time.Time
+	ID           string
+	DiscordID    *string
+	Username     *string
+	DisplayName  *string
+	Avatar       *string
+	CreatedAt    time.Time
+	Email        *string
+	PasswordHash *string
+	Owner        bool
+	BlockedAt    pgtype.Timestamptz
 }
 
 type Application struct {
@@ -50,6 +56,14 @@ type Interview struct {
 	TimeZone       string
 	Cancelled      bool
 	UpdatedAt      time.Time
+}
+
+type Invite struct {
+	ID        string
+	Email     string
+	TokenHash []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
 }
 
 type Session struct {

@@ -1,0 +1,45 @@
+package auth
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
+	"unicode/utf8"
+
+	"golang.org/x/crypto/argon2"
+)
+
+const (
+	// Length is counted in characters as the person typed them, not in bytes.
+	minPassword = 8
+	maxPassword = 256
+
+	// The Argon2id cost recommended by OWASP: 19 MiB, 2 passes, 1 lane.
+	argonMemory = 19 * 1024 // KiB
+	argonPasses = 2
+	argonLanes  = 1
+	saltBytes   = 16
+	keyBytes    = 32
+)
+
+// passwordProblem says what is wrong with a new password, or "" when it can be used.
+func passwordProblem(password string) string {
+	switch length := utf8.RuneCountInString(password); {
+	case length < minPassword:
+		return fmt.Sprintf("Use pelo menos %d caracteres.", minPassword)
+	case length > maxPassword:
+		return fmt.Sprintf("Use no máximo %d caracteres.", maxPassword)
+	default:
+		return ""
+	}
+}
+
+// hashPassword keeps the salt and the cost next to the hash, so the cost can grow without breaking old passwords.
+// The password is hashed exactly as typed: no trimming and no case change.
+func hashPassword(password string) string {
+	var salt [saltBytes]byte
+	_, _ = rand.Read(salt[:]) // never fails: the program stops if the system has no randomness
+	key := argon2.IDKey([]byte(password), salt[:], argonPasses, argonMemory, argonLanes, keyBytes)
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonPasses, argonLanes,
+		base64.RawStdEncoding.EncodeToString(salt[:]), base64.RawStdEncoding.EncodeToString(key))
+}

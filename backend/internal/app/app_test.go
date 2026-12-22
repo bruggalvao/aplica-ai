@@ -97,3 +97,17 @@ func TestFakeDiscordLogsInOnlyOnLocalHosts(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnerCodeFromTheConfigurationOpensTheFirstAccess(t *testing.T) {
+	cfg := fakeConfig()
+	cfg.OwnerEmail, cfg.OwnerCode = "dona@exemplo.com", "0123456789abcdef0123456789abcdef"
+	log := slog.New(slog.DiscardHandler)
+	handler := servidor.Novo(log, app.Routes(cfg, databasetest.New(t), log)...).Handler
+
+	body := strings.NewReader(`{"convite":"0123456789abcdef0123456789abcdef"}`)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "http://localhost:8080/v1/invites/check", body))
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"primeiro_acesso":true`) {
+		t.Errorf("got %d %s", recorder.Code, recorder.Body)
+	}
+}
