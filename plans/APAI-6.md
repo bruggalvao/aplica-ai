@@ -95,7 +95,7 @@ Não trocar o comando por um sem `-race`: o teste de pedidos simultâneos depend
 ## Risk
 high: login, senha, segredo de configuração e mudança no banco. Precisa do Security e do OK do usuário antes do merge.
 
-- **Sem limite de tentativas nestas rotas:** adivinhar 32 bytes aleatórios é inviável, e o cálculo pesado só roda com link válido. O Security confirma.
+- **Limite nestas rotas:** teto de cálculos de senha simultâneos por processo e bloqueio por origem após 10 recusas 410 em 15 minutos, com contador próprio. A contagem fica na memória de cada cópia da API, então é uma barreira extra, não a principal.
 - **Código do dono fraco:** a API confere o tamanho, não se é aleatório. Por isso o README manda gerar, não inventar.
 - **Voltar atrás:** a migração só acrescenta ou afrouxa, então a versão anterior da API continua funcionando com as contas do Discord. Uma conta de e-mail não funciona na versão anterior.
 - **Se crescer demais para uma sessão:** entregar os passos 1 a 5 e parar para o PM dividir. Não juntar com o APAI-7.

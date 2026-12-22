@@ -73,6 +73,15 @@ func (a *Auth) findInvitation(ctx context.Context, value string) (invitation, er
 	return invitation{email: normalizeEmail(email)}, nil
 }
 
+// failInvite counts a dead link against the address that sent it, and answers. A link that works never resets
+// the count: whoever holds one could otherwise guess forever.
+func (a *Auth) failInvite(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, errInvalidInvite) {
+		a.inviteAttempts.fail(a.origin(r))
+	}
+	request.Fail(w, r, a.log, err)
+}
+
 // checkInvite shows who the link is for. The value comes in the body, so that no address log keeps it.
 func (a *Auth) checkInvite(w http.ResponseWriter, r *http.Request) {
 	body, ok := request.Body(w, r)
@@ -86,7 +95,7 @@ func (a *Auth) checkInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	found, err := a.findInvitation(r.Context(), value)
 	if err != nil {
-		request.Fail(w, r, a.log, err)
+		a.failInvite(w, r, err)
 		return
 	}
 	request.WriteJSON(w, http.StatusOK, invitationResponse{Email: found.email, FirstAccess: found.owner})
@@ -114,7 +123,7 @@ func (a *Auth) createAccount(w http.ResponseWriter, r *http.Request) {
 	// The link is checked first, so that a dead one costs no password hashing.
 	found, err := a.findInvitation(r.Context(), value)
 	if err != nil {
-		request.Fail(w, r, a.log, err)
+		a.failInvite(w, r, err)
 		return
 	}
 	if message := passwordProblem(password); message != "" {
@@ -133,7 +142,7 @@ func (a *Auth) createAccount(w http.ResponseWriter, r *http.Request) {
 	previous, _ := a.cookies.get(r, sessionCookie)
 	account, token, err := a.saveAccount(ctx, found, value, hash, r.UserAgent(), previous)
 	if err != nil {
-		request.Fail(w, r, a.log, err)
+		a.failInvite(w, r, err)
 		return
 	}
 	// Only after the commit, so that the browser never holds a session that was rolled back.

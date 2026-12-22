@@ -99,6 +99,8 @@ paths:
           $ref: '#/components/responses/PedidoGrande'
         '422':
           $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/LimiteDoConvite'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/accounts:
@@ -145,7 +147,7 @@ paths:
         '422':
           $ref: '#/components/responses/ValidacaoFalhou'
         '429':
-          $ref: '#/components/responses/ServidorOcupado'
+          $ref: '#/components/responses/LimiteDoConvite'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/auth/discord:
@@ -1361,10 +1363,13 @@ components:
             status: 429
             detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
             codigo: muitas_tentativas
-    ServidorOcupado:
+    LimiteDoConvite:
       description: |
-        Muitas senhas sendo calculadas ao mesmo tempo (o limite é de 4 na API toda). Nada foi gasto: o convite
-        continua valendo e o mesmo pedido pode ser repetido.
+        Nada foi gasto: o convite continua valendo. Espere o `Retry-After` e repita o pedido. Acontece em dois casos:
+
+        - Dez respostas `410` deste IP em 15 minutos, somando conferir convite e criar conta, bloqueiam as duas rotas
+          por 15 minutos, mesmo com um convite que vale. Este contador é separado do login.
+        - Só em criar conta: 4 senhas já estão sendo calculadas na API.
       headers:
         Retry-After:
           description: Segundos até poder tentar de novo.
@@ -1379,7 +1384,7 @@ components:
             type: about:blank
             title: Too Many Requests
             status: 429
-            detail: Muitos pedidos ao mesmo tempo. Espere alguns segundos e tente de novo.
+            detail: Muitas tentativas. Espere alguns minutos e tente de novo.
             codigo: muitas_tentativas
     OrigemRecusada:
       description: O navegador fez o pedido a partir de outro site.

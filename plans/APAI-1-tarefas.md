@@ -124,6 +124,7 @@ T4 e T12 podem andar em paralelo com as demais. T7 a T10 mexem no mesmo contrato
 ## T12. Teste pequeno na Vercel (risk:high, infra)
 - Publicação descartável, sem dados reais. Precisa do Gmail do projeto e do OK do usuário para publicar.
 - Aceite: a API em Go responde, um e-mail sai pelo Gmail dentro do tempo da função, e fica registrado qual endereço de internet da pessoa chega à API pelo portal.
+- Aceite: Duas pessoas em redes diferentes chegam à API com endereços diferentes, e não dá para inventar o endereço chamando a API por fora do portal. Se falhar, não publicar: corrigir `API_PROXIES` ou desligar o limite por origem.
 - Não trava a programação, trava a primeira publicação. Se falhar, o Architect escreve um ADR novo.
 
 ## Decisões técnicas para o Coder
@@ -132,7 +133,7 @@ T4 e T12 podem andar em paralelo com as demais. T7 a T10 mexem no mesmo contrato
 - **`invite`:** a linha só existe enquanto está pendente. Usar ou cancelar apaga; gerar de novo sobrescreve (`email` único).
 - **Primeiro acesso:** a configuração tem o e-mail do dono e um código secreto de 32 caracteres ou mais. Só o e-mail não basta: quem o conhecesse poderia criar a conta de dono antes. Índice único parcial garante no máximo um dono.
 - **Senha:** Argon2id (`golang.org/x/crypto/argon2`, dependência nova), parâmetros guardados junto ao hash. Tamanho máximo técnico para não gastar memória. E-mail inexistente calcula um hash de mentira.
-- **Limite:** conta por e-mail digitado, guardado como hash. A tentativa é reservada antes de conferir a senha. Entrar ou trocar a senha limpa os erros. O limite por endereço de internet só volta depois do T12: atrás do portal, a Vercel pode mostrar todos como um endereço só.
+- **Limite:** conta por e-mail digitado, guardado como hash. A tentativa é reservada antes de conferir a senha. Entrar ou trocar a senha limpa os erros. No login, o limite por endereço de internet só volta depois do T12. Em conferir convite e criar conta ele já vale, com contador próprio (APAI-6).
 - **Pedido de nova senha:** resposta em tempo fixo, com o envio dentro do pedido (a Vercel só documenta trabalho após a resposta para JavaScript). No máximo 3 links vivos por conta, sem avisar quem pediu. Bloquear apaga os links.
 - **E-mail:** biblioteca padrão do Go, `smtp.gmail.com:587` com STARTTLS. Senha de app só em variável de ambiente.
 - **Proteções que ficam:** todas as rotas novas que alteram algo passam pelo `sameSite` atual (`backend/internal/auth/auth.go`), inclusive as sem login. O cookie segue `HttpOnly`.

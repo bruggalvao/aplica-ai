@@ -104,6 +104,8 @@ Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
 Dez logins recusados do mesmo IP em 15 minutos bloqueiam novas tentativas dele por 15 minutos. Contam código recusado pelo Discord e pessoa fora da comunidade. Quem já está logado continua usando. A contagem fica na memória: reiniciar a API zera.
 
+Conferir convite e criar conta têm um contador próprio, somado entre as duas rotas, com os mesmos números: dez links recusados bloqueiam o IP nas duas, mesmo com um link que vale. Usar um link válido não zera a contagem. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo na API toda; quem passa dele recebe 429 e pode repetir o pedido em seguida.
+
 **Antes de publicar**, confira duas coisas:
 
 - **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras.
