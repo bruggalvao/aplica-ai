@@ -16,6 +16,8 @@ type account struct {
 	Username  string  `json:"usuario"`
 	Name      string  `json:"nome"`
 	AvatarURL *string `json:"foto_url"`
+	Email     *string `json:"email"`
+	Owner     bool    `json:"dono"`
 }
 
 func (b *browser) account() account {

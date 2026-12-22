@@ -181,7 +181,7 @@ const findSession = `-- name: FindSession :one
 SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
     COALESCE(account.username, account.email)::text AS username,
     COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at
+    account.avatar, account.created_at, account.email, account.owner
 FROM session
 JOIN account ON account.id = session.account_id
 WHERE session.token_hash = $1 AND session.expires_at > now()
@@ -195,6 +195,8 @@ type FindSessionRow struct {
 	DisplayName string
 	Avatar      *string
 	CreatedAt   time.Time
+	Email       *string
+	Owner       bool
 }
 
 // An account made from an invite has no Discord profile, so its email stands in for both names.
@@ -209,6 +211,8 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.DisplayName,
 		&i.Avatar,
 		&i.CreatedAt,
+		&i.Email,
+		&i.Owner,
 	)
 	return i, err
 }

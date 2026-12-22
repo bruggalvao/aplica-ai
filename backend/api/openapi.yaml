@@ -942,7 +942,7 @@ components:
     Conta:
       type: object
       additionalProperties: false
-      required: [id, usuario, nome, foto_url, criada_em]
+      required: [id, usuario, nome, foto_url, criada_em, email, dono]
       properties:
         id:
           type: string
@@ -961,6 +961,13 @@ components:
         criada_em:
           type: string
           format: date-time
+        email:
+          type: [string, 'null']
+          description: Nulo na conta que só tem Discord.
+          example: ana@exemplo.com
+        dono:
+          type: boolean
+          description: Verdadeiro na conta do dono do portal.
     Sessao:
       type: object
       additionalProperties: false

@@ -178,7 +178,7 @@ func (a *Auth) saveAccount(ctx context.Context, found invitation, value, hash, u
 		if err != nil {
 			return err
 		}
-		account = accountResponse{ID: created.ID, Username: found.email, Name: found.email, CreatedAt: created.CreatedAt.UTC()}
+		account = emailAccount(created.ID, found.email, found.owner, created.CreatedAt)
 		token, err = startSession(ctx, q, created.ID, userAgent, previousToken)
 		return err
 	})
