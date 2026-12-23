@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -60,7 +61,7 @@ type page struct {
 	TotalPages int           `json:"totalPaginas"`
 }
 
-// testAPI is the whole API, with the fake Discord and a real database.
+// testAPI is the whole API, with a real database.
 type testAPI struct {
 	handler http.Handler
 	pool    *pgxpool.Pool
@@ -73,7 +74,6 @@ func newAPI(t *testing.T) *testAPI {
 	cfg := config.Config{
 		PublicURL: &url.URL{Scheme: "http", Host: "localhost:8080"},
 		PortalURL: &url.URL{Scheme: "http", Host: "localhost:5173"},
-		Discord:   config.Discord{Fake: true},
 	}
 	api := &testAPI{pool: databasetest.New(t), spec: apitest.Load(t), logs: &bytes.Buffer{}}
 	// slog handlers lock around each write, so the buffer is safe until a test reads it.
@@ -89,21 +89,30 @@ type person struct {
 	cookies []*http.Cookie
 }
 
+// login gives username an account from an invite the first time, and logs in with its password after that.
 func (a *testAPI) login(t *testing.T, username string) *person {
 	t.Helper()
+	const password = "senha-boa-de-teste"
+	email := username + "@exemplo.com"
 	visitor := &person{t: t, api: a}
-	start := visitor.do(http.MethodGet, "/v1/auth/discord", "")
-	target, err := url.Parse(start.Header.Get("Location"))
-	if err != nil {
+	var exists bool
+	if err := a.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM account WHERE email = $1)`, email).Scan(&exists); err != nil {
 		t.Fatal(err)
 	}
-	visitor.cookies = start.Cookies()
-	query := url.Values{"code": {"falso:" + username}, "state": {target.Query().Get("state")}}
-	end := visitor.do(http.MethodGet, "/v1/auth/discord/callback?"+query.Encode(), "")
-	if location := end.Header.Get("Location"); location != "http://localhost:5173" {
-		t.Fatalf("login ended at %q", location)
+	route, body, status := "/v1/auth/login", map[string]string{"email": email, "senha": password}, http.StatusOK
+	if !exists {
+		token := "invite-of-" + email
+		hash := sha256.Sum256([]byte(token))
+		if _, err := a.pool.Exec(t.Context(), `INSERT INTO invite (email, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')`, email, hash[:]); err != nil {
+			t.Fatal(err)
+		}
+		route, body, status = "/v1/accounts", map[string]string{"convite": token, "senha": password}, http.StatusCreated
 	}
-	visitor.cookies = slices.DeleteFunc(end.Cookies(), func(cookie *http.Cookie) bool { return cookie.MaxAge < 0 })
+	response := visitor.do(http.MethodPost, route, toJSON(t, body))
+	if response.StatusCode != status {
+		t.Fatalf("logging in as %s answered %d, want %d", username, response.StatusCode, status)
+	}
+	visitor.cookies = response.Cookies()
 	return visitor
 }
 

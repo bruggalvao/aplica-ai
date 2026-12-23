@@ -47,7 +47,7 @@ export default function Perfil() {
     <div className="grid gap-3 px-4 pb-8 lg:grid-cols-[372px_minmax(0,1fr)] lg:px-8">
       <div className="grid content-start gap-3">
         <Painel className="flex flex-col gap-4 p-6">
-          <Avatar nome={nome || pessoa.nome} foto={pessoa.foto} tamanho="g" />
+          <Avatar nome={nome || pessoa.nome} tamanho="g" />
           <div>
             <p className="font-titulo text-[38px] leading-tight font-medium tracking-[-0.5px] text-texto-principal">{nome || pessoa.nome}</p>
             <p className="mt-1 text-texto-apagado texto-legenda">{cargo || 'Cargo que você busca'}</p>

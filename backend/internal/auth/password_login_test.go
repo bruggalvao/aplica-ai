@@ -36,25 +36,18 @@ func TestAccountTellsTheEmailAndWhoTheOwnerIs(t *testing.T) {
 	api.invite(t, "ana@x.com", inviteToken, time.Hour)
 	invited := api.browser(t)
 	invited.mustCreate(inviteToken, goodSecret)
-	discordOnly := api.browser(t)
-	discordOnly.login(maria)
 
 	for name, test := range map[string]struct {
 		browser *browser
 		email   string
 		owner   bool
 	}{
-		"owner":        {owner, "dona@exemplo.com", true},
-		"invited":      {invited, "ana@x.com", false},
-		"discord only": {discordOnly, "", false},
+		"owner":   {owner, "dona@exemplo.com", true},
+		"invited": {invited, "ana@x.com", false},
 	} {
 		got := test.browser.account()
-		var email string
-		if got.Email != nil {
-			email = *got.Email
-		}
-		if email != test.email || (got.Email == nil) != (test.email == "") || got.Owner != test.owner {
-			t.Errorf("%s: email %q and owner %t, want %q and %t", name, email, got.Owner, test.email, test.owner)
+		if got.Email != test.email || got.Owner != test.owner {
+			t.Errorf("%s: email %q and owner %t, want %q and %t", name, got.Email, got.Owner, test.email, test.owner)
 		}
 	}
 }
@@ -87,8 +80,8 @@ func TestLoggingInEndsOnlyTheSessionThisBrowserHad(t *testing.T) {
 
 	b.enter("ana@x.com", goodSecret)
 
-	if got := b.account(); got.Username != "ana@x.com" {
-		t.Errorf("logged in as %s", got.Username)
+	if got := b.account(); got.Email != "ana@x.com" {
+		t.Errorf("logged in as %s", got.Email)
 	}
 	wantProblem(t, api.browser(t).do(http.MethodGet, accountPath, "Cookie", "fa_sessao="+old), http.StatusUnauthorized, "sem_sessao")
 	otherDevice.wantStatus(http.StatusOK, http.MethodGet, accountPath)

@@ -41,7 +41,7 @@ func (q *Queries) CountLoginFailures(ctx context.Context, emailHash []byte) (Cou
 
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO account (email, password_hash, owner)
-VALUES ($1::text, $2::text, $3)
+VALUES ($1, $2, $3)
 RETURNING id, created_at
 `
 
@@ -179,9 +179,9 @@ func (q *Queries) FindLiveInvite(ctx context.Context, tokenHash []byte) (string,
 }
 
 const findPasswordAccount = `-- name: FindPasswordAccount :one
-SELECT id, password_hash::text AS password_hash, owner, created_at
+SELECT id, password_hash, owner, created_at
 FROM account
-WHERE email = $1::text AND password_hash IS NOT NULL
+WHERE email = $1
 `
 
 type FindPasswordAccountRow struct {
@@ -204,10 +204,7 @@ func (q *Queries) FindPasswordAccount(ctx context.Context, email string) (FindPa
 }
 
 const findSession = `-- name: FindSession :one
-SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
-    COALESCE(account.username, account.email)::text AS username,
-    COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at, account.email, account.owner,
+SELECT session.id AS session_id, account.id AS account_id, account.created_at, account.email, account.owner,
     (session.expires_at <= now() + make_interval(secs => $1::float8))::boolean AS renewal_due
 FROM session
 JOIN account ON account.id = session.account_id
@@ -220,29 +217,20 @@ type FindSessionParams struct {
 }
 
 type FindSessionRow struct {
-	SessionID   string
-	AccountID   string
-	DiscordID   *string
-	Username    string
-	DisplayName string
-	Avatar      *string
-	CreatedAt   time.Time
-	Email       *string
-	Owner       bool
-	RenewalDue  bool
+	SessionID  string
+	AccountID  string
+	CreatedAt  time.Time
+	Email      string
+	Owner      bool
+	RenewalDue bool
 }
 
-// An account made from an invite has no Discord profile, so its email stands in for both names.
 func (q *Queries) FindSession(ctx context.Context, arg FindSessionParams) (FindSessionRow, error) {
 	row := q.db.QueryRow(ctx, findSession, arg.RenewBelowSeconds, arg.TokenHash)
 	var i FindSessionRow
 	err := row.Scan(
 		&i.SessionID,
 		&i.AccountID,
-		&i.DiscordID,
-		&i.Username,
-		&i.DisplayName,
-		&i.Avatar,
 		&i.CreatedAt,
 		&i.Email,
 		&i.Owner,
@@ -252,7 +240,7 @@ func (q *Queries) FindSession(ctx context.Context, arg FindSessionParams) (FindS
 }
 
 const hasAccount = `-- name: HasAccount :one
-SELECT EXISTS (SELECT 1 FROM account WHERE email = $1::text)
+SELECT EXISTS (SELECT 1 FROM account WHERE email = $1)
 `
 
 func (q *Queries) HasAccount(ctx context.Context, email string) (bool, error) {
@@ -313,9 +301,8 @@ func (q *Queries) ListLiveInvites(ctx context.Context) ([]ListLiveInvitesRow, er
 }
 
 const listPeople = `-- name: ListPeople :many
-SELECT id, email::text AS email, owner, created_at
+SELECT id, email, owner, created_at
 FROM account
-WHERE email IS NOT NULL
 ORDER BY owner DESC, created_at, id
 `
 
@@ -326,7 +313,6 @@ type ListPeopleRow struct {
 	CreatedAt time.Time
 }
 
-// Accounts that only have Discord carry no email, and are left out.
 func (q *Queries) ListPeople(ctx context.Context) ([]ListPeopleRow, error) {
 	rows, err := q.db.Query(ctx, listPeople)
 	if err != nil {
@@ -420,33 +406,6 @@ func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const saveAccount = `-- name: SaveAccount :one
-INSERT INTO account (discord_id, username, display_name, avatar)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (discord_id) DO UPDATE
-SET username = EXCLUDED.username, display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar
-RETURNING id
-`
-
-type SaveAccountParams struct {
-	DiscordID   *string
-	Username    *string
-	DisplayName *string
-	Avatar      *string
-}
-
-func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) (string, error) {
-	row := q.db.QueryRow(ctx, saveAccount,
-		arg.DiscordID,
-		arg.Username,
-		arg.DisplayName,
-		arg.Avatar,
-	)
-	var id string
-	err := row.Scan(&id)
-	return id, err
 }
 
 const saveInvite = `-- name: SaveInvite :one

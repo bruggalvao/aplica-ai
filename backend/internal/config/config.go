@@ -5,29 +5,22 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"net/mail"
 	"net/url"
 	"regexp"
 	"strconv"
-	"strings"
+
+	"github.com/lucasmarujo/FastApply/backend/internal/emailaddress"
 )
 
 const (
 	VarEndereco = "API_ENDERECO"
 	VarNivelLog = "API_NIVEL_LOG"
 
-	VarEnvironment         = "API_AMBIENTE"
-	VarPublicURL           = "API_URL_PUBLICA"
-	VarPortalURL           = "PORTAL_URL"
-	VarDatabaseURL         = "BANCO_URL"
-	VarProxies             = "API_PROXIES"
-	VarDiscordClientID     = "DISCORD_CLIENT_ID"
-	VarDiscordClientSecret = "DISCORD_CLIENT_SECRET"
-	VarDiscordServerID     = "DISCORD_SERVIDOR_ID"
-	VarDiscordFake         = "DISCORD_FALSO"
-	// VarInContainer lets the fake Discord listen on every address of a container,
-	// whose ports Docker Compose publishes only on 127.0.0.1.
-	VarInContainer = "API_EM_CONTAINER"
+	VarEnvironment = "API_AMBIENTE"
+	VarPublicURL   = "API_URL_PUBLICA"
+	VarPortalURL   = "PORTAL_URL"
+	VarDatabaseURL = "BANCO_URL"
+	VarProxies     = "API_PROXIES"
 	// The owner variables open the first access of a portal without any account. They only work together.
 	VarOwnerEmail = "DONO_EMAIL"
 	VarOwnerCode  = "DONO_CODIGO"
@@ -51,17 +44,9 @@ type Config struct {
 	DatabaseURL string
 	// Proxies is how many proxies of ours stand between the internet and the API.
 	Proxies int
-	Discord Discord
 	// OwnerEmail and OwnerCode are both empty when the first access is not configured.
 	OwnerEmail string
 	OwnerCode  string
-}
-
-type Discord struct {
-	Fake         bool
-	ClientID     string
-	ClientSecret string
-	ServerID     string
 }
 
 func Carregar(buscar func(string) (string, bool)) (Config, error) {
@@ -78,7 +63,7 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 	reject := func(format string, args ...any) { erros = append(erros, fmt.Errorf(format, args...)) }
 
 	cfg.Endereco = obrigatoria(VarEndereco)
-	listen, port, err := net.SplitHostPort(cfg.Endereco)
+	_, port, err := net.SplitHostPort(cfg.Endereco)
 	if err == nil {
 		_, err = strconv.ParseUint(port, 10, 16)
 	}
@@ -134,45 +119,10 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		obrigatoria(VarProxies)
 	}
 
-	if fake, _ := buscar(VarDiscordFake); fake != "" {
-		on, err := strconv.ParseBool(fake)
-		if err != nil {
-			reject("a variável %s deve ser true ou false", VarDiscordFake)
-		}
-		cfg.Discord.Fake = on
-	}
-	inContainer := false
-	if raw, _ := buscar(VarInContainer); raw != "" {
-		on, err := strconv.ParseBool(raw)
-		if err != nil {
-			reject("a variável %s deve ser true ou false", VarInContainer)
-		}
-		inContainer = on
-	}
-	if cfg.Discord.Fake {
-		if environment != development {
-			reject("a variável %s só vale com %s=%s: com ela, qualquer pessoa entra", VarDiscordFake, VarEnvironment, development)
-		}
-		if !IsLocalHost(listen) && (!inContainer || listen != "0.0.0.0") {
-			reject("com %s=true, a variável %s deve usar localhost ou 127.0.0.1", VarDiscordFake, VarEndereco)
-		}
-		for name, value := range map[string]*url.URL{VarPublicURL: cfg.PublicURL, VarPortalURL: cfg.PortalURL} {
-			if value != nil && !IsLocalHost(value.Hostname()) {
-				reject("com %s=true, a variável %s deve usar localhost ou 127.0.0.1", VarDiscordFake, name)
-			}
-		}
-	} else {
-		cfg.Discord.ClientID = obrigatoria(VarDiscordClientID)
-		cfg.Discord.ClientSecret = obrigatoria(VarDiscordClientSecret)
-		cfg.Discord.ServerID = obrigatoria(VarDiscordServerID)
-		if _, err := strconv.ParseUint(cfg.Discord.ServerID, 10, 64); err != nil && cfg.Discord.ServerID != "" {
-			reject("a variável %s deve ser o ID do servidor, só com números", VarDiscordServerID)
-		}
-	}
 	cfg.OwnerEmail, _ = buscar(VarOwnerEmail)
 	cfg.OwnerCode, _ = buscar(VarOwnerCode)
 	if cfg.OwnerEmail != "" || cfg.OwnerCode != "" {
-		if parsed, err := mail.ParseAddress(cfg.OwnerEmail); err != nil || parsed.Address != strings.TrimSpace(cfg.OwnerEmail) {
+		if _, ok := emailaddress.Clean(cfg.OwnerEmail); !ok {
 			reject("a variável %s deve ser só o e-mail, como voce@exemplo.com, e vai junto com %s", VarOwnerEmail, VarOwnerCode)
 		}
 		if !ownerCodePattern.MatchString(cfg.OwnerCode) {
@@ -180,11 +130,6 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		}
 	}
 	return cfg, errors.Join(erros...)
-}
-
-// IsLocalHost reports whether the host only reaches this machine.
-func IsLocalHost(host string) bool {
-	return host == "localhost" || host == "127.0.0.1"
 }
 
 func isOrigin(u *url.URL) bool {

@@ -4,11 +4,11 @@ import { expect, problema, simular, test } from './api'
 const CODIGO = 'codigo-de-exemplo'
 const SENHA = 'senha de exemplo'
 const EMAIL = 'lia@exemplo.com'
-const conta = { id: '1', usuario: EMAIL, nome: EMAIL, foto_url: null, criada_em: '2026-12-22T00:00:00Z', email: EMAIL, dono: false }
+const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
 const SEM_SESSAO = problema(401, 'Entre para continuar.')
 const CONVITE = { status: 200, json: { email: EMAIL, primeiro_acesso: false } }
 const OUTRO_EMAIL = 'bia@exemplo.com'
-const outraConta = { ...conta, id: '2', usuario: OUTRO_EMAIL, nome: OUTRO_EMAIL, email: OUTRO_EMAIL }
+const outraConta = { ...conta, id: '2', email: OUTRO_EMAIL }
 const NOME_DE_EXEMPLO = 'Alex Moreira'
 
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome })
@@ -138,7 +138,7 @@ test('link morto leva para Entrar', async ({ page }) => {
 test('com outra conta aberta, sai antes de usar o convite', async ({ page }) => {
   await simular(page, '/v1/account', {
     status: 200,
-    json: { ...conta, id: '2', usuario: 'bia@exemplo.com', nome: 'bia@exemplo.com', email: 'bia@exemplo.com' },
+    json: { ...conta, id: '2', email: 'bia@exemplo.com' },
   })
   await simular(page, '/v1/invites/check', CONVITE)
   await simular(page, '/v1/auth/logout', { status: 204 })

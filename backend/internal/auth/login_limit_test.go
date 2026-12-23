@@ -37,7 +37,7 @@ func (a *testAPI) secondInstance(t *testing.T) *testAPI {
 	t.Helper()
 	other := *a
 	cfg := auth.Config{PublicURL: parse(t, "http://localhost:8080"), PortalURL: parse(t, portal), Proxies: 1}
-	other.login = auth.New(cfg, a.provider, a.pool, slogTo(a.logs))
+	other.login = auth.New(cfg, a.pool, slogTo(a.logs))
 	server := httptest.NewServer(servidor.Novo(slogTo(a.logs), other.login.Routes()...).Handler)
 	t.Cleanup(server.Close)
 	other.url = server.URL

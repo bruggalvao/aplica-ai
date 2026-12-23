@@ -65,12 +65,6 @@ func (a *attempts) fail(origin netip.Prefix) {
 	}
 }
 
-func (a *attempts) succeed(origin netip.Prefix) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	delete(a.origins, origin)
-}
-
 // sweep keeps the map from growing forever.
 func (a *attempts) sweep(now time.Time) {
 	if now.Before(a.nextSweep) {

@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	uniqueViolation = "23505"
-	checkViolation  = "23514"
+	uniqueViolation  = "23505"
+	checkViolation   = "23514"
+	notNullViolation = "23502"
 )
 
 // migrationsAt opens an empty database migrated only up to version, to look at what a later migration does to data.
@@ -57,7 +58,7 @@ func wantViolation(t *testing.T, db *sql.DB, code, statement string) {
 
 const discordAccount = `INSERT INTO account (discord_id, username, display_name) VALUES ('101', 'maria', 'Maria Silva')`
 
-// The people who already use the portal log in with Discord until APAI-11, so their rows must survive as they are.
+// Migration 4 alone must not touch who came from Discord: only the removal of that login, in migration 6, does.
 func TestAccountFromDiscordStaysValidAfterTheEmailMigration(t *testing.T) {
 	provider, db := migrationsAt(t, 3)
 	run(t, db, discordAccount)
@@ -125,7 +126,7 @@ func TestUndoingTheEmailMigrationRestoresTheOldTables(t *testing.T) {
 	if accounts != 1 || leftovers != 0 {
 		t.Errorf("%d accounts and %d new columns left, want 1 and 0", accounts, leftovers)
 	}
-	wantViolation(t, db, "23502", `INSERT INTO account (username, display_name) VALUES ('x', 'x')`)
+	wantViolation(t, db, notNullViolation, `INSERT INTO account (username, display_name) VALUES ('x', 'x')`)
 }
 
 // Undoing would mean deleting the people who have no Discord, and that is never done by a migration.
@@ -182,5 +183,131 @@ func TestLoginFailureMigrationLeavesAccountsAlone(t *testing.T) {
 	}
 	if got := accounts(); got != before {
 		t.Errorf("the accounts changed going down: %s", got)
+	}
+}
+
+// accountWithData creates an account with a session, an application with its stage, and an interview.
+func accountWithData(t *testing.T, db *sql.DB, key, columns, values string) {
+	t.Helper()
+	run(t, db, `WITH person AS (
+		INSERT INTO account (`+columns+`) VALUES (`+values+`) RETURNING id
+	), logged AS (
+		INSERT INTO session (account_id, token_hash, user_agent, expires_at)
+		SELECT id, '`+key+`', 'Firefox', now() + interval '1 day' FROM person
+	), applied AS (
+		INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at)
+		SELECT id, 'k', 'Empresa', 'Dev', 'Gupy', 'empresa dev', now(), now() FROM person
+		RETURNING id, account_id
+	), staged AS (
+		INSERT INTO application_stage (application_id, position, stage, entered_at)
+		SELECT id, 1, 'enviada', now() FROM applied
+	)
+	INSERT INTO interview (account_id, application_id, idempotency_key, request_hash, title, starts_at, minutes, time_zone, cancelled, updated_at)
+	SELECT account_id, id, 'k', '', 'Conversa', now(), 30, 'UTC', false, now() FROM applied`)
+}
+
+// everyRow writes down all the data, with the columns of the account that the Discord removal keeps.
+func everyRow(t *testing.T, db *sql.DB) string {
+	t.Helper()
+	var all string
+	for _, query := range []string{
+		`SELECT id, email, password_hash, owner, blocked_at, created_at FROM account`,
+		`SELECT * FROM session`,
+		`SELECT * FROM application`,
+		`SELECT * FROM application_stage`,
+		`SELECT * FROM interview`,
+		`SELECT * FROM invite`,
+		`SELECT * FROM login_failure`,
+	} {
+		var rows string
+		err := db.QueryRowContext(t.Context(), `SELECT coalesce(string_agg(r::text, ';' ORDER BY r::text), '') FROM (`+query+`) r`).Scan(&rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all += query + ": " + rows + "\n"
+	}
+	return all
+}
+
+const discordOnly = `'101', 'maria', 'Maria Silva'`
+
+// Nobody can reach a Discord account once that login is gone. Everyone who has email and password keeps everything.
+func TestRemovingDiscordDeletesOnlyTheAccountsWithoutEmail(t *testing.T) {
+	provider, db := migrationsAt(t, 5)
+	accountWithData(t, db, "email", "email, password_hash, owner", "'ana@x.com', 'hash', true")
+	accountWithData(t, db, "both", "discord_id, username, display_name, email, password_hash", "'102', 'bia', 'Bia', 'bia@x.com', 'hash'")
+	run(t, db, `INSERT INTO invite (email, token_hash, expires_at) VALUES ('caio@x.com', '\x01', now() + interval '1 day')`)
+	run(t, db, `INSERT INTO login_failure (email_hash, failed_at) VALUES ('\x02', now())`)
+	kept := everyRow(t, db)
+	accountWithData(t, db, "discord", "discord_id, username, display_name", discordOnly)
+	if everyRow(t, db) == kept {
+		t.Fatal("the Discord account has no data, so this proves nothing")
+	}
+
+	if _, err := provider.UpTo(t.Context(), 6); err != nil {
+		t.Fatal(err)
+	}
+
+	if after := everyRow(t, db); after != kept {
+		t.Errorf("got:\n%s\nwant:\n%s", after, kept)
+	}
+}
+
+// The card only allows deleting accounts without email, so a half account stops the migration for a person to look.
+func TestRemovingDiscordStopsAtAnEmailWithoutPassword(t *testing.T) {
+	provider, db := migrationsAt(t, 5)
+	accountWithData(t, db, "discord", "discord_id, username, display_name", discordOnly)
+	accountWithData(t, db, "half", "discord_id, username, display_name, email", "'102', 'bia', 'Bia', 'bia@x.com'")
+	everything := func() string {
+		t.Helper()
+		var accounts string
+		if err := db.QueryRowContext(t.Context(), `SELECT string_agg(account::text, ';' ORDER BY id) FROM account`).Scan(&accounts); err != nil {
+			t.Fatal(err)
+		}
+		return accounts + everyRow(t, db)
+	}
+	before := everything()
+
+	if _, err := provider.UpTo(t.Context(), 6); err == nil {
+		t.Fatal("the migration passed with an account that has no password")
+	}
+
+	if after := everything(); after != before {
+		t.Errorf("the failed migration changed the data:\n%s\nwant:\n%s", after, before)
+	}
+	if version, err := provider.GetDBVersion(t.Context()); err != nil || version != 5 {
+		t.Errorf("version %d (%v), want 5", version, err)
+	}
+}
+
+func TestEveryAccountHasEmailAndPassword(t *testing.T) {
+	_, db := migrationsAt(t, 6)
+
+	for _, statement := range []string{
+		`INSERT INTO account (owner) VALUES (false)`,
+		`INSERT INTO account (email) VALUES ('ana@x.com')`,
+		`INSERT INTO account (password_hash) VALUES ('hash')`,
+	} {
+		wantViolation(t, db, notNullViolation, statement)
+	}
+	run(t, db, `INSERT INTO account (email, password_hash) VALUES ('ana@x.com', 'hash')`)
+}
+
+func TestUndoingTheDiscordRemovalRestoresTheOldTables(t *testing.T) {
+	provider, db := migrationsAt(t, 6)
+	run(t, db, `INSERT INTO account (email, password_hash, owner) VALUES ('ana@x.com', 'hash', true)`)
+
+	if _, err := provider.DownTo(t.Context(), 5); err != nil {
+		t.Fatal(err)
+	}
+
+	run(t, db, discordAccount)
+	wantViolation(t, db, uniqueViolation, discordAccount)
+	wantViolation(t, db, checkViolation, `INSERT INTO account (owner) VALUES (false)`)
+	var kept bool
+	err := db.QueryRowContext(t.Context(), `SELECT owner AND password_hash = 'hash' AND discord_id IS NULL AND username IS NULL
+		AND display_name IS NULL AND avatar IS NULL FROM account WHERE email = 'ana@x.com'`).Scan(&kept)
+	if err != nil || !kept {
+		t.Errorf("the email account did not stay as it was: %v", err)
 	}
 }

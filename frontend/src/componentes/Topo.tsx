@@ -65,12 +65,7 @@ export function Topo({ rota = 'hoje' }: { rota?: Rota }) {
           <span className="hidden lg:inline">Nova candidatura</span>
         </Botao>
       </div>
-      <MenuConta
-        posicao="abaixo"
-        className="lg:hidden"
-        rotulo={`${pessoa.nome}, abrir menu da conta`}
-        gatilho={() => <Avatar nome={pessoa.nome} foto={pessoa.foto} />}
-      />
+      <MenuConta posicao="abaixo" className="lg:hidden" rotulo={`${pessoa.nome}, abrir menu da conta`} gatilho={() => <Avatar nome={pessoa.nome} />} />
     </header>
   )
 }

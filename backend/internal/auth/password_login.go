@@ -10,16 +10,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
+	"github.com/lucasmarujo/FastApply/backend/internal/emailaddress"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 	"github.com/lucasmarujo/FastApply/backend/internal/request"
 )
 
-const (
-	emailField = "email"
-
-	// The longest address an email server accepts.
-	maxEmailBytes = 254
-)
+const emailField = "email"
 
 // The same answer for a wrong password and for an email without account, so nobody learns which emails have one.
 var errWrongCredentials = request.Refusal{
@@ -28,7 +24,7 @@ var errWrongCredentials = request.Refusal{
 	Detail: "E-mail ou senha incorretos.",
 }
 
-// passwordLogin logs in with email and password. The Discord login is in login.go until APAI-11.
+// passwordLogin logs in with email and password.
 func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	body, ok := request.Body(w, r)
 	if !ok {
@@ -80,7 +76,7 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only after the commit, so that the browser never holds a session that was rolled back.
 	a.cookies.set(w, sessionCookie, token, sessionLifetime)
-	request.WriteJSON(w, http.StatusOK, emailAccount(found.ID, email, found.Owner, found.CreatedAt))
+	request.WriteJSON(w, http.StatusOK, newAccountResponse(found.ID, email, found.Owner, found.CreatedAt))
 }
 
 // readCredentials does not judge the password: the rule about length is for choosing one.
@@ -90,7 +86,7 @@ func readCredentials(body request.Fields) (email, password string, wrong []probl
 	case email == "":
 		wrong = append(wrong, problem.Field{Name: emailField, Message: "Escreva o seu e-mail."})
 	// PostgreSQL refuses text with a NUL.
-	case len(email) > maxEmailBytes || strings.ContainsRune(email, 0):
+	case len(email) > emailaddress.MaxBytes || strings.ContainsRune(email, 0):
 		wrong = append(wrong, problem.Field{Name: emailField, Message: "Este e-mail não é válido."})
 	}
 	password, _ = request.Read[string](body, passwordField)

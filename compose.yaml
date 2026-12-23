@@ -25,16 +25,11 @@ services:
       dockerfile: Dockerfile.dev
     environment:
       API_ENDERECO: 0.0.0.0:8080
-      API_EM_CONTAINER: 'true'
       API_AMBIENTE: desenvolvimento
       API_NIVEL_LOG: ${API_NIVEL_LOG:-info}
       API_URL_PUBLICA: http://localhost:${API_PORTA:-8080}
       PORTAL_URL: http://localhost:${PORTAL_PORTA:-5173}
       BANCO_URL: postgres://${BANCO_USUARIO:-fastapply}:${BANCO_SENHA:-fastapply}@database:5432/${BANCO_NOME:-fastapply}
-      DISCORD_FALSO: ${DISCORD_FALSO:-true}
-      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
-      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
-      DISCORD_SERVIDOR_ID: ${DISCORD_SERVIDOR_ID:-1422738722134298766}
       DONO_EMAIL: ${DONO_EMAIL:-}
       DONO_CODIGO: ${DONO_CODIGO:-}
     ports:

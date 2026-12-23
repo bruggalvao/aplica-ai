@@ -72,16 +72,6 @@ func TestOnlyFailuresFromTheLastFifteenMinutesCount(t *testing.T) {
 	}
 }
 
-func TestSuccessClearsTheCount(t *testing.T) {
-	a, _ := newClockedAttempts()
-	failTimes(a, home, 9)
-	a.succeed(home)
-	failTimes(a, home, 9)
-	if a.blockedFor(home) != 0 {
-		t.Error("failures from before the success still count")
-	}
-}
-
 func TestOldOriginsAreForgotten(t *testing.T) {
 	a, clock := newClockedAttempts()
 	failTimes(a, home, 10)

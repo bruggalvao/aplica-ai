@@ -1,6 +1,6 @@
 # Plan APAI-12 — API de convites
 
-Spec: `specs/APAI-1.md` (C1, C3, C4, C5, C19) · Tarefas: `plans/APAI-1-tarefas.md` · Jira: [APAI-12](https://projectsbgg.atlassian.net/browse/APAI-12) · Branch: `feat/APAI-12-convites` · Base: `origin/main` em `7c9646d` · `risk:high`
+Spec: `specs/001-acesso-por-convite.md` (C1, C3, C4, C5, C19) · Tarefas: `plans/APAI-1-tarefas.md` · Jira: [APAI-12](https://projectsbgg.atlassian.net/browse/APAI-12) · Branch: `feat/APAI-12-convites` · Base: `origin/main` em `7c9646d` · `risk:high`
 
 Depende só da APAI-8, já na `main`. O link no Jira que diz "bloqueada pela APAI-11" é antigo e não vale.
 

@@ -151,63 +151,6 @@ paths:
           $ref: '#/components/responses/LimiteDoConvite'
         '500':
           $ref: '#/components/responses/ErroInterno'
-  /v1/auth/discord:
-    get:
-      tags: [Login]
-      operationId: iniciarLogin
-      summary: Começa o login
-      description: Abra como página, e não com `fetch`. Redireciona para a autorização do Discord.
-      responses:
-        '302':
-          description: Vai para o Discord e grava o cookie desta tentativa, que vale 10 minutos.
-          headers:
-            Location:
-              $ref: '#/components/headers/Location'
-        '429':
-          $ref: '#/components/responses/MuitasTentativas'
-  /v1/auth/discord/callback:
-    get:
-      tags: [Login]
-      operationId: concluirLogin
-      summary: Recebe a volta do Discord
-      description: |
-        Quem chama é o Discord. Com a pessoa confirmada, cria a sessão de 30 dias e volta ao portal.
-
-        Sem sucesso, volta ao portal com `?erro_login=<código>`:
-
-        | Código | O que aconteceu |
-        | --- | --- |
-        | `pedido_invalido` | O login não começou neste navegador ou passou de 10 minutos |
-        | `cancelado` | A pessoa cancelou no Discord |
-        | `codigo_recusado` | O Discord recusou o código |
-        | `fora_da_comunidade` | A pessoa não é membro da Acelera Dev |
-        | `regras_pendentes` | A pessoa ainda não aceitou as regras do servidor |
-        | `discord_indisponivel` | O Discord não respondeu como esperado |
-        | `erro_interno` | A API falhou |
-      parameters:
-        - name: state
-          in: query
-          description: Liga a volta ao login que começou neste navegador.
-          schema:
-            type: string
-        - name: code
-          in: query
-          description: Código de uso único do Discord.
-          schema:
-            type: string
-        - name: error
-          in: query
-          description: Vem no lugar do `code` quando o Discord não autoriza.
-          schema:
-            type: string
-      responses:
-        '302':
-          description: Volta ao portal, com o cookie da sessão ou com `erro_login`.
-          headers:
-            Location:
-              $ref: '#/components/headers/Location'
-        '429':
-          $ref: '#/components/responses/MuitasTentativas'
   /v1/auth/login:
     post:
       tags: [Login]
@@ -1076,42 +1019,24 @@ components:
       description: |
         Gravado pelo login e pela criação da conta, `HttpOnly`. Sem HTTPS, o nome é `fa_sessao`. Qualquer resposta
         a um pedido com sessão, menos a de sair, pode gravar o cookie de novo: o mesmo valor, por mais 30 dias.
-  headers:
-    Location:
-      description: Para onde o navegador vai.
-      required: true
-      schema:
-        type: string
   schemas:
     Conta:
       type: object
       additionalProperties: false
-      required: [id, usuario, nome, foto_url, criada_em, email, dono]
+      required: [id, email, dono, criada_em]
       properties:
         id:
           type: string
           format: uuid
-        usuario:
-          type: string
-          description: Nome de usuário no Discord. Em conta criada por convite, é o e-mail.
-          example: maria
-        nome:
-          type: string
-          description: Nome de exibição no Discord. Sem ele, é o nome de usuário. Em conta criada por convite, é o e-mail.
-          example: Maria Silva
-        foto_url:
-          type: [string, 'null']
-          description: Nulo para quem não tem foto, o que inclui toda conta criada por convite.
-        criada_em:
-          type: string
-          format: date-time
         email:
-          type: [string, 'null']
-          description: Nulo na conta que só tem Discord.
+          type: string
           example: ana@exemplo.com
         dono:
           type: boolean
           description: Verdadeiro na conta do dono do portal.
+        criada_em:
+          type: string
+          format: date-time
     Sessao:
       type: object
       additionalProperties: false
@@ -1566,24 +1491,6 @@ components:
             status: 410
             detail: Este convite não vale mais. Peça um novo a quem convidou você.
             codigo: convite_invalido
-    MuitasTentativas:
-      description: Dez logins recusados deste IP em 15 minutos. Bloqueia novas tentativas por 15 minutos.
-      headers:
-        Retry-After:
-          description: Segundos até poder tentar de novo.
-          required: true
-          schema:
-            type: integer
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problema'
-          example:
-            type: about:blank
-            title: Too Many Requests
-            status: 429
-            detail: Muitas tentativas de login. Espere alguns minutos e tente de novo.
-            codigo: muitas_tentativas
     CredenciaisInvalidas:
       description: E-mail sem conta ou senha errada. A resposta é a mesma e não diz qual dos dois.
       content:

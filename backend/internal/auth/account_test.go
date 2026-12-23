@@ -158,7 +158,7 @@ func TestValidInviteCreatesTheAccountAndLogsIn(t *testing.T) {
 		t.Errorf("creating answered %s, the account is %s", created, seen)
 	}
 	got := b.account()
-	if got.Username != "ana@x.com" || got.Name != "ana@x.com" || got.AvatarURL != nil {
+	if got.Email != "ana@x.com" || got.Owner {
 		t.Errorf("unexpected account: %+v", got)
 	}
 	api.wantCounts(t, 1, 1, 0)
@@ -347,7 +347,7 @@ func TestOwnerCodeCreatesTheFirstAccountWithTheConfiguredEmail(t *testing.T) {
 	if saved := api.text(t, `SELECT email || ' ' || owner::text FROM account`); saved != "dona@exemplo.com true" {
 		t.Errorf("saved %q", saved)
 	}
-	if got := b.account(); got.Username != "dona@exemplo.com" {
+	if got := b.account(); got.Email != "dona@exemplo.com" || !got.Owner {
 		t.Errorf("logged in as %+v", got)
 	}
 	api.wantCounts(t, 1, 1, 0)
@@ -488,8 +488,8 @@ func TestCreatingAnAccountEndsTheSessionThisBrowserHad(t *testing.T) {
 
 	b.mustCreate(inviteToken, goodSecret)
 
-	if got := b.account(); got.Username != "ana@x.com" {
-		t.Errorf("logged in as %s", got.Username)
+	if got := b.account(); got.Email != "ana@x.com" {
+		t.Errorf("logged in as %s", got.Email)
 	}
 	wantProblem(t, api.browser(t).do(http.MethodGet, accountPath, "Cookie", "fa_sessao="+old), http.StatusUnauthorized, "sem_sessao")
 }

@@ -4,7 +4,7 @@ import { useLoja } from './loja'
 import { abrirPerfil } from './perfil-salvo'
 import { useTela } from './tela'
 
-export type Conta = { id: string; usuario: string; nome: string; foto_url: string | null; criada_em: string; email: string | null; dono: boolean }
+export type Conta = { id: string; email: string; dono: boolean; criada_em: string }
 
 export const TEMPO_LIMITE = 10_000
 export const FALHA_AO_SAIR = 'Não deu para sair. Tente de novo'

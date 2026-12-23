@@ -3,12 +3,12 @@ package auth
 import (
 	"context"
 	"net/http"
-	"net/mail"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
+	"github.com/lucasmarujo/FastApply/backend/internal/emailaddress"
 	"github.com/lucasmarujo/FastApply/backend/internal/problem"
 	"github.com/lucasmarujo/FastApply/backend/internal/request"
 )
@@ -87,16 +87,15 @@ func (a *Auth) listGuests(w http.ResponseWriter, r *http.Request) {
 
 // inviteEmail answers the normalized email of the request, or what is wrong with it.
 func inviteEmail(body request.Fields) (email, wrong string) {
-	email, _ = request.Read[string](body, emailField)
-	email = normalizeEmail(email)
-	if email == "" {
+	raw, _ := request.Read[string](body, emailField)
+	address, ok := emailaddress.Clean(raw)
+	if address == "" {
 		return "", "Escreva o e-mail da pessoa."
 	}
-	// Only the address itself, the same rule as the owner's: no name, no list, no angle brackets.
-	if parsed, err := mail.ParseAddress(email); err != nil || parsed.Address != email || len(email) > maxEmailBytes {
+	if !ok {
 		return "", "Este e-mail não é válido."
 	}
-	return email, ""
+	return normalizeEmail(address), ""
 }
 
 // createInvite also replaces: a new invite for the same email ends the one before.

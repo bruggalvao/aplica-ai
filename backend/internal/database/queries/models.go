@@ -12,13 +12,9 @@ import (
 
 type Account struct {
 	ID           string
-	DiscordID    *string
-	Username     *string
-	DisplayName  *string
-	Avatar       *string
 	CreatedAt    time.Time
-	Email        *string
-	PasswordHash *string
+	Email        string
+	PasswordHash string
 	Owner        bool
 	BlockedAt    pgtype.Timestamptz
 }
