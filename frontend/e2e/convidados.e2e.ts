@@ -12,7 +12,9 @@ const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: n
 const cabeNaTela = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 
 async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>) {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  // O WebKit do Playwright só conhece a permissão de leitura; a escrita pelo clique ele já aceita.
+  const soChromium = page.context().browser()?.browserType().name() === 'chromium' ? ['clipboard-write'] : []
+  await page.context().grantPermissions(['clipboard-read', ...soChromium])
   await simular(page, '/v1/account', { status: 200, json: dono })
   // A lista acompanha o que foi feito: em desenvolvimento o React pede duas vezes, então a ordem das respostas não serve.
   let pendente = false
@@ -52,7 +54,9 @@ async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>)
 }
 
 test('o dono gera, copia e cancela um convite', async ({ page }) => {
-  await gerarCopiarECancelar(page, () => page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Convidados' }).click())
+  // Menu lateral no computador; no celular, os atalhos do Perfil.
+  const menu = page.getByRole('navigation', { name: /^(Principal|Atalhos)$/ })
+  await gerarCopiarECancelar(page, () => menu.getByRole('link', { name: 'Convidados' }).click())
 })
 
 test('o e-mail que já tem conta avisa no campo', async ({ page }) => {
