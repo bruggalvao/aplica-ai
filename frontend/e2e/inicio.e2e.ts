@@ -10,7 +10,7 @@ test('quem não entrou vê a tela inicial', async ({ page }) => {
 
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Texto errado de propósito' })).toBeVisible()
   // A tela de "servidor fora do ar" também tem o título "Entrar", mas avisa com um alerta.
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect(erros).toEqual([])
