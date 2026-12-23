@@ -7,6 +7,7 @@ servers:
 tags:
   - name: Login
   - name: Conta
+  - name: Convidados
   - name: Candidaturas
   - name: Entrevistas
   - name: Serviço
@@ -335,6 +336,99 @@ paths:
                 $ref: '#/components/schemas/Conta'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/guests:
+    get:
+      tags: [Convidados]
+      operationId: listarConvidados
+      summary: Mostra quem já entrou e os convites pendentes
+      description: |
+        Só o dono. `pessoas` traz o dono primeiro e depois quem entrou, na ordem em que as contas foram criadas.
+        `convites` traz só os que ainda valem, do mais novo para o mais antigo. O link de um convite nunca volta aqui.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: As pessoas e os convites pendentes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Convidados'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/SoDono'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/invites:
+    post:
+      tags: [Convidados]
+      operationId: criarConvite
+      summary: Gera o link de convite para um e-mail
+      description: |
+        Só o dono. O link vale 24 horas e uma vez só, e **aparece só nesta resposta**: o banco guarda apenas o hash do
+        código. Gerar outro para o mesmo e-mail invalida o anterior, e o novo convite vem com outro `id`.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  description: Os espaços nas pontas são tirados e as letras ficam minúsculas.
+                  example: ana@exemplo.com
+      responses:
+        '201':
+          description: Convite criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConviteCriado'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/SoDonoOuOrigemRecusada'
+        '409':
+          $ref: '#/components/responses/EmailComConta'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/invites/{id}:
+    delete:
+      tags: [Convidados]
+      operationId: cancelarConvite
+      summary: Cancela um convite pendente
+      description: Só o dono. O link deixa de valer na hora.
+      security:
+        - sessao: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: O `id` que veio em `GET /v1/guests` ou na criação.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Convite cancelado.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/SoDonoOuOrigemRecusada'
+        '404':
+          $ref: '#/components/responses/ConvitePendenteNaoEncontrado'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/applications:
@@ -1069,6 +1163,7 @@ components:
             - pedido_grande
             - convite_invalido
             - credenciais_invalidas
+            - so_dono
         campos:
           type: array
           description: Os campos errados, quando o erro é de algum campo.
@@ -1087,6 +1182,74 @@ components:
       type: string
       description: O que vem depois de `#convite/` no link.
       example: 8Qm1yT3bqLk0c2vQm9c7m1pQ3o0h2b9k5w4t6r8s0uA
+    Pessoa:
+      type: object
+      additionalProperties: false
+      required: [id, email, dono, criada_em]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: ana@exemplo.com
+        dono:
+          type: boolean
+        criada_em:
+          type: string
+          format: date-time
+    Convite:
+      type: object
+      description: Um convite pendente. Não traz o link.
+      additionalProperties: false
+      required: [id, email, criado_em, expira_em]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: ana@exemplo.com
+        criado_em:
+          type: string
+          format: date-time
+        expira_em:
+          type: string
+          format: date-time
+    ConviteCriado:
+      type: object
+      additionalProperties: false
+      required: [id, email, criado_em, expira_em, link]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: ana@exemplo.com
+        criado_em:
+          type: string
+          format: date-time
+        expira_em:
+          type: string
+          format: date-time
+        link:
+          type: string
+          description: O endereço do portal com o código depois de `#convite/`. Só aparece nesta resposta.
+          example: https://portal.exemplo/#convite/8Qm1yT3bqLk0c2vQm9c7m1pQ3o0h2b9k5w4t6r8s0uA
+    Convidados:
+      type: object
+      additionalProperties: false
+      required: [pessoas, convites]
+      properties:
+        pessoas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pessoa'
+        convites:
+          type: array
+          items:
+            $ref: '#/components/schemas/Convite'
     Etapa:
       type: string
       enum: [enviada, triagem, tecnica, final, oferta, recusada]
@@ -1502,6 +1665,56 @@ components:
             title: Not Found
             status: 404
             detail: Esta sessão não existe.
+            codigo: nao_encontrado
+    SoDono:
+      description: A pessoa está logada, mas não é o dono do app.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            detail: Só o dono do app pode fazer isso.
+            codigo: so_dono
+    SoDonoOuOrigemRecusada:
+      description: |
+        A pessoa está logada, mas não é o dono do app (`so_dono`), ou o navegador fez o pedido a partir de outro site
+        (`origem_recusada`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            detail: Só o dono do app pode fazer isso.
+            codigo: so_dono
+    EmailComConta:
+      description: O e-mail já tem conta. Nenhum convite foi gerado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Este e-mail já tem conta. Nenhum convite foi gerado.
+            codigo: conflito
+    ConvitePendenteNaoEncontrado:
+      description: A resposta é a mesma para desconhecido, usado, substituído, vencido ou já cancelado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Este convite não está mais pendente.
             codigo: nao_encontrado
     ErroInterno:
       description: A API falhou.

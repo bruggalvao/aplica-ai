@@ -7,7 +7,7 @@ Um app para receber vagas de emprego que combinam com você e acompanhar suas ca
 
 ## O que já existe
 
-- **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. Por enquanto, só a conta do dono pode ser criada, porque ainda não dá para gerar convites.
+- **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. O dono já gera convites pela API ([como convidar](backend/README.md#convidar-alguém)); a tela para isso ainda não existe.
 - **Telas de dentro do app:** são as herdadas do projeto original e ainda mostram o nome FastApply. As vagas e os números são **de exemplo**, e o que as telas prometem (como o envio automático) não acontece de verdade.
 - **Candidaturas e entrevistas:** a API já sabe guardar, mas as telas ainda não usam isso.
 - **Robô:** busca vagas e envia candidaturas por comandos digitados no computador. Ele não está ligado ao app.
