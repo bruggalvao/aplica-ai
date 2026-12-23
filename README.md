@@ -83,3 +83,5 @@ O AplicaAi começou a partir do [FastApply](https://github.com/lucasmarujo/FastA
 Licença [MIT](LICENSE).
 
 Os componentes animados das telas vêm do [Fluid UI](https://fluidui.willradoux.com/).
+
+PR de prova da APAI-25: não juntar.
