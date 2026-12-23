@@ -240,6 +240,24 @@ func TestANewInviteReplacesTheOneForTheSameEmail(t *testing.T) {
 	}
 }
 
+// Replacing does not inherit what was left of the old invite: the new link gets its whole day, and counts as new.
+func TestAReplacedInviteStartsItsDayAgain(t *testing.T) {
+	api := newAPI(t, withOwner)
+	owner := api.ownerBrowser(t)
+	owner.mustGenerate("ana@exemplo.com")
+	// The first invite is 23 hours old, with one hour left.
+	api.exec(t, `UPDATE invite SET created_at = created_at - interval '23 hours', expires_at = expires_at - interval '23 hours'`)
+
+	created, _ := owner.mustGenerate("ana@exemplo.com")
+
+	if lifetime := created.ExpiresAt.Sub(created.CreatedAt); lifetime != 24*time.Hour {
+		t.Errorf("the replacement lasts %v", lifetime)
+	}
+	if left := time.Until(created.ExpiresAt); left < 24*time.Hour-time.Minute {
+		t.Errorf("the replacement ends in %v", left)
+	}
+}
+
 func TestSimultaneousInvitesForOneEmailLeaveOneWorkingLink(t *testing.T) {
 	api := newAPI(t, withOwner)
 	owner := api.ownerBrowser(t)
