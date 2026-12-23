@@ -17,6 +17,7 @@ const NOME: Record<Rota, string> = {
   analises: 'Análises',
   mentor: 'Mentor IA',
   integracoes: 'Integrações',
+  convidados: 'Convidados',
   perfil: 'Perfil',
 }
 

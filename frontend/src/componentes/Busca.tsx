@@ -6,7 +6,8 @@ import * as m from 'motion/react-m'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { filtrar, normalizar } from '@/dominio/funil'
 import { useLoja } from '@/estado/loja'
-import { irPara, type Rota } from '@/estado/rota'
+import { irPara, podeVer, type Rota } from '@/estado/rota'
+import { useDono } from '@/estado/sessao'
 import { useTela } from '@/estado/tela'
 import { LogoEmpresa } from './Empresa'
 import { Etapa } from './ui/Etapa'
@@ -20,6 +21,7 @@ const TELAS: [Rota, string][] = [
   ['analises', 'Análises'],
   ['mentor', 'Mentor IA'],
   ['integracoes', 'Integrações'],
+  ['convidados', 'Convidados'],
   ['perfil', 'Perfil e currículo'],
 ]
 
@@ -102,7 +104,8 @@ function Resultados({ busca, fechar, origem }: { busca: string; fechar(): void; 
   const candidaturas = useLoja((s) => s.candidaturas)
   const abrir = useTela((s) => s.abrir)
   const achadas = useMemo(() => filtrar(candidaturas, { busca, etapa: 'todas', plataforma: 'todas' }).slice(0, MAXIMO), [candidaturas, busca])
-  const telas = TELAS.filter(([, nome]) => normalizar(nome).includes(normalizar(busca.trim())))
+  const dono = useDono()
+  const telas = TELAS.filter(([rota, nome]) => podeVer(rota, dono) && normalizar(nome).includes(normalizar(busca.trim())))
   const vazio = busca.trim() === ''
 
   const empresas = achadas.length > 0 && (

@@ -1,4 +1,6 @@
-import { type Conta, TEMPO_LIMITE } from './sessao'
+import type { Conta } from './sessao'
+
+export const TEMPO_LIMITE = 10_000
 
 export type CampoRecusado = { campo: string; mensagem: string }
 export type Recusa = { tipo: 'recusa'; status: number; detalhe: string | null; campos: CampoRecusado[]; espera: number }
@@ -8,16 +10,17 @@ export type DadosDoConvite = { email: string; primeiro_acesso: boolean }
 type Problema = { detail?: string; campos?: CampoRecusado[] }
 
 /** O código do convite e a senha vão sempre no corpo, nunca no endereço. */
-async function enviar<T>(endereco: string, corpo: object): Promise<Resposta<T>> {
+export async function pedir<T>(metodo: 'GET' | 'POST' | 'DELETE', endereco: string, corpo?: object): Promise<Resposta<T>> {
   try {
     const resposta = await fetch(endereco, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpo),
+      method: metodo,
+      ...(corpo && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }),
       signal: AbortSignal.timeout(TEMPO_LIMITE),
     })
     const dados: unknown = await resposta.json().catch(() => null)
-    if (resposta.ok) return dados ? { tipo: 'ok', dados: dados as T } : { tipo: 'sem-resposta' }
+    // Só o DELETE responde sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
+    const semCorpo = metodo === 'DELETE' && resposta.status === 204
+    if (resposta.ok) return dados || semCorpo ? { tipo: 'ok', dados: dados as T } : { tipo: 'sem-resposta' }
     const problema = (dados ?? {}) as Problema
     const espera = Number(resposta.headers.get('Retry-After'))
     return {
@@ -32,6 +35,6 @@ async function enviar<T>(endereco: string, corpo: object): Promise<Resposta<T>> 
   }
 }
 
-export const conferirConvite = (convite: string) => enviar<DadosDoConvite>('/v1/invites/check', { convite })
-export const criarConta = (convite: string, senha: string) => enviar<Conta>('/v1/accounts', { convite, senha })
-export const entrar = (email: string, senha: string) => enviar<Conta>('/v1/auth/login', { email, senha })
+export const conferirConvite = (convite: string) => pedir<DadosDoConvite>('POST', '/v1/invites/check', { convite })
+export const criarConta = (convite: string, senha: string) => pedir<Conta>('POST', '/v1/accounts', { convite, senha })
+export const entrar = (email: string, senha: string) => pedir<Conta>('POST', '/v1/auth/login', { email, senha })
