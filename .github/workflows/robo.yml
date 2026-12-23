@@ -3,9 +3,7 @@ name: Robô
 on:
   push:
     branches: [main]
-    paths: ['apply_automation/**', 'biome.jsonc', '.github/workflows/robo.yml']
   pull_request:
-    paths: ['apply_automation/**', 'biome.jsonc', '.github/workflows/robo.yml']
 
 permissions:
   contents: read
@@ -16,6 +14,7 @@ concurrency:
 
 jobs:
   verificar:
+    name: Robô
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

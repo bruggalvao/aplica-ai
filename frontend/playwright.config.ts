@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: './e2e',
   // Com .e2e no nome, o Vitest não pega estes arquivos.
   testMatch: '*.e2e.ts',
+  // No GitHub, um .only esquecido falha em vez de esconder os outros testes.
+  forbidOnly: !!process.env.CI,
   // Sem repetição: um teste instável tem que aparecer.
   retries: 0,
   use: { baseURL: endereco, trace: 'retain-on-failure', screenshot: 'only-on-failure' },

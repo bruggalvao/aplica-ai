@@ -8,6 +8,7 @@ One or two lines. Link spec and plan.
 Steps or commands. Preview URL is added by Vercel.
 
 ## Checklist
+- [ ] CI green on GitHub (all five checks); a local run does not replace it
 - [ ] One task, nothing outside the plan
 - [ ] Tests written first; none deleted or skipped
 - [ ] Regression test included (bug fixes)

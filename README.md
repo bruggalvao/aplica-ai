@@ -74,7 +74,7 @@ O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API 
 | [`docs/`](docs), [`specs/`](specs), [`plans/`](plans), [`adrs/`](adrs) | Produto, desenho, regras, planos e decisões técnicas |
 
 - **Mudanças:** cada uma entra por um pull request (pedido de revisão) para a `main`.
-- **Testes:** rodam no seu computador, porque as verificações automáticas do GitHub estão paradas por enquanto. Os comandos estão em [AGENTS.md](AGENTS.md#commands).
+- **Testes:** rodam no GitHub em todo pull request e também podem ser rodados no seu computador. Os comandos estão em [AGENTS.md](AGENTS.md#commands).
 
 ## Origem, licença e créditos
 
