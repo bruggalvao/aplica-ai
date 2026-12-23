@@ -68,7 +68,7 @@ Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rot
 
 ### Convidar alguém
 
-Só o dono convida, e a tela para isso ainda não existe. Até lá, use o Swagger:
+Só o dono convida. No portal, entre com a conta do dono e abra **Convidados** (na lateral ou, no celular, em **Perfil**). Sem o portal, dá para usar o Swagger:
 
 1. Em http://localhost:8080/docs, entre com a conta do dono em `POST /v1/auth/login` (**Try it out**).
 2. Em `POST /v1/invites`, envie o e-mail da pessoa: `{"email": "ana@exemplo.com"}`.
