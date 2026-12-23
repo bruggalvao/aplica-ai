@@ -51,8 +51,5 @@ func executar() error {
 	if err != nil {
 		return fmt.Errorf("abrir a porta: %w", err)
 	}
-	if cfg.Discord.Fake {
-		registro.Warn("Discord de mentira ligado: use só para desenvolver")
-	}
 	return servidor.Executar(ctx, servidor.Novo(registro, app.Routes(cfg, pool, registro)...), ouvinte, registro)
 }

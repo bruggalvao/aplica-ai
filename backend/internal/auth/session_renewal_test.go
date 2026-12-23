@@ -76,11 +76,6 @@ func wantSessionCookie(t *testing.T, response *http.Response, name, value string
 
 func TestEveryWayInGivesASessionOfThirtyDays(t *testing.T) {
 	for name, enter := range map[string]func(t *testing.T, api *testAPI) *http.Response{
-		"discord": func(t *testing.T, api *testAPI) *http.Response {
-			b := api.browser(t)
-			api.provider.prepare("good", maria, nil)
-			return b.finish(b.start(), "good")
-		},
 		"new account": func(t *testing.T, api *testAPI) *http.Response {
 			api.invite(t, "ana@x.com", inviteToken, time.Hour)
 			return api.browser(t).create(inviteToken, goodSecret)

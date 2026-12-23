@@ -2,7 +2,6 @@ package auth_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,62 +19,23 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/api/apitest"
 	"github.com/lucasmarujo/FastApply/backend/internal/auth"
 	"github.com/lucasmarujo/FastApply/backend/internal/database/databasetest"
-	"github.com/lucasmarujo/FastApply/backend/internal/discord"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
 const (
-	portal       = "http://localhost:5173"
-	loginPath    = "/v1/auth/discord"
-	callbackPath = "/v1/auth/discord/callback"
-	accountPath  = "/v1/account"
+	portal      = "http://localhost:5173"
+	accountPath = "/v1/account"
+
+	maria = "maria@exemplo.com"
+	joao  = "joao@exemplo.com"
 )
-
-var (
-	maria = discord.Person{ID: "101", Username: "maria", DisplayName: "Maria Silva"}
-	joao  = discord.Person{ID: "102", Username: "joao", DisplayName: "João Souza"}
-)
-
-// stubProvider answers each code with what the test prepared for it.
-type stubProvider struct {
-	mu      sync.Mutex
-	answers map[string]answer
-	calls   int
-}
-
-type answer struct {
-	person discord.Person
-	err    error
-}
-
-func (p *stubProvider) AuthorizeURL(state string) string {
-	return "https://discord.test/authorize?state=" + url.QueryEscape(state)
-}
-
-func (p *stubProvider) Identify(_ context.Context, code string) (discord.Person, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.calls++
-	found, ok := p.answers[code]
-	if !ok {
-		return discord.Person{}, discord.ErrCodeRefused
-	}
-	return found.person, found.err
-}
-
-func (p *stubProvider) prepare(code string, person discord.Person, err error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.answers[code] = answer{person, err}
-}
 
 type testAPI struct {
-	url      string
-	login    *auth.Auth
-	provider *stubProvider
-	pool     *pgxpool.Pool
-	spec     *openapi3.T
-	logs     *safeBuffer
+	url   string
+	login *auth.Auth
+	pool  *pgxpool.Pool
+	spec  *openapi3.T
+	logs  *safeBuffer
 }
 
 type safeBuffer struct {
@@ -97,10 +58,9 @@ func (b *safeBuffer) String() string {
 func newAPI(t *testing.T, changes ...func(*auth.Config)) *testAPI {
 	t.Helper()
 	api := &testAPI{
-		provider: &stubProvider{answers: map[string]answer{}},
-		pool:     databasetest.New(t),
-		spec:     apitest.Load(t),
-		logs:     &safeBuffer{},
+		pool: databasetest.New(t),
+		spec: apitest.Load(t),
+		logs: &safeBuffer{},
 	}
 	log := slogTo(api.logs)
 	// One proxy, so that a test can pretend to come from any address.
@@ -108,7 +68,7 @@ func newAPI(t *testing.T, changes ...func(*auth.Config)) *testAPI {
 	for _, change := range changes {
 		change(&cfg)
 	}
-	api.login = auth.New(cfg, api.provider, api.pool, log)
+	api.login = auth.New(cfg, api.pool, log)
 	server := httptest.NewServer(servidor.Novo(log, api.login.Routes()...).Handler)
 	t.Cleanup(server.Close)
 	api.url = server.URL
@@ -170,27 +130,17 @@ func (b *browser) send(method, path, body string, headers ...string) *http.Respo
 	return response
 }
 
-func (b *browser) start() (state string) {
+// login enters as the person with this email, who gets an account from an invite the first time.
+func (b *browser) login(email string) {
 	b.t.Helper()
-	response := b.do(http.MethodGet, loginPath)
-	if response.StatusCode != http.StatusFound {
-		b.t.Fatalf("start answered %d", response.StatusCode)
+	if b.api.count(b.t, "account WHERE email = '"+email+"'") == 0 {
+		token := "invite-of-" + email
+		b.api.invite(b.t, email, token, time.Hour)
+		b.mustCreate(token, goodSecret)
+		return
 	}
-	return parse(b.t, response.Header.Get("Location")).Query().Get("state")
-}
-
-func (b *browser) finish(state, code string) *http.Response {
-	b.t.Helper()
-	return b.do(http.MethodGet, callbackPath+"?"+url.Values{"state": {state}, "code": {code}}.Encode())
-}
-
-func (b *browser) login(person discord.Person) {
-	b.t.Helper()
-	code := "code-" + person.ID
-	b.api.provider.prepare(code, person, nil)
-	response := b.finish(b.start(), code)
-	if location := response.Header.Get("Location"); location != portal {
-		b.t.Fatalf("login ended at %q", location)
+	if response := b.enter(email, goodSecret); response.StatusCode != http.StatusOK {
+		b.t.Fatalf("logging in answered %d", response.StatusCode)
 	}
 }
 

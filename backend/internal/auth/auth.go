@@ -2,7 +2,6 @@
 package auth
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -11,27 +10,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
-	"github.com/lucasmarujo/FastApply/backend/internal/discord"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
-const CallbackPath = "/v1/auth/discord/callback"
-
-const (
-	blockedLogin  = "Muitas tentativas de login. Espere alguns minutos e tente de novo."
-	blockedInvite = "Muitas tentativas. Espere alguns minutos e tente de novo."
-)
-
-// Provider confirms who a person is. Identify only returns a Person for members of the community.
-type Provider interface {
-	AuthorizeURL(state string) string
-	Identify(ctx context.Context, code string) (discord.Person, error)
-}
+const blockedInvite = "Muitas tentativas. Espere alguns minutos e tente de novo."
 
 type Config struct {
 	// PublicURL is the API address as the browser sees it.
 	PublicURL *url.URL
-	// PortalURL is where people land after the login.
+	// PortalURL is the portal address, where the invite link points.
 	PortalURL *url.URL
 	// Proxies is how many proxies of ours add themselves to X-Forwarded-For.
 	Proxies int
@@ -41,14 +28,12 @@ type Config struct {
 }
 
 type Auth struct {
-	provider Provider
-	pool     *pgxpool.Pool
-	queries  *queries.Queries
-	portal   *url.URL
-	proxies  int
-	cookies  cookieJar
-	attempts *attempts
-	// inviteAttempts is apart from the login's, so that blocking one never blocks the other.
+	pool    *pgxpool.Pool
+	queries *queries.Queries
+	portal  *url.URL
+	proxies int
+	cookies cookieJar
+	// inviteAttempts counts dead invite links per address. The login counts per email, in the database.
 	inviteAttempts *attempts
 	sameSite       func(http.Handler) http.Handler
 	log            *slog.Logger
@@ -60,15 +45,13 @@ type Auth struct {
 	hashing       slots
 }
 
-func New(cfg Config, provider Provider, pool *pgxpool.Pool, log *slog.Logger) *Auth {
+func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) *Auth {
 	a := &Auth{
-		provider:       provider,
 		pool:           pool,
 		queries:        queries.New(pool),
 		portal:         cfg.PortalURL,
 		proxies:        cfg.Proxies,
 		cookies:        cookieJar{secure: cfg.PublicURL.Scheme == "https"},
-		attempts:       newAttempts(time.Now),
 		inviteAttempts: newAttempts(time.Now),
 		sameSite:       trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:            log,
@@ -87,8 +70,6 @@ func (a *Auth) Routes() []servidor.Route {
 		{Pattern: "POST /v1/invites/check", Handler: a.inviteRoute(a.checkInvite)},
 		{Pattern: "POST /v1/accounts", Handler: a.inviteRoute(a.createAccount)},
 		{Pattern: "POST /v1/auth/login", Handler: noStore(a.sameSite(http.HandlerFunc(a.passwordLogin)))},
-		{Pattern: "GET /v1/auth/discord", Handler: a.limitAttempts(a.attempts, blockedLogin, a.start)},
-		{Pattern: "GET " + CallbackPath, Handler: a.limitAttempts(a.attempts, blockedLogin, a.callback)},
 		// Not useSession: a renewed cookie in the same answer could give back the one that leaving erases.
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/account", Handler: a.useSession(a.account)},

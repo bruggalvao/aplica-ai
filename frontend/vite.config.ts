@@ -7,7 +7,7 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   server: {
-    // changeOrigin: false keeps the browser's localhost Host, which the fake Discord requires.
+    // changeOrigin: false keeps the browser's Host, which the API compares with the Origin of each request.
     proxy: { '/v1': { target: process.env.API_PROXY_ALVO ?? 'http://localhost:8080', changeOrigin: false } },
   },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

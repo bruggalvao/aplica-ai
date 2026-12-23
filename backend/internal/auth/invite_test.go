@@ -147,8 +147,6 @@ func TestOnlyTheOwnerUsesTheInviteRoutes(t *testing.T) {
 	api := newAPI(t, withOwner)
 	api.ownerBrowser(t)
 	guest := api.guestBrowser(t, "lia@exemplo.com")
-	discordOnly := api.browser(t)
-	discordOnly.login(maria)
 	api.invite(t, "ana@exemplo.com", inviteToken, time.Hour)
 	id := api.text(t, `SELECT id::text FROM invite`)
 	before := api.invitesAsSaved(t)
@@ -162,13 +160,11 @@ func TestOnlyTheOwnerUsesTheInviteRoutes(t *testing.T) {
 		{http.MethodDelete, invitesPath + "/" + id, ""},
 		{http.MethodDelete, invitesPath + "/not-an-id", ""},
 	} {
-		for _, b := range []*browser{guest, discordOnly} {
-			response := b.send(call.method, call.path, call.body)
-			if response.Header.Get("Cache-Control") != "no-store" {
-				t.Errorf("%s %s came with Cache-Control %q", call.method, call.path, response.Header.Get("Cache-Control"))
-			}
-			wantProblem(t, response, http.StatusForbidden, "so_dono")
+		response := guest.send(call.method, call.path, call.body)
+		if response.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s %s came with Cache-Control %q", call.method, call.path, response.Header.Get("Cache-Control"))
 		}
+		wantProblem(t, response, http.StatusForbidden, "so_dono")
 		wantProblem(t, api.browser(t).send(call.method, call.path, call.body), http.StatusUnauthorized, "sem_sessao")
 	}
 	if after := api.invitesAsSaved(t); after != before {
@@ -354,6 +350,18 @@ func TestInviteNeedsAValidEmail(t *testing.T) {
 		{`{"email":"ana@exemplo.com, bia@exemplo.com"}`, invalid},
 		{`{"email":"ana\u0000@exemplo.com"}`, invalid},
 		{`{"email":"a` + longest + `"}`, invalid},
+		// Invisible or lookalike: the owner would read one address and invite another.
+		{`{"email":"ana\u200b@exemplo.com"}`, invalid},   // zero width space
+		{`{"email":"an\u00ada@exemplo.com"}`, invalid},   // soft hyphen
+		{`{"email":"\u0430na@exemplo.com"}`, invalid},    // Cyrillic "а"
+		{`{"email":"ana@exempl\u043e.com"}`, invalid},    // Cyrillic "о" in the domain
+		{`{"email":"\u212aarina@exemplo.com"}`, invalid}, // Kelvin sign, which lowercases to a plain "k"
+		{`{"email":"an\u00e1@exemplo.com"}`, invalid},    // accented letter
+		{`{"email":"ana\u00a0silva@exemplo.com"}`, invalid},
+		{`{"email":"ana@exemplo.com\u00a0"}`, invalid},
+		{`{"email":"\u00a0ana@exemplo.com"}`, invalid},
+		{`{"email":"ana\u0007@exemplo.com"}`, invalid},
+		{`{"email":"ana\u007f@exemplo.com"}`, invalid},
 	} {
 		named := wrongFields(t, owner.send(http.MethodPost, invitesPath, test.body))
 		if len(named) != 1 || named["email"] != test.message {
@@ -370,6 +378,10 @@ func TestInviteNeedsAValidEmail(t *testing.T) {
 	}
 
 	owner.mustGenerate(longest)
+	// Common spaces at the ends are what a phone keyboard or a copy adds.
+	if invite, _ := owner.mustGenerate(" \t Ana.Silva+vagas@Exemplo.com \r\n"); invite.Email != "ana.silva+vagas@exemplo.com" {
+		t.Errorf("saved %q", invite.Email)
+	}
 }
 
 // The person accepts the old link at the very moment the owner generates another: the acceptance saves first.
@@ -502,8 +514,6 @@ func TestGuestListShowsWhoIsInAndWhatIsPending(t *testing.T) {
 	api.guestBrowser(t, "bia@exemplo.com")
 	// Saved after lia, but older: the order is the date's, not the arrival's.
 	api.exec(t, `UPDATE account SET created_at = now() - interval '1 day' WHERE email = 'bia@exemplo.com'`)
-	// An account that only has Discord has no email to show.
-	api.browser(t).login(maria)
 	api.invite(t, "novo@exemplo.com", "newest-token", time.Hour)
 	api.invite(t, "velho@exemplo.com", "oldest-token", time.Hour)
 	api.exec(t, `UPDATE invite SET created_at = now() - interval '2 hours' WHERE email = 'velho@exemplo.com'`)

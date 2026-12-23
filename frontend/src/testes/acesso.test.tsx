@@ -10,8 +10,8 @@ import { useTela } from '@/estado/tela'
 const CODIGO = 'Ab3_cod-igo'
 const SENHA = ' segredo comprido '
 const EMAIL = 'lia@exemplo.com'
-const conta: Conta = { id: '1', usuario: EMAIL, nome: EMAIL, foto_url: null, criada_em: '2026-12-14T00:00:00Z', email: EMAIL, dono: false }
-const outra: Conta = { ...conta, id: '2', usuario: 'bia@exemplo.com', nome: 'bia@exemplo.com', email: 'bia@exemplo.com' }
+const conta: Conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-14T00:00:00Z' }
+const outra: Conta = { ...conta, id: '2', email: 'bia@exemplo.com' }
 const convite = { email: EMAIL, primeiro_acesso: false }
 
 type Simulada = () => Response | Promise<Response>
@@ -448,11 +448,6 @@ describe('convite com outra conta aberta', () => {
     expect(await screen.findByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
     expect(location.hash).toBe('#hoje')
   })
-  it('usa o nome quando a conta aberta não tem e-mail', async () => {
-    simular('/v1/account', json(200, { ...outra, nome: 'Bia', email: null }))
-    abrirConvite()
-    expect(await screen.findByText(/Você está na conta Bia\./)).toBeInTheDocument()
-  })
   it('"Sair e abrir o convite" sai e segue no mesmo convite, sem conferir de novo', async () => {
     simular('/v1/auth/logout', json(204))
     abrirConvite()
@@ -488,7 +483,7 @@ const NOME_DE_EXEMPLO = 'Alex Moreira'
 const ANTIGA = 'fastapply:perfil'
 const MARCA = 'aplicaai:perfil-antigo'
 const chaveDe = (c: Conta) => `aplicaai:perfil:${c.id}`
-const dono: Conta = { ...conta, id: '9', usuario: 'dono@exemplo.com', nome: 'dono@exemplo.com', email: 'dono@exemplo.com', dono: true }
+const dono: Conta = { ...conta, id: '9', email: 'dono@exemplo.com', dono: true }
 const CURRICULO = '\\section{Skills} segredo de uma pessoa'
 // Com espaços e campo a mais: qualquer regravação mudaria o texto.
 const VALOR_ANTIGO = '{ "nome": "Dona Antiga",  "cargo": "Dev", "tex": "antigo", "sobra": 1 }'
@@ -545,7 +540,7 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     expect(salvo).toContain('Lia Souza')
 
     await sairPeloMenu()
-    await entrarComo(outra.usuario)
+    await entrarComo(outra.email)
 
     expect(await conversa()).not.toHaveTextContent(RECADO)
     lojasZeradas()
@@ -582,7 +577,7 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     await screen.findByRole('button', { name: 'Entrar' })
     // Ainda sem o portal na tela: ele já abre direto no Mentor.
     await trocarEndereco('/#mentor')
-    await entrarComo(outra.usuario)
+    await entrarComo(outra.email)
 
     expect(await conversa()).not.toHaveTextContent(RECADO)
     lojasZeradas()
@@ -627,12 +622,12 @@ describe('o perfil de cada conta', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await sairPeloMenu()
-    await entrarComo(outra.usuario)
+    await entrarComo(outra.email)
     expect(await campoNome()).toHaveValue(NOME_DE_EXEMPLO)
     expect(campoCurriculo()).not.toHaveValue(CURRICULO)
 
     await sairPeloMenu()
-    await entrarComo(conta.usuario)
+    await entrarComo(conta.email)
     expect(await campoNome()).toHaveValue('Lia Souza')
     expect(campoCurriculo()).toHaveValue(CURRICULO)
   })

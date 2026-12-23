@@ -1,10 +1,3 @@
--- name: SaveAccount :one
-INSERT INTO account (discord_id, username, display_name, avatar)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT (discord_id) DO UPDATE
-SET username = EXCLUDED.username, display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar
-RETURNING id;
-
 -- name: CreateSession :exec
 INSERT INTO session (account_id, token_hash, user_agent, expires_at)
 VALUES (@account_id, @token_hash, @user_agent, now() + make_interval(secs => @lifetime_seconds::float8));
@@ -31,12 +24,8 @@ ORDER BY created_at DESC, id DESC;
 -- name: DeleteSession :execrows
 DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now();
 
--- An account made from an invite has no Discord profile, so its email stands in for both names.
 -- name: FindSession :one
-SELECT session.id AS session_id, account.id AS account_id, account.discord_id,
-    COALESCE(account.username, account.email)::text AS username,
-    COALESCE(account.display_name, account.email)::text AS display_name,
-    account.avatar, account.created_at, account.email, account.owner,
+SELECT session.id AS session_id, account.id AS account_id, account.created_at, account.email, account.owner,
     (session.expires_at <= now() + make_interval(secs => @renew_below_seconds::float8))::boolean AS renewal_due
 FROM session
 JOIN account ON account.id = session.account_id
@@ -55,7 +44,7 @@ SELECT EXISTS (SELECT 1 FROM account WHERE owner);
 
 -- name: CreateAccount :one
 INSERT INTO account (email, password_hash, owner)
-VALUES (@email::text, @password_hash::text, @owner)
+VALUES (@email, @password_hash, @owner)
 RETURNING id, created_at;
 
 -- Two attempts for one email go one at a time, in this process and in any other on the same database.
@@ -90,15 +79,13 @@ WHERE id IN (
 );
 
 -- name: FindPasswordAccount :one
-SELECT id, password_hash::text AS password_hash, owner, created_at
+SELECT id, password_hash, owner, created_at
 FROM account
-WHERE email = @email::text AND password_hash IS NOT NULL;
+WHERE email = @email;
 
--- Accounts that only have Discord carry no email, and are left out.
 -- name: ListPeople :many
-SELECT id, email::text AS email, owner, created_at
+SELECT id, email, owner, created_at
 FROM account
-WHERE email IS NOT NULL
 ORDER BY owner DESC, created_at, id;
 
 -- name: ListLiveInvites :many
@@ -116,7 +103,7 @@ SET id = EXCLUDED.id, token_hash = EXCLUDED.token_hash, created_at = EXCLUDED.cr
 RETURNING id, created_at, expires_at;
 
 -- name: HasAccount :one
-SELECT EXISTS (SELECT 1 FROM account WHERE email = @email::text);
+SELECT EXISTS (SELECT 1 FROM account WHERE email = @email);
 
 -- name: DeleteInvite :execrows
 DELETE FROM invite WHERE id = @id AND expires_at > now();

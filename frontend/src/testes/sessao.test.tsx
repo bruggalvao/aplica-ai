@@ -6,7 +6,7 @@ import { Topo } from '@/componentes/Topo'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
 
-const conta: Conta = { id: '1', usuario: 'ana', nome: 'Ana Teste', foto_url: null, criada_em: '2026-12-14T00:00:00Z', email: null, dono: false }
+const conta: Conta = { id: '1', email: 'ana@exemplo.com', dono: false, criada_em: '2026-12-14T00:00:00Z' }
 const inicial = useSessao.getState()
 const buscar = vi.fn<typeof fetch>()
 const responder = (status: number, corpo?: unknown) => buscar.mockResolvedValueOnce(new Response(corpo ? JSON.stringify(corpo) : null, { status }))
@@ -57,10 +57,10 @@ describe('entrada no portal', () => {
     render(<App />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para falar com o servidor.')
   })
-  it('com sessão abre o portal com o nome de quem entrou', async () => {
+  it('com sessão abre o portal com o e-mail de quem entrou', async () => {
     responder(200, conta)
     render(<App />)
-    expect(await screen.findByText(conta.nome)).toBeInTheDocument()
+    expect(await screen.findByText(conta.email)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
   })
 })
@@ -70,7 +70,7 @@ describe('sair', () => {
     useSessao.setState({ situacao: 'dentro', conta })
     responder(204)
     montarTopo()
-    await userEvent.click(screen.getByRole('button', { name: 'Ana Teste, abrir menu da conta' }))
+    await userEvent.click(screen.getByRole('button', { name: `${conta.email}, abrir menu da conta` }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(buscar).toHaveBeenCalledWith('/v1/auth/logout', expect.objectContaining({ method: 'POST' }))
     expect(useSessao.getState()).toMatchObject({ situacao: 'fora', conta: null })
@@ -79,7 +79,7 @@ describe('sair', () => {
     useSessao.setState({ situacao: 'dentro', conta })
     responder(500)
     montarTopo()
-    await userEvent.click(screen.getByRole('button', { name: 'Ana Teste, abrir menu da conta' }))
+    await userEvent.click(screen.getByRole('button', { name: `${conta.email}, abrir menu da conta` }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
     expect(useSessao.getState().situacao).toBe('dentro')
     expect(useLoja.getState().aviso?.texto).toBe('Não deu para sair. Tente de novo')

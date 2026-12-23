@@ -9,14 +9,11 @@ import { cn } from '@/lib/cn'
 import { Avatar } from './ui/Avatar'
 import { ItemMenu } from './ui/ItemMenu'
 
-/** Nome, usuário e foto de quem está dentro. Sem sessão (modo de exemplo), usa o nome do perfil. */
+/** Como chamar quem está dentro: o e-mail da conta. Sem sessão (modo de exemplo), o nome do perfil. */
 export function usePessoa() {
   const conta = useSessao((s) => s.conta)
   const nomePerfil = useLoja((s) => s.perfil.nome)
-  const nome = conta?.nome || nomePerfil
-  // Na conta por e-mail, usuário e nome são o mesmo texto: aparece uma vez só.
-  const usuario = conta && conta.usuario !== nome ? conta.usuario : null
-  return { nome, usuario, foto: conta?.foto_url ?? null }
+  return { nome: conta?.email || nomePerfil }
 }
 
 type Props = { posicao: 'acima' | 'abaixo'; className?: string; gatilho: (aberto: boolean) => ReactNode; rotulo: string }
@@ -83,10 +80,9 @@ export function MenuConta({ posicao, className, gatilho, rotulo }: Props) {
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
           >
             <div className="flex items-center gap-3 px-3 pt-2.5 pb-3">
-              <Avatar nome={pessoa.nome} foto={pessoa.foto} className="bg-superficie-cartao" />
+              <Avatar nome={pessoa.nome} className="bg-superficie-cartao" />
               <div className="min-w-0">
                 <p className="truncate text-texto-principal texto-corpo-forte">{pessoa.nome}</p>
-                {pessoa.usuario && <p className="truncate text-texto-apagado texto-detalhe">{pessoa.usuario}</p>}
               </div>
             </div>
             <ItemMenu role="menuitem" onClick={escolher(() => irPara('perfil'))}>

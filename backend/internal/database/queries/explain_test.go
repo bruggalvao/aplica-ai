@@ -13,9 +13,9 @@ import (
 // One account has 10,000 applications, and 30 others share 30,000.
 const manyApplications = `
 WITH owner AS (
-    INSERT INTO account (discord_id, username, display_name)
-    SELECT n::text, 'user' || n, 'User ' || n FROM generate_series(0, 30) n
-    RETURNING id, discord_id::integer AS n
+    INSERT INTO account (email, password_hash)
+    SELECT n || '@exemplo.com', 'hash' FROM generate_series(0, 30) n
+    RETURNING id, split_part(email, '@', 1)::integer AS n
 ), sent AS (
     INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at)
     SELECT owner.id, i::text, 'Company ' || i, 'Dev', 'Gupy', 'company ' || i || ' dev', now() - i * interval '1 minute', now()
@@ -35,7 +35,7 @@ func TestListAndCountUseIndexesWithManyApplications(t *testing.T) {
 		}
 	}
 	var owner string
-	if err := pool.QueryRow(ctx, "SELECT id FROM account WHERE discord_id = '0'").Scan(&owner); err != nil {
+	if err := pool.QueryRow(ctx, "SELECT id FROM account WHERE email = '0@exemplo.com'").Scan(&owner); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pool.Acquire(ctx)

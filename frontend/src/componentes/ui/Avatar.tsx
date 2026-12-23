@@ -10,14 +10,14 @@ export function iniciais(nome: string) {
   return `${partes[0].charAt(0)}${ultima.charAt(0)}`.toUpperCase()
 }
 
-/** Avatar: foto quando existe, senão as iniciais. É decorativo: o nome aparece ao lado. */
-export function Avatar({ nome, foto, tamanho = 'm', className }: { nome: string; foto?: string | null; tamanho?: keyof typeof TAMANHO; className?: string }) {
+/** Avatar com as iniciais. É decorativo: o nome aparece ao lado. */
+export function Avatar({ nome, tamanho = 'm', className }: { nome: string; tamanho?: keyof typeof TAMANHO; className?: string }) {
   return (
     <span
       aria-hidden
       className={cn('grid shrink-0 place-items-center overflow-hidden rounded-full bg-superficie-elevada text-texto-principal', TAMANHO[tamanho], className)}
     >
-      {foto ? <img src={foto} alt="" className="size-full object-cover" /> : iniciais(nome)}
+      {iniciais(nome)}
     </span>
   )
 }

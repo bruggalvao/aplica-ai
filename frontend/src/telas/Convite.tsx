@@ -105,10 +105,7 @@ function OutraConta({ conta, email }: { conta: Conta; email: string }) {
   }
 
   return (
-    <Aviso
-      titulo="Este convite é para outra pessoa"
-      texto={`Você está na conta ${conta.email ?? conta.nome}. Para usar o convite de ${email}, saia desta conta antes.`}
-    >
+    <Aviso titulo="Este convite é para outra pessoa" texto={`Você está na conta ${conta.email}. Para usar o convite de ${email}, saia desta conta antes.`}>
       {falhou && <Alerta>{FALHA_AO_SAIR}</Alerta>}
       <Botao tamanho="g" className="w-full" disabled={saindo} onClick={() => void sairEAbrir()}>
         Sair e abrir o convite

@@ -137,10 +137,9 @@ function Conta() {
             aberto ? 'bg-superficie-elevada' : 'bg-superficie-cartao hover:bg-superficie-elevada',
           )}
         >
-          <Avatar nome={pessoa.nome} foto={pessoa.foto} />
+          <Avatar nome={pessoa.nome} />
           <span className="min-w-0">
             <span className="block truncate text-texto-principal texto-rotulo">{pessoa.nome}</span>
-            {pessoa.usuario && <span className="block truncate text-texto-apagado texto-detalhe">{pessoa.usuario}</span>}
           </span>
         </span>
       )}

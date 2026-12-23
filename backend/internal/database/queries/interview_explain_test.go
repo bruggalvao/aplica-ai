@@ -16,9 +16,9 @@ import (
 // One account has 10,000 interviews, one every 6 hours until periodEnd, and 30 others have 1,000 each.
 const manyInterviews = `
 WITH owner AS (
-    INSERT INTO account (discord_id, username, display_name)
-    SELECT n::text, 'user' || n, 'User ' || n FROM generate_series(0, 30) n
-    RETURNING id, discord_id::integer AS n
+    INSERT INTO account (email, password_hash)
+    SELECT n || '@exemplo.com', 'hash' FROM generate_series(0, 30) n
+    RETURNING id, split_part(email, '@', 1)::integer AS n
 ), applied AS (
     INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at)
     SELECT id, 'k', 'Company', 'Dev', 'Gupy', 'company dev', now(), now() FROM owner
@@ -43,7 +43,7 @@ func TestPeriodReadsOnlyThePeriodWithManyInterviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	var owner string
-	if err := pool.QueryRow(ctx, "SELECT id FROM account WHERE discord_id = '0'").Scan(&owner); err != nil {
+	if err := pool.QueryRow(ctx, "SELECT id FROM account WHERE email = '0@exemplo.com'").Scan(&owner); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pool.Acquire(ctx)

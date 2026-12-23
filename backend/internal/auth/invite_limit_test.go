@@ -6,11 +6,13 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/lucasmarujo/FastApply/backend/internal/discord"
 )
 
-const deadToken = "never-generated"
+const (
+	deadToken = "never-generated"
+
+	attackerIP, otherIP = "203.0.113.1", "203.0.113.2"
+)
 
 func (b *browser) checkFrom(ip, invite string) *http.Response {
 	b.t.Helper()
@@ -161,20 +163,18 @@ func TestBusyAnswersDoNotCount(t *testing.T) {
 func TestInviteBlockAndLoginBlockDoNotTouchEachOther(t *testing.T) {
 	api := newAPI(t)
 	api.invite(t, "ana@x.com", inviteToken, time.Hour)
-	api.provider.prepare("bad", discord.Person{}, discord.ErrCodeRefused)
 	b := api.browser(t)
+	b.login(maria)
 
+	// An address blocked on invites still logs in with a password.
 	b.refuse(attackerIP, 10)
-	if response := b.do(http.MethodGet, loginPath, "X-Forwarded-For", attackerIP); response.StatusCode != http.StatusFound {
+	if response := b.enter(maria, goodSecret, "X-Forwarded-For", attackerIP); response.StatusCode != http.StatusOK {
 		t.Errorf("the invite block reached the login: %d", response.StatusCode)
 	}
 
-	for range 10 {
-		b.attempt(otherIP, "bad")
-	}
-	if response := b.do(http.MethodGet, loginPath, "X-Forwarded-For", otherIP); response.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("the login was not blocked: %d", response.StatusCode)
-	}
+	// An email blocked on the login still opens its invite.
+	b.wrongPasswords("ana@x.com", 10)
+	wantBlocked(t, b.enter("ana@x.com", goodSecret))
 	if response := b.checkFrom(otherIP, inviteToken); response.StatusCode != http.StatusOK {
 		t.Errorf("the login block reached the invite: %d", response.StatusCode)
 	}
