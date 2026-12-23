@@ -164,7 +164,7 @@ Instale o [golangci-lint v2.16.0](https://github.com/golangci/golangci-lint/rele
 
 Dois testes guardam o desempenho das consultas de candidaturas e de entrevistas com 40.000 linhas: `go test -v -run 'Indexes|PeriodReads' ./internal/database/queries`. Eles falham se uma consulta voltar a ler a tabela inteira.
 
-O GitHub roda as verificações sem alterar arquivos em todo push na `main` e em todo PR que mexe em `backend/` ou no workflow da API.
+O GitHub roda as verificações sem alterar arquivos em todo push na `main` e em todo PR.
 
 ## Logs
 

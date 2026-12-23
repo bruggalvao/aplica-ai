@@ -3,9 +3,7 @@ name: Repositório
 on:
   push:
     branches: [main]
-    paths: ['.gitignore', '**/.gitignore', '.github/workflows/repositorio.yml']
   pull_request:
-    paths: ['.gitignore', '**/.gitignore', '.github/workflows/repositorio.yml']
 
 permissions:
   contents: read
@@ -16,7 +14,7 @@ concurrency:
 
 jobs:
   gitignore:
-    name: Conferir o .gitignore
+    name: Repositório
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

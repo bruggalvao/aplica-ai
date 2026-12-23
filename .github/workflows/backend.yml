@@ -3,9 +3,7 @@ name: Backend
 on:
   push:
     branches: [main]
-    paths: ['backend/**', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', '.github/workflows/backend.yml']
 
 permissions:
   contents: read
@@ -16,6 +14,7 @@ concurrency:
 
 jobs:
   verificar:
+    name: API
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

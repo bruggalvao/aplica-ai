@@ -1,6 +1,6 @@
 # ADR 0008 — Testes no PC agora, GitHub Actions depois
 
-Status: Accepted · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
+Status: Superseded by [0009](0009-testes-no-github-como-trava.md) · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
 
 ## Context
 - As regras da fábrica exigem CI verde para juntar mudanças (`rules/git-and-ci.md`).

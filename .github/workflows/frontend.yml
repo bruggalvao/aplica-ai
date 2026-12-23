@@ -3,9 +3,7 @@ name: Portal
 on:
   push:
     branches: [main]
-    paths: ['frontend/**', 'biome.jsonc', '.github/workflows/frontend.yml']
   pull_request:
-    paths: ['frontend/**', 'biome.jsonc', '.github/workflows/frontend.yml']
 
 permissions:
   contents: read
@@ -16,6 +14,7 @@ concurrency:
 
 jobs:
   verificar:
+    name: Portal
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -42,3 +41,34 @@ jobs:
         run: npm test
       - name: Gerar build
         run: npm run build
+
+  telas:
+    name: Telas do portal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependências
+        run: npm ci
+      - name: Instalar o navegador
+        run: npx playwright install --with-deps chromium
+      - name: Testar as telas
+        run: npm run test:e2e
+      # O repositório é público: os testes só usam dados de exemplo, com a API simulada.
+      - name: Guardar o que falhou
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telas-do-portal
+          path: frontend/test-results/
+          retention-days: 7
