@@ -60,8 +60,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Instalar dependências
         run: npm ci
-      - name: Instalar o navegador
-        run: npx playwright install --with-deps chromium
+      - name: Instalar os navegadores
+        run: npx playwright install --with-deps chromium webkit
       - name: Testar as telas
         run: npm run test:e2e
       # O repositório é público: os testes só usam dados de exemplo, com a API simulada.

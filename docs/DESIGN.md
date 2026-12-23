@@ -32,10 +32,10 @@ Fonte: `frontend/src/index.css`. Os marcados com **novo** ainda não existem no 
 | candidatei | #86dbf2 | #86dbf2 | Cartão "Me candidatei" |
 | entrevista | #ffb8d0 | #ffb8d0 | Cartão "Entrevista" e contador das abas |
 | marca-violeta | #ae9fff | #ae9fff | Etiqueta e botão "Favorita", com ícone e texto #111111 |
-| texto-ciano **novo** | #066a87 | #35c3e8 | Texto ciano |
+| texto-ciano | #066a87 | #35c3e8 | Texto ciano |
 | texto-verde **novo** | #1b6b43 | #58cf93 | Texto verde |
-| texto-erro **novo** | #b3341a | #ff7a5c | Erro e ação que apaga |
-| foco **novo** | #0a8aaf | #35c3e8 | Contorno do item em foco |
+| texto-erro | #b3341a | #ff7a5c | Erro e ação que apaga |
+| foco | #0a8aaf | #35c3e8 | Contorno do item em foco |
 
 Raios: cartão 24, bloco 18, campo 14, botão e etiqueta em pílula. Espaços: 12 entre cartões, 20 (celular) ou 24 (computador) dentro deles.
 

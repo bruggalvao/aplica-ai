@@ -77,7 +77,7 @@ export function Busca() {
           onClick={() => setAberta(true)}
           onBlur={() => setAberta(false)}
           placeholder="Buscar empresa ou tela"
-          className="h-full min-w-0 flex-1 truncate bg-transparent text-texto-principal outline-none texto-campo placeholder:text-texto-apagado max-sm:text-base"
+          className="h-full min-w-0 flex-1 truncate bg-transparent text-texto-principal outline-none texto-campo placeholder:text-texto-apagado"
         />
         <kbd className="hidden h-[22px] place-items-center rounded-md bg-superficie-elevada px-[7px] font-sans text-texto-apagado texto-micro sm:grid">
           {aberta ? 'Esc' : 'Ctrl K'}

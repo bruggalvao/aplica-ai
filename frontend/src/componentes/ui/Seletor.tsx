@@ -24,7 +24,7 @@ export function Seletor({
         aria-label={rotulo}
         value={valor}
         onChange={(e) => aoMudar(e.target.value)}
-        className="h-11 w-full cursor-pointer appearance-none rounded-full bg-superficie-cartao pr-10 pl-5 text-texto-principal outline-none texto-rotulo focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
+        className="h-11 w-full cursor-pointer appearance-none rounded-full bg-superficie-cartao pr-10 pl-5 text-texto-principal outline-none texto-rotulo text-[16px] focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
       >
         {children}
       </select>
