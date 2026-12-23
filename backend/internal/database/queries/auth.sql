@@ -93,3 +93,33 @@ WHERE id IN (
 SELECT id, password_hash::text AS password_hash, owner, created_at
 FROM account
 WHERE email = @email::text AND password_hash IS NOT NULL;
+
+-- Accounts that only have Discord carry no email, and are left out.
+-- name: ListPeople :many
+SELECT id, email::text AS email, owner, created_at
+FROM account
+WHERE email IS NOT NULL
+ORDER BY owner DESC, created_at, id;
+
+-- name: ListLiveInvites :many
+SELECT id, email, created_at, expires_at
+FROM invite
+WHERE expires_at > now()
+ORDER BY created_at DESC, id DESC;
+
+-- A new id on replacement, so that cancelling from an old screen cannot kill the new invite.
+-- name: SaveInvite :one
+INSERT INTO invite (email, token_hash, expires_at)
+VALUES (@email, @token_hash, now() + make_interval(secs => @lifetime_seconds::float8))
+ON CONFLICT (email) DO UPDATE
+SET id = EXCLUDED.id, token_hash = EXCLUDED.token_hash, created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
+RETURNING id, created_at, expires_at;
+
+-- name: HasAccount :one
+SELECT EXISTS (SELECT 1 FROM account WHERE email = @email::text);
+
+-- name: DeleteInvite :execrows
+DELETE FROM invite WHERE id = @id AND expires_at > now();
+
+-- name: DeleteExpiredInvites :exec
+DELETE FROM invite WHERE expires_at <= now();

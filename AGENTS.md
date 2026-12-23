@@ -129,3 +129,4 @@ Run each in its own folder. Source: `README.md`, `backend/README.md`, `apply_aut
 - Skipped tests are expected in `apply_automation/` without personal data in `dados/curriculos`: report the count, do not treat them as passed.
 - Clean code and SOLID (user request, 2026-12-22): Architect, Coder and Reviewer read `.claude/skills/clean-code/SKILL.md` and `.claude/skills/clean-architecture/SKILL.md` (from wondelai/skills, MIT) before planning, writing or reviewing code. Rules 2, 3 and 11 and the idioms of Go and React win over them: no extra layers for single-use code, no refactor of untouched code.
 - The OpenAPI contract lives at `backend/api/openapi.yaml`. This overrides the `docs/api/openapi.yaml` path in the factory's `rules/docs.md`.
+- A PR that changes .github/, a test command or a test configuration is always risk:high, and Reviewer and Security confirm in the run logs that the tests really ran.

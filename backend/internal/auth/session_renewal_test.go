@@ -125,23 +125,30 @@ func TestUsingTheSessionRenewsItWithTheSameCookie(t *testing.T) {
 }
 
 func TestEveryAccessRouteWithASessionRenewsIt(t *testing.T) {
-	api := newAPI(t)
+	// The owner, so that the invite routes answer too.
+	api := newAPI(t, withOwner)
 	b := api.browser(t)
-	b.login(maria)
+	b.mustCreate(ownerCode, goodSecret)
 
 	for _, route := range []struct {
-		method, path string
-		status       int
+		method, path, body string
+		status             int
 	}{
-		{http.MethodGet, accountPath, http.StatusOK},
-		{http.MethodGet, sessionsPath, http.StatusOK},
+		{http.MethodGet, accountPath, "", http.StatusOK},
+		{http.MethodGet, sessionsPath, "", http.StatusOK},
 		// The session was used, even to ask for something that does not exist.
-		{http.MethodDelete, sessionsPath + "/01a275da-ccea-77a1-a09b-000000000000", http.StatusNotFound},
+		{http.MethodDelete, sessionsPath + "/01a275da-ccea-77a1-a09b-000000000000", "", http.StatusNotFound},
+		{http.MethodGet, guestsPath, "", http.StatusOK},
+		{http.MethodPost, invitesPath, `{"email":"ana@exemplo.com"}`, http.StatusCreated},
+		{http.MethodDelete, invitesPath + "/01a275da-ccea-77a1-a09b-000000000000", "", http.StatusNotFound},
 	} {
 		api.expiresIn(t, 24*time.Hour)
 
-		response := b.wantStatus(route.status, route.method, route.path)
+		response := b.send(route.method, route.path, route.body)
 
+		if response.StatusCode != route.status {
+			t.Fatalf("%s %s = %d, want %d", route.method, route.path, response.StatusCode, route.status)
+		}
 		wantSessionCookie(t, response, "fa_sessao", b.cookie("fa_sessao"), false)
 		api.wantFullLifetime(t)
 	}

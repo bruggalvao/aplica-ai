@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O login pelo Discord continua na API até a APAI-11, mas o portal não o usa mais. O portal ainda mostra candidaturas de exemplo.
+Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O dono também gera, lista e cancela os convites. O login pelo Discord continua na API até a APAI-11, mas o portal não o usa mais. O portal ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -57,6 +57,16 @@ A criação da conta já entra. A sessão acaba depois de 30 dias sem uso: cada 
 ### Ver as rotas
 
 Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rotas, respostas e erros. Depois de entrar, dá para testar as rotas ali mesmo. O contrato puro fica em http://localhost:8080/openapi.yaml.
+
+### Convidar alguém
+
+Só o dono convida, e a tela para isso ainda não existe. Até lá, use o Swagger:
+
+1. Em http://localhost:8080/docs, entre com a conta do dono em `POST /v1/auth/login` (**Try it out**).
+2. Em `POST /v1/invites`, envie o e-mail da pessoa: `{"email": "ana@exemplo.com"}`.
+3. Copie o `link` da resposta e mande para a pessoa. Ele vale 24 horas, uma vez só, e **aparece só ali**: o banco guarda apenas o hash do código.
+
+Se o link se perder, gere outro para o mesmo e-mail: o anterior para de valer. `GET /v1/guests` mostra quem já entrou e os convites pendentes, e `DELETE /v1/invites/{id}` cancela um. O link aponta para o endereço do `PORTAL_URL`.
 
 ### Usar as candidaturas e as entrevistas
 

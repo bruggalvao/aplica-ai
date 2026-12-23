@@ -85,6 +85,15 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 	return err
 }
 
+const deleteExpiredInvites = `-- name: DeleteExpiredInvites :exec
+DELETE FROM invite WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredInvites(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredInvites)
+	return err
+}
+
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
 DELETE FROM session WHERE account_id = $1 AND expires_at <= now()
 `
@@ -92,6 +101,18 @@ DELETE FROM session WHERE account_id = $1 AND expires_at <= now()
 func (q *Queries) DeleteExpiredSessions(ctx context.Context, accountID string) error {
 	_, err := q.db.Exec(ctx, deleteExpiredSessions, accountID)
 	return err
+}
+
+const deleteInvite = `-- name: DeleteInvite :execrows
+DELETE FROM invite WHERE id = $1 AND expires_at > now()
+`
+
+func (q *Queries) DeleteInvite(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteInvite, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteLoginFailures = `-- name: DeleteLoginFailures :exec
@@ -230,6 +251,17 @@ func (q *Queries) FindSession(ctx context.Context, arg FindSessionParams) (FindS
 	return i, err
 }
 
+const hasAccount = `-- name: HasAccount :one
+SELECT EXISTS (SELECT 1 FROM account WHERE email = $1::text)
+`
+
+func (q *Queries) HasAccount(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAccount, email)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasOwner = `-- name: HasOwner :one
 SELECT EXISTS (SELECT 1 FROM account WHERE owner)
 `
@@ -239,6 +271,85 @@ func (q *Queries) HasOwner(ctx context.Context) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listLiveInvites = `-- name: ListLiveInvites :many
+SELECT id, email, created_at, expires_at
+FROM invite
+WHERE expires_at > now()
+ORDER BY created_at DESC, id DESC
+`
+
+type ListLiveInvitesRow struct {
+	ID        string
+	Email     string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+func (q *Queries) ListLiveInvites(ctx context.Context) ([]ListLiveInvitesRow, error) {
+	rows, err := q.db.Query(ctx, listLiveInvites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLiveInvitesRow
+	for rows.Next() {
+		var i ListLiveInvitesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeople = `-- name: ListPeople :many
+SELECT id, email::text AS email, owner, created_at
+FROM account
+WHERE email IS NOT NULL
+ORDER BY owner DESC, created_at, id
+`
+
+type ListPeopleRow struct {
+	ID        string
+	Email     string
+	Owner     bool
+	CreatedAt time.Time
+}
+
+// Accounts that only have Discord carry no email, and are left out.
+func (q *Queries) ListPeople(ctx context.Context) ([]ListPeopleRow, error) {
+	rows, err := q.db.Query(ctx, listPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPeopleRow
+	for rows.Next() {
+		var i ListPeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Owner,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listSessions = `-- name: ListSessions :many
@@ -336,6 +447,34 @@ func (q *Queries) SaveAccount(ctx context.Context, arg SaveAccountParams) (strin
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const saveInvite = `-- name: SaveInvite :one
+INSERT INTO invite (email, token_hash, expires_at)
+VALUES ($1, $2, now() + make_interval(secs => $3::float8))
+ON CONFLICT (email) DO UPDATE
+SET id = EXCLUDED.id, token_hash = EXCLUDED.token_hash, created_at = EXCLUDED.created_at, expires_at = EXCLUDED.expires_at
+RETURNING id, created_at, expires_at
+`
+
+type SaveInviteParams struct {
+	Email           string
+	TokenHash       []byte
+	LifetimeSeconds float64
+}
+
+type SaveInviteRow struct {
+	ID        string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+// A new id on replacement, so that cancelling from an old screen cannot kill the new invite.
+func (q *Queries) SaveInvite(ctx context.Context, arg SaveInviteParams) (SaveInviteRow, error) {
+	row := q.db.QueryRow(ctx, saveInvite, arg.Email, arg.TokenHash, arg.LifetimeSeconds)
+	var i SaveInviteRow
+	err := row.Scan(&i.ID, &i.CreatedAt, &i.ExpiresAt)
+	return i, err
 }
 
 const sweepLoginFailures = `-- name: SweepLoginFailures :exec
