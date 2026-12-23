@@ -52,6 +52,29 @@ func TestAccountTellsTheEmailAndWhoTheOwnerIs(t *testing.T) {
 	}
 }
 
+// The portal shows the owner's screens from these two answers, without asking GET /v1/account again.
+// The map tells a missing "dono" apart from a false one.
+func TestCreatingAndLoggingInSayWhoTheOwnerIs(t *testing.T) {
+	api := newAPI(t, withOwner)
+	api.invite(t, "ana@x.com", inviteToken, time.Hour)
+
+	for email, test := range map[string]struct {
+		invite string
+		owner  bool
+	}{
+		"dona@exemplo.com": {ownerCode, true},
+		"ana@x.com":        {inviteToken, false},
+	} {
+		created := decode[map[string]any](t, api.browser(t).create(test.invite, goodSecret))
+		loggedIn := decode[map[string]any](t, api.browser(t).enter(email, goodSecret))
+		for route, got := range map[string]map[string]any{accountsPath: created, passwordLoginPath: loggedIn} {
+			if got["email"] != email || got["dono"] != test.owner {
+				t.Errorf("%s: %s answered %v, want dono %t", email, route, got, test.owner)
+			}
+		}
+	}
+}
+
 func TestRightPasswordLogsInAndAnswersLikeTheAccountRoute(t *testing.T) {
 	api := withAccount(t)
 
