@@ -105,7 +105,7 @@ Run each in its own folder. Source: `README.md`, `backend/README.md`, `apply_aut
 
 | Purpose | Command |
 |---|---|
-| Install | `npm ci` (`frontend/`, `apply_automation/`); `npx playwright install chromium` (`frontend/`, once, for the screen tests); Go modules download on build (`backend/`) |
+| Install | `npm ci` (`frontend/`, `apply_automation/`); `npx playwright install chromium webkit` (`frontend/`, once, for the screen tests); Go modules download on build (`backend/`) |
 | Dev server | `docker compose up --watch` (root: portal, API and DB) |
 | Lint | `npm run lint` (`frontend/`, `apply_automation/`); `go vet ./...` and `golangci-lint run ./...` (`backend/`) |
 | Format check | `npm run format:check` (`frontend/`, `apply_automation/`); `golangci-lint` covers `backend/` |
@@ -115,7 +115,7 @@ Run each in its own folder. Source: `README.md`, `backend/README.md`, `apply_aut
 | Generate queries (sqlc) | `docker run --rm -v "$(pwd):/src" -w /src sqlc/sqlc:1.31.1 generate` (`backend/`) |
 | Coverage on changed lines | TODO |
 | Mutation (changed files) | TODO |
-| E2E (against a URL) | `npm run test:e2e` (`frontend/`); outro endereço: `E2E_URL=<url> npm run test:e2e` |
+| E2E (against a URL) | `npm run test:e2e` (`frontend/`; desktop, iPhone on WebKit and Android, all simulated); outro endereço: `E2E_URL=<url> npm run test:e2e` |
 | Security scan | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` (`backend/`); TODO for Node |
 | OpenAPI lint | TODO (contract in `backend/api/openapi.yaml`) |
 

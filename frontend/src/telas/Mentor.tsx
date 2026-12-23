@@ -102,7 +102,7 @@ export default function Mentor() {
             ref={campo}
             autoComplete="off"
             maxLength={TAMANHO_MAXIMO}
-            className="h-[60px] w-full rounded-full bg-superficie-elevada pr-16 pl-6 text-texto-principal outline-none texto-corpo placeholder:text-texto-fraco focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
+            className="h-[60px] w-full rounded-full bg-superficie-elevada pr-16 pl-6 text-texto-principal outline-none texto-campo placeholder:text-texto-fraco focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
             placeholder="Pergunte sobre seus gaps"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}

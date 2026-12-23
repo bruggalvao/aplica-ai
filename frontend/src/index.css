@@ -279,7 +279,7 @@
 @utility texto-campo {
   font-family: var(--font-sans);
   font-weight: 400;
-  font-size: 14px;
+  font-size: 16px;
   line-height: normal;
 }
 @utility texto-rotulo {

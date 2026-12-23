@@ -156,7 +156,7 @@ export default function Perfil() {
           </Botao>
         </div>
         <div
-          className={`flex h-[420px] overflow-hidden rounded-bloco font-mono text-[13px] leading-[1.7] transition-colors lg:h-auto lg:min-h-[300px] lg:flex-1 ${sobre ? 'bg-marca-amarelo/15 shadow-[inset_0_0_0_2px_var(--marca-amarelo)]' : 'bg-superficie-fundo'}`}
+          className={`flex h-[420px] overflow-hidden rounded-bloco font-mono text-[16px] leading-[1.7] lg:text-[13px] transition-colors lg:h-auto lg:min-h-[300px] lg:flex-1 ${sobre ? 'bg-marca-amarelo/15 shadow-[inset_0_0_0_2px_var(--marca-amarelo)]' : 'bg-superficie-fundo'}`}
         >
           <pre ref={numeros} aria-hidden className="w-12 shrink-0 overflow-hidden pt-4 pr-3 pb-12 text-right text-texto-fraco select-none">
             {Array.from({ length: tex.split('\n').length }, (_, i) => i + 1).join('\n')}

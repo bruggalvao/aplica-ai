@@ -15,6 +15,11 @@ export default defineConfig({
   // Sem repetição: um teste instável tem que aparecer.
   retries: 0,
   use: { baseURL: endereco, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
+  // iPhone e Android são simulados: o motor é o do Safari e o do Chrome, mas não o aparelho.
+  projects: [
+    { name: 'computador', use: devices['Desktop Chrome'] },
+    { name: 'iphone', use: devices['iPhone 15'] },
+    { name: 'android', use: devices['Pixel 7'] },
+  ],
   webServer: enderecoExterno ? undefined : { command: `npm run dev -- --port ${PORTA} --strictPort`, url: endereco, reuseExistingServer: false },
 })

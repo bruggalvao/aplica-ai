@@ -20,7 +20,7 @@ const TAMANHO: Record<TamanhoBotao, string> = {
 
 export const classeBotao = (tipo: TipoBotao = 'primario', tamanho: TamanhoBotao = 'm', className?: string) =>
   cn(
-    'inline-flex shrink-0 items-center justify-center gap-2 rounded-full whitespace-nowrap transition-[filter,background-color,transform] active:scale-[0.97] disabled:opacity-50 motion-reduce:active:scale-100',
+    'inline-flex shrink-0 items-center justify-center gap-2 rounded-full whitespace-nowrap transition-[filter,background-color,transform] active:scale-[0.97] disabled:cursor-default disabled:bg-superficie-elevada disabled:text-texto-apagado disabled:hover:brightness-100 disabled:active:scale-100 motion-reduce:active:scale-100',
     TIPO[tipo],
     TAMANHO[tamanho],
     className,

@@ -10,7 +10,7 @@ type Base = { rotulo: string; erro?: string | null }
 
 function Rotulo({ id, rotulo }: { id: string; rotulo: string }) {
   return (
-    <label htmlFor={id} className="text-texto-apagado texto-detalhe">
+    <label htmlFor={id} className="text-texto-apagado texto-legenda">
       {rotulo}
     </label>
   )
@@ -19,7 +19,7 @@ function Rotulo({ id, rotulo }: { id: string; rotulo: string }) {
 function Erro({ id, erro }: { id: string; erro?: string | null }) {
   if (!erro) return null
   return (
-    <p id={id} role="alert" className="flex items-center gap-1.5 text-texto-erro texto-detalhe-medio">
+    <p id={id} role="alert" className="flex items-center gap-1.5 text-texto-erro texto-legenda-media">
       <span aria-hidden className="font-semibold">
         !
       </span>
@@ -70,7 +70,7 @@ export function Campo({ rotulo, erro, dica, acao, className, id, readOnly, ...pr
       </div>
       <Erro id={`${campo}-erro`} erro={erro} />
       {dica && !erro && (
-        <p id={`${campo}-dica`} className="text-texto-apagado texto-detalhe">
+        <p id={`${campo}-dica`} className="text-texto-apagado texto-legenda">
           {dica}
         </p>
       )}

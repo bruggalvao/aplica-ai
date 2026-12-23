@@ -69,13 +69,13 @@ export default function Candidaturas() {
 
       <div className="mb-3 flex flex-wrap items-center gap-2.5">
         <OpcaoSegmentada rotulo="Visão" opcoes={VISOES} valor={visao} aoMudar={setVisao} className="bg-superficie-cartao" />
-        <label className="relative min-w-[200px] flex-1 lg:max-w-[300px]">
+        <label className="relative min-w-[200px] flex-1 max-sm:basis-full lg:max-w-[300px]">
           <span className="sr-only">Buscar empresa ou cargo</span>
           <span aria-hidden className="absolute top-1/2 left-4 size-3.5 -translate-y-1/2 rounded-full border-[1.5px] border-texto-apagado" />
           <input
             id="busca-candidaturas"
             type="search"
-            className="h-11 w-full rounded-full bg-superficie-cartao pr-4 pl-10 text-texto-principal outline-none texto-legenda placeholder:text-texto-apagado focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
+            className="h-11 w-full rounded-full bg-superficie-cartao pr-4 pl-10 text-texto-principal outline-none texto-campo placeholder:text-texto-apagado focus-visible:shadow-[0_0_0_2px_var(--marca-ciano-claro)]"
             placeholder="Empresa ou cargo"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
@@ -97,7 +97,7 @@ export default function Candidaturas() {
             <option key={p}>{p}</option>
           ))}
         </Seletor>
-        <span className="ml-auto text-texto-apagado tabular-nums texto-detalhe" aria-live="polite">
+        <span className="ml-auto text-texto-apagado tabular-nums texto-detalhe max-sm:w-full max-sm:text-right" aria-live="polite">
           {filtradas.length} {filtradas.length === 1 ? 'mostrada' : 'mostradas'}
         </span>
       </div>
