@@ -1,0 +1,303 @@
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Alerta } from '@/componentes/Acesso'
+import { Avatar } from '@/componentes/ui/Avatar'
+import { Painel } from '@/componentes/ui/Bloco'
+import { Botao } from '@/componentes/ui/Botao'
+import { Campo } from '@/componentes/ui/Campo'
+import { Esqueleto } from '@/componentes/ui/Esqueleto'
+import { pedir, type Recusa, type Resposta } from '@/estado/acesso'
+import { type Convite, type ConviteNovo, useConvidados } from '@/estado/convidados'
+import { textoDaRecusa } from '@/estado/envio'
+import { useLoja } from '@/estado/loja'
+import { useSessao } from '@/estado/sessao'
+import { diasEntre, hora } from '@/lib/datas'
+
+const TEXTOS = {
+  semInternetAoGerar: 'Sem internet. Nenhum convite foi gerado. Tente de novo quando a conexão voltar.',
+  // Sem resposta, o convite pode ter sido criado: não afirme o contrário.
+  semRespostaAoGerar: 'Não deu para confirmar. Se o convite aparecer na lista, gere de novo para receber o link.',
+  semInternetAoCancelar: 'Sem internet. O convite não foi cancelado.',
+  semRespostaAoCancelar: 'Não deu para confirmar. Confira a lista.',
+}
+
+/** Só a tela nova recebe o foco: a função é sempre a mesma, então o React chama uma vez por elemento. */
+const focar = (elemento: HTMLElement | null) => elemento?.focus()
+
+/**
+ * Faz um pedido em nome de quem está na tela. `null` quando a conta mudou no meio: a resposta não vale mais.
+ * Sessão que acabou quem resolve é a sessão.
+ */
+async function comAMesmaConta<T>(pedido: () => Promise<Resposta<T>>): Promise<Resposta<T> | null> {
+  const conta = useSessao.getState().conta?.id
+  const resposta = await pedido()
+  if (useSessao.getState().conta?.id !== conta) return null
+  if (resposta.tipo === 'recusa' && resposta.status === 401) void useSessao.getState().carregar()
+  return resposta
+}
+
+const atualizar = () => comAMesmaConta(() => useConvidados.getState().buscar())
+
+/** Um pedido por vez: o segundo toque não espera a tela redesenhar para ser ignorado. */
+function useUmPorVez() {
+  const ocupado = useRef(false)
+  const [rodando, setRodando] = useState(false)
+  async function rodar(acao: () => Promise<unknown>) {
+    if (ocupado.current) return
+    ocupado.current = true
+    setRodando(true)
+    try {
+      await acao()
+    } finally {
+      ocupado.current = false
+      setRodando(false)
+    }
+  }
+  return [rodando, rodar] as const
+}
+
+/** "Vale até amanhã, às 14h10", na hora do aparelho. */
+function validade(expiraEm: string) {
+  const fim = Date.parse(expiraEm)
+  const dias = diasEntre(Date.now(), fim)
+  const dia = dias === 0 ? 'hoje' : dias === 1 ? 'amanhã' : new Date(fim).toLocaleDateString('pt-BR')
+  return `Vale até ${dia}, às ${hora(fim).replace(':', 'h')}`
+}
+
+const Titulo = ({ children, ...props }: { children: ReactNode; id?: string; tabIndex?: number; ref?: (e: HTMLElement | null) => void }) => (
+  <h2 className="text-texto-principal titulo-card" {...props}>
+    {children}
+  </h2>
+)
+
+export default function Convidados() {
+  const situacao = useConvidados((s) => s.situacao)
+  const pessoas = useConvidados((s) => s.pessoas)
+  const convites = useConvidados((s) => s.convites)
+  // O link só existe aqui: sair da tela apaga.
+  const [novo, setNovo] = useState<ConviteNovo | null>(null)
+  const [outraPessoa, setOutraPessoa] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [cancelados, setCancelados] = useState(0)
+  const tituloDosConvites = useRef<HTMLElement | null>(null)
+  const tituloDasPessoas = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    void atualizar()
+  }, [])
+
+  // O botão que tinha o foco saiu com a linha: o foco vai para o título que sobrou.
+  useEffect(() => {
+    if (cancelados) (tituloDosConvites.current ?? tituloDasPessoas.current)?.focus()
+  }, [cancelados])
+
+  async function cancelar({ id }: Convite) {
+    setAviso(null)
+    if (!navigator.onLine) return setAviso(TEXTOS.semInternetAoCancelar)
+    const resposta = await comAMesmaConta(() => pedir('DELETE', `/v1/invites/${id}`))
+    if (!resposta) return
+    const jaNaoValia = resposta.tipo === 'recusa' && resposta.status === 404
+    if (resposta.tipo === 'ok' || jaNaoValia) setNovo((atual) => (atual?.id === id ? null : atual))
+    if (resposta.tipo === 'sem-resposta') setAviso(TEXTOS.semRespostaAoCancelar)
+    if (resposta.tipo === 'recusa') setAviso(jaNaoValia && resposta.detalhe ? resposta.detalhe : textoDaRecusa(resposta))
+    if (resposta.tipo === 'ok') useLoja.getState().avisar({ texto: 'Convite cancelado' })
+    await atualizar()
+    if (resposta.tipo === 'ok') setCancelados((n) => n + 1)
+  }
+
+  return (
+    <div className="flex max-w-[924px] flex-col gap-3 px-4 pb-8 lg:px-8">
+      {novo ? (
+        <ConvitePronto
+          convite={novo}
+          aoVoltar={() => {
+            setNovo(null)
+            setOutraPessoa(true)
+          }}
+        />
+      ) : (
+        <Convidar focarNoCampo={outraPessoa} aoGerar={setNovo} />
+      )}
+      {aviso && <Alerta>{aviso}</Alerta>}
+
+      {situacao === 'carregando' && <Carregando />}
+      {situacao === 'erro' && (
+        <Painel className="flex flex-col items-start gap-3">
+          <Alerta>Não deu para carregar a lista.</Alerta>
+          <Botao tipo="escuro" onClick={() => void atualizar()}>
+            Tentar de novo
+          </Botao>
+        </Painel>
+      )}
+      {situacao === 'pronta' && (
+        <>
+          {convites.length > 0 && (
+            <Painel>
+              <Titulo
+                id="titulo-convites"
+                tabIndex={-1}
+                ref={(e) => {
+                  tituloDosConvites.current = e
+                }}
+              >
+                Convites pendentes
+              </Titulo>
+              <ul aria-labelledby="titulo-convites" className="mt-2 divide-y divide-linha">
+                {convites.map((convite) => (
+                  <LinhaDeConvite key={convite.id} convite={convite} aoCancelar={cancelar} />
+                ))}
+              </ul>
+            </Painel>
+          )}
+          <Painel>
+            <Titulo
+              id="titulo-pessoas"
+              tabIndex={-1}
+              ref={(e) => {
+                tituloDasPessoas.current = e
+              }}
+            >
+              Pessoas
+            </Titulo>
+            <ul aria-labelledby="titulo-pessoas" className="mt-2 divide-y divide-linha">
+              {pessoas.map((pessoa) => (
+                <Linha key={pessoa.id} email={pessoa.email} detalhe={pessoa.dono ? 'Você, dono do app' : 'Pode entrar'} />
+              ))}
+            </ul>
+          </Painel>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Convidar({ focarNoCampo, aoGerar }: { focarNoCampo: boolean; aoGerar(convite: ConviteNovo): void }) {
+  const [email, setEmail] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [gerando, umPorVez] = useUmPorVez()
+
+  function recusado(recusa: Recusa) {
+    const noCampo = recusa.status === 422 ? recusa.campos.find(({ campo }) => campo === 'email')?.mensagem : recusa.status === 409 ? recusa.detalhe : null
+    if (noCampo) setErro(noCampo)
+    else setAviso(textoDaRecusa(recusa))
+  }
+
+  async function gerar() {
+    setErro(null)
+    setAviso(null)
+    if (!navigator.onLine) return setAviso(TEXTOS.semInternetAoGerar)
+    const resposta = await comAMesmaConta(() => pedir<ConviteNovo>('POST', '/v1/invites', { email: email.trim() }))
+    if (!resposta) return
+    if (resposta.tipo === 'recusa') return recusado(resposta)
+    if (resposta.tipo === 'ok') aoGerar(resposta.dados)
+    else setAviso(TEXTOS.semRespostaAoGerar)
+    void atualizar()
+  }
+
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    void umPorVez(gerar)
+  }
+
+  return (
+    <Painel className="flex flex-col gap-3">
+      <Titulo>Convidar alguém</Titulo>
+      <form noValidate onSubmit={enviar} className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-start">
+        <Campo
+          id="convidado-email"
+          ref={focarNoCampo ? focar : undefined}
+          rotulo="E-mail da pessoa"
+          type="email"
+          autoComplete="off"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          erro={erro}
+        />
+        <Botao type="submit" disabled={gerando} className="lg:mt-[26px] lg:h-[50px]">
+          Gerar convite
+        </Botao>
+      </form>
+      {aviso && <Alerta>{aviso}</Alerta>}
+    </Painel>
+  )
+}
+
+/** O link aparece uma vez: não vai para loja, aparelho, endereço nem aviso. */
+function ConvitePronto({ convite, aoVoltar }: { convite: ConviteNovo; aoVoltar(): void }) {
+  const campo = useRef<HTMLInputElement>(null)
+  const [copia, setCopia] = useState<'copiado' | 'falhou' | null>(null)
+
+  async function copiar() {
+    try {
+      // Sem área de transferência (endereço sem HTTPS, navegador antigo) isto também cai no catch.
+      await navigator.clipboard.writeText(convite.link)
+      setCopia('copiado')
+    } catch {
+      campo.current?.focus()
+      campo.current?.select()
+      setCopia('falhou')
+    }
+  }
+
+  return (
+    <Painel className="flex flex-col gap-3">
+      <Titulo tabIndex={-1} ref={focar}>
+        Convite pronto
+      </Titulo>
+      <p className="text-texto-apagado texto-corpo [overflow-wrap:anywhere]">
+        {`Mande para ${convite.email}. Vale por 24 horas e uma vez só. O link só aparece agora.`}
+      </p>
+      <Campo ref={campo} rotulo="Link" readOnly value={convite.link} onFocus={(e) => e.target.select()} />
+      <div className="flex flex-wrap items-center gap-1">
+        <Botao onClick={() => void copiar()}>Copiar link</Botao>
+        <Botao tipo="fantasma" onClick={aoVoltar}>
+          Convidar outra pessoa
+        </Botao>
+        <p role="status" className="px-2 text-texto-suave texto-detalhe">
+          {copia === 'copiado' && 'Copiado'}
+        </p>
+      </div>
+      {copia === 'falhou' && <Alerta>Não deu para copiar. Selecione o link e copie.</Alerta>}
+    </Painel>
+  )
+}
+
+function Linha({ email, detalhe, children }: { email: string; detalhe: string; children?: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 last:pb-0">
+      <div className="flex min-w-0 flex-[1_0_210px] items-center gap-3">
+        <Avatar nome={email} />
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <strong className="block text-texto-principal texto-rotulo">{email}</strong>
+          <span className="block text-texto-apagado texto-detalhe">{detalhe}</span>
+        </div>
+      </div>
+      {children && <div className="ml-auto">{children}</div>}
+    </li>
+  )
+}
+
+function LinhaDeConvite({ convite, aoCancelar }: { convite: Convite; aoCancelar(convite: Convite): Promise<unknown> }) {
+  const [cancelando, umPorVez] = useUmPorVez()
+  return (
+    <Linha email={convite.email} detalhe={validade(convite.expira_em)}>
+      <Botao tipo="escuro" disabled={cancelando} aria-label={`Cancelar convite: ${convite.email}`} onClick={() => void umPorVez(() => aoCancelar(convite))}>
+        Cancelar convite
+      </Botao>
+    </Linha>
+  )
+}
+
+/** Blocos no formato da lista, enquanto ela não chega. */
+function Carregando() {
+  return (
+    <Painel role="status" aria-label="Carregando a lista" className="flex flex-col gap-4">
+      {[0, 1, 2].map((linha) => (
+        <span key={linha} className="flex items-center gap-3">
+          <Esqueleto className="size-10 rounded-full" />
+          <Esqueleto />
+        </span>
+      ))}
+    </Painel>
+  )
+}

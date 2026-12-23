@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react'
 
-export const ROTAS = ['hoje', 'candidaturas', 'fila', 'agenda', 'analises', 'mentor', 'integracoes', 'perfil'] as const
+export const ROTAS = ['hoje', 'candidaturas', 'fila', 'agenda', 'analises', 'mentor', 'integracoes', 'convidados', 'perfil'] as const
 export type Rota = (typeof ROTAS)[number]
+
+/** Telas que só o dono do app vê. A API recusa de qualquer jeito: isto é o que a pessoa enxerga. */
+export const podeVer = (rota: Rota, dono: boolean) => rota !== 'convidados' || dono
 
 const assinar = (avisar: () => void) => {
   addEventListener('hashchange', avisar)

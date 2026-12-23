@@ -6,8 +6,8 @@ import { Barra } from './componentes/Barra'
 import { Modais } from './componentes/Modais'
 import { Topo } from './componentes/Topo'
 import { useRobo } from './estado/robo'
-import { type Rota, useConvite, useRota } from './estado/rota'
-import { useSessao } from './estado/sessao'
+import { podeVer, type Rota, useConvite, useRota } from './estado/rota'
+import { useDono, useSessao } from './estado/sessao'
 import Convite from './telas/Convite'
 import Entrar from './telas/Entrar'
 
@@ -19,6 +19,7 @@ const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
   analises: lazy(() => import('./telas/Analises')),
   mentor: lazy(() => import('./telas/Mentor')),
   integracoes: lazy(() => import('./telas/Integracoes')),
+  convidados: lazy(() => import('./telas/Convidados')),
   perfil: lazy(() => import('./telas/Perfil')),
 }
 
@@ -44,7 +45,9 @@ export function App() {
 }
 
 function Portal() {
-  const rota = useRota()
+  const pedida = useRota()
+  // Quem não pode ver a tela cai no Hoje antes de ela existir: nada dela é desenhado nem pedido.
+  const rota = podeVer(pedida, useDono()) ? pedida : 'hoje'
   const rolagem = useRef<HTMLElement>(null)
   const Tela = TELAS[rota]
   useRobo()

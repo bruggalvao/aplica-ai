@@ -18,7 +18,7 @@ import (
 
 const (
 	envURL     = "TESTE_BANCO_URL"
-	defaultURL = "postgres://fastapply:fastapply@127.0.0.1:5432/fastapply"
+	defaultURL = "postgres://fastapply:fastapply@127.0.0.1:5433/fastapply"
 )
 
 // URL creates a database that is dropped when the test ends.

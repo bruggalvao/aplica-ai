@@ -7,14 +7,14 @@ Um app para receber vagas de emprego que combinam com você e acompanhar suas ca
 
 ## O que já existe
 
-- **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. O dono já gera convites pela API ([como convidar](backend/README.md#convidar-alguém)); a tela para isso ainda não existe.
+- **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. O dono gera, copia e cancela os convites na tela **Convidados** ([como convidar](backend/README.md#convidar-alguém)).
 - **Telas de dentro do app:** são as herdadas do projeto original e ainda mostram o nome FastApply. As vagas e os números são **de exemplo**, e o que as telas prometem (como o envio automático) não acontece de verdade.
 - **Candidaturas e entrevistas:** a API já sabe guardar, mas as telas ainda não usam isso.
 - **Robô:** busca vagas e envia candidaturas por comandos digitados no computador. Ele não está ligado ao app.
 
 ## O que ainda vem na primeira versão
 
-- Telas para recuperar a senha e convidar pessoas.
+- Telas para recuperar a senha.
 - Perfil com o que você procura (cargo, nível, cidade, remoto ou presencial).
 - Busca automática de vagas, até 2 vezes por dia.
 - Favoritar, descartar e um botão **Candidatar**, que abre o site da vaga. Quem se candidata é você.
@@ -49,7 +49,7 @@ Se alguma porta já estiver ocupada, troque o número no arquivo `.env`. Depois 
 
 ### Ligado junto com o FastApply
 
-Os dois usam as mesmas portas. Para ter os dois ligados no mesmo computador, troque estas três linhas no `.env` do AplicaAi e suba de novo:
+O portal e a API dos dois usam as mesmas portas. Para ter os dois ligados no mesmo computador, deixe estas três linhas assim no `.env` do AplicaAi e suba de novo (a do banco já vem assim em um `.env` novo):
 
 ```sh
 PORTAL_PORTA=5174
@@ -61,8 +61,8 @@ O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API 
 
 - **Portal fora do Docker:** `npm run dev` manda os pedidos para a porta 8080. Com os dois ligados, essa é a API do FastApply. Antes de rodar, aponte para a do AplicaAi: `API_PROXY_ALVO=http://localhost:8081 npm run dev` (no PowerShell: `$env:API_PROXY_ALVO='http://localhost:8081'; npm run dev`).
 - **Login:** o navegador não separa o login por porta, então entrar em um desconecta você do outro. Para usar os dois ao mesmo tempo, abra um deles em uma janela anônima.
-- **Testes da API:** eles continuam procurando o banco na porta 5432, que é a do FastApply. Antes de rodá-los, defina `TESTE_BANCO_URL=postgres://fastapply:fastapply@127.0.0.1:5433/fastapply`.
-- **API fora do Docker:** antes de rodá-la, troque 5432 por 5433 em `BANCO_URL` no `backend/.env`. Sem isso, ela liga no banco do FastApply, muda as tabelas e **apaga as contas sem e-mail, com todos os dados delas**, mesmo que depois pare porque a porta está ocupada. Nesse arquivo, mude também `API_ENDERECO=127.0.0.1:8081`, `API_URL_PUBLICA=http://localhost:8081` e `PORTAL_URL=http://localhost:5174`.
+- **Testes da API:** eles procuram o banco na porta 5433, a do AplicaAi. Não aponte `TESTE_BANCO_URL` para a 5432, que é a do FastApply.
+- **API fora do Docker:** antes de rodá-la, confira se `BANCO_URL` no `backend/.env` usa a porta 5433: um `.env` antigo ainda aponta para a 5432. Com a 5432, ela liga no banco do FastApply, muda as tabelas e **apaga as contas sem e-mail, com todos os dados delas**, mesmo que depois pare porque a porta está ocupada. Nesse arquivo, mude também `API_ENDERECO=127.0.0.1:8081`, `API_URL_PUBLICA=http://localhost:8081` e `PORTAL_URL=http://localhost:5174`.
 
 ## Para quem mexe no código
 

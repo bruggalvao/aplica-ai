@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { enviadasNoDia, semResposta } from '@/dominio/funil'
 import { CONTAS_DO_ROBO } from '@/dominio/robo'
+import { useConvidados } from '@/estado/convidados'
 import { useIntegracoes } from '@/estado/integracoes'
 import { useLoja } from '@/estado/loja'
 import type { Rota } from '@/estado/rota'
@@ -48,6 +49,9 @@ export function useCabecalho(rota: Rota): { titulo: string; resumo: string[]; co
   const fila = useLoja((s) => s.fila.length)
   const entrevistas = useLoja((s) => s.entrevistas)
   const google = useIntegracoes((s) => s.google.conectado)
+  const listaPronta = useConvidados((s) => s.situacao === 'pronta')
+  const pessoas = useConvidados((s) => s.pessoas.length)
+  const convites = useConvidados((s) => s.convites.length)
   const enviadas = useMemo(() => enviadasNoDia(candidaturas), [candidaturas])
   const ativas = useMemo(() => candidaturas.filter((c) => !c.arquivada && c.etapa !== 'recusada'), [candidaturas])
 
@@ -78,6 +82,12 @@ export function useCabecalho(rota: Rota): { titulo: string; resumo: string[]; co
       return { titulo: 'Mentor IA', resumo: ['Versão de teste: respostas prontas, com os números do seu currículo'] }
     case 'integracoes':
       return { titulo: 'Integrações', cor: robo.cor, resumo: [robo.titulo, google ? 'agenda ligada' : 'falta ligar sua agenda'] }
+    case 'convidados': {
+      if (!listaPronta) return { titulo: 'Convidados', resumo: ['Quem pode entrar no app'] }
+      const quantas = pessoas === 1 ? 'Só você' : `${pessoas} pessoas`
+      const pendentes = convites > 0 ? `, ${plural(convites, 'convite pendente', 'convites pendentes')}` : ''
+      return { titulo: 'Convidados', resumo: [quantas + pendentes] }
+    }
     case 'perfil':
       return { titulo: 'Perfil', resumo: ['O que o robô usa para preencher as vagas'] }
   }

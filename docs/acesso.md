@@ -1,0 +1,58 @@
+# Guia de acesso
+
+A entrada no AplicaAi é só por convite, com e-mail e senha. O **dono** é quem convida.
+
+> [!IMPORTANT]
+> Nada foi publicado na internet. O link de convite aponta para o endereço configurado em `PORTAL_URL`: se ele for `localhost`, só abre no computador onde o app está rodando.
+
+## Primeiro acesso (conta do dono)
+
+Só existe enquanto o app não tem dono.
+
+1. Defina `DONO_EMAIL` e `DONO_CODIGO` na configuração e suba a API: veja [Primeiro acesso](../backend/README.md#primeiro-acesso).
+2. Abra `<endereço do portal>/#convite/<código>`.
+3. A tela **Criar conta** já vem com o seu e-mail. Crie uma senha de 8 a 256 caracteres. Você entra direto, no Perfil.
+4. Apague `DONO_EMAIL` e `DONO_CODIGO` (os dois) e reinicie a API.
+
+## Convidar
+
+Só o dono vê a tela **Convidados**: no computador, na lateral (seção **Conta**); no celular, em **Perfil**.
+
+1. Escreva o e-mail da pessoa e toque em **Gerar convite**.
+2. Toque em **Copiar link** e mande para a pessoa. O app não envia o link.
+
+O link vale **24 horas**, **uma vez**, só para aquele e-mail, e **aparece só na hora**. Sair da tela ou tocar em **Convidar outra pessoa** faz ele sumir.
+
+A pessoa abre o link, cria a senha (8 caracteres ou mais) e já entra, no Perfil. Depois ela aparece em **Pessoas**, quando a lista for carregada de novo.
+
+## Trocar o convite
+
+Perdeu o link, ou ele venceu? Gere de novo para o **mesmo e-mail**. O anterior para de valer e a lista continua com um convite só.
+
+## Cancelar
+
+Em **Convites pendentes**, toque em **Cancelar convite**. O link para de valer na hora, sem pedir confirmação. Se foi engano, gere outro.
+
+Cancelar só vale para quem ainda não criou a conta.
+
+## Entrar e sair
+
+- **Entrar:** e-mail e senha, na tela inicial.
+- **Quanto dura:** a sessão acaba depois de 30 dias sem uso. Cada uso renova o prazo.
+- **Sair:** abra o menu da conta (no computador, seu e-mail na lateral; no celular, o círculo no topo) e toque em **Sair**.
+
+## Se der errado
+
+| O que aparece | O que fazer |
+|---|---|
+| "Este convite não vale mais" (usado, cancelado, trocado ou vencido) | Peça outro ao dono. Se você já criou a conta, toque em **Já tenho conta** |
+| "Este convite é para outra pessoa" | O navegador está com outra conta aberta. **Sair e abrir o convite**, ou abra o link em uma janela anônima |
+| "Este e-mail já tem conta. Nenhum convite foi gerado." | A pessoa já pode entrar com a senha dela |
+| "Não deu para confirmar", ao gerar | Se o convite aparecer na lista, gere de novo para receber o link |
+| "Foram muitas tentativas", ao entrar | Dez senhas erradas em 15 minutos travam o e-mail por 15 minutos. Espere |
+
+## O que ainda não existe
+
+- **Bloquear uma pessoa:** quem criou a conta continua com acesso.
+- **Nova senha:** não há link do dono nem "esqueci a senha". Quem esquecer a senha **não consegue voltar**, e um convite novo é recusado porque o e-mail já tem conta.
+- **Excluir a conta:** a tela **Criar conta** diz "Você pode apagar tudo no Perfil", mas isso ainda não funciona. Só convide gente de fora depois que funcionar ([spec 001](../specs/001-acesso-por-convite.md)).
