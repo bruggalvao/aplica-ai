@@ -6,10 +6,10 @@ import { test as base, expect, type Page } from '@playwright/test'
  */
 export const test = base.extend<{ semApiDeVerdade: undefined }>({
   semApiDeVerdade: [
-    async ({ page }, usar) => {
+    async ({ context }, usar) => {
       const semSimulacao: string[] = []
-      // Registrada antes das rotas do teste, que por isso têm prioridade sobre ela.
-      await page.route(
+      // No contexto, para valer também para uma segunda aba. As rotas do teste são da página e têm prioridade sobre esta.
+      await context.route(
         (url) => url.pathname.startsWith('/v1/'),
         (rota) => {
           semSimulacao.push(`${rota.request().method()} ${new URL(rota.request().url()).pathname}`)

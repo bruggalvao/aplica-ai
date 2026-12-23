@@ -53,6 +53,8 @@ describe('telas', () => {
     expect(container.querySelector('[class*="overflow-y"]')).toBeNull()
   })
   it('a nota muda com o currículo e o perfil é salvo', async () => {
+    // O perfil é guardado por conta: sem uma aberta, não há onde salvar.
+    useLoja.setState({ contaId: '1' })
     montar(<Perfil />)
     const campo = screen.getByLabelText('Currículo em LaTeX')
     await userEvent.clear(campo)
@@ -61,7 +63,7 @@ describe('telas', () => {
     await userEvent.paste('\\section{Skills} Python')
     expect(await screen.findByText('Precisa de ajuste')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(JSON.parse(localStorage.getItem('fastapply:perfil') ?? '{}')).toMatchObject({ tex: '\\section{Skills} Python' })
+    expect(JSON.parse(localStorage.getItem('aplicaai:perfil:1') ?? '{}')).toMatchObject({ tex: '\\section{Skills} Python' })
   })
   it('recusa arquivo que não é .tex', async () => {
     montar(<Perfil />)

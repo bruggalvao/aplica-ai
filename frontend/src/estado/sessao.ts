@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useIntegracoes } from './integracoes'
-import { lerPerfil, useLoja } from './loja'
+import { useLoja } from './loja'
+import { abrirPerfil } from './perfil-salvo'
 import { useTela } from './tela'
 
 export type Conta = { id: string; usuario: string; nome: string; foto_url: string | null; criada_em: string; email: string | null; dono: boolean }
@@ -18,39 +19,63 @@ type Sessao = {
   sair(): Promise<boolean>
 }
 
+// As abas do mesmo navegador dividem o cookie: quem entra ou sai avisa as outras. Navegador antigo pode não ter o canal.
+const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('aplicaai:conta')
+/** Número do último pedido de conta. A resposta de um pedido antigo é descartada. */
+let pedido = 0
+
 export const useSessao = create<Sessao>((set) => ({
   situacao: 'carregando',
   conta: null,
   async carregar() {
+    const este = ++pedido
     set({ situacao: 'carregando' })
     try {
       const resposta = await fetch('/v1/account', { signal: AbortSignal.timeout(TEMPO_LIMITE) })
-      if (resposta.status === 401) return set({ situacao: 'fora', conta: null })
-      if (!resposta.ok) return set({ situacao: 'erro' })
-      set({ situacao: 'dentro', conta: (await resposta.json()) as Conta })
+      const conta = resposta.ok ? ((await resposta.json()) as Conta) : null
+      if (este !== pedido) return
+      if (conta) return set({ situacao: 'dentro', conta })
+      set(resposta.status === 401 ? { situacao: 'fora', conta: null } : { situacao: 'erro' })
     } catch {
-      set({ situacao: 'erro' })
+      if (este === pedido) set({ situacao: 'erro' })
     }
   },
   definirConta(conta) {
+    pedido++
     set({ situacao: 'dentro', conta })
+    canal?.postMessage(conta.id)
   },
   async sair() {
     const resposta = await fetch('/v1/auth/logout', { method: 'POST', signal: AbortSignal.timeout(TEMPO_LIMITE) }).catch(() => null)
     const saiu = resposta?.ok === true || resposta?.status === 401
-    if (saiu) set({ situacao: 'fora', conta: null })
+    if (saiu) {
+      pedido++
+      set({ situacao: 'fora', conta: null })
+      canal?.postMessage(null)
+    }
     return saiu
   },
 }))
 
-/** As lojas de dados voltam ao começo. O perfil é relido do aparelho, onde continua salvo. */
+/** As lojas de dados voltam ao começo. O perfil salvo continua no aparelho, na chave da conta. */
 function esquecerDados() {
-  useLoja.setState({ ...useLoja.getInitialState(), perfil: lerPerfil() }, true)
+  useLoja.setState(useLoja.getInitialState(), true)
   useIntegracoes.setState({ ...useIntegracoes.getInitialState(), ultimoSinal: Date.now() }, true)
   useTela.setState(useTela.getInitialState(), true)
 }
 
 // Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.
 useSessao.subscribe(({ conta }, antes) => {
-  if (antes.conta && conta?.id !== antes.conta.id) esquecerDados()
+  if (conta?.id === antes.conta?.id) return
+  if (antes.conta) esquecerDados()
+  if (conta) useLoja.setState({ contaId: conta.id, perfil: abrirPerfil(conta) })
 })
+
+// O aviso nunca diz quem está dentro: os dados saem na hora e a API responde.
+if (canal)
+  canal.onmessage = ({ data }) => {
+    const { situacao, conta, carregar } = useSessao.getState()
+    if (situacao !== 'carregando' && data === (conta?.id ?? null)) return
+    useSessao.setState({ situacao: 'carregando', conta: null })
+    void carregar()
+  }
