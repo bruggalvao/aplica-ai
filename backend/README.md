@@ -18,10 +18,10 @@ cp .env.example .env
 ```
 
 > [!CAUTION]
-> **Usa o FastApply neste computador? Não rode esta API na porta 5432.** Ela ligaria no banco dele e **apagaria as contas sem e-mail, com todos os dados delas**. Antes de subir o banco:
+> **Usa o FastApply neste computador? Não rode esta API na porta 5432.** Ela ligaria no banco dele e **apagaria as contas sem e-mail, com todos os dados delas**. Os exemplos já vêm com a porta 5433, mas um `.env` antigo ainda aponta para a 5432. Antes de subir o banco, confira:
 >
-> 1. No `.env` da raiz, ponha `BANCO_PORTA=5433`. Se esse arquivo ainda não existe, crie com `cp .env.example .env`, na raiz.
-> 2. No `backend/.env`, troque 5432 por 5433 em `BANCO_URL`.
+> 1. No `.env` da raiz, `BANCO_PORTA=5433`. Se esse arquivo ainda não existe, crie com `cp .env.example .env`, na raiz.
+> 2. No `backend/.env`, a porta em `BANCO_URL` é 5433.
 >
 > Se o comando do banco falhar, não rode a API. Para os testes e para ter os dois ligados ao mesmo tempo, veja [Ligado junto com o FastApply](../README.md#ligado-junto-com-o-fastapply).
 
