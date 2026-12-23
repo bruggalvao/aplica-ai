@@ -3,7 +3,8 @@ import { useMemo } from 'react'
 import { enviadasNoDia } from '@/dominio/funil'
 import { useIntegracoes } from '@/estado/integracoes'
 import { META_DO_DIA, useLoja } from '@/estado/loja'
-import type { Rota } from '@/estado/rota'
+import { podeVer, type Rota } from '@/estado/rota'
+import { useDono } from '@/estado/sessao'
 import { cn } from '@/lib/cn'
 import { Marca } from './Marca'
 import { MenuConta, usePessoa } from './MenuConta'
@@ -34,6 +35,7 @@ const SECOES: { titulo: string; itens: Item[] }[] = [
     itens: [
       { rota: 'integracoes', nome: 'Integrações', icone: 'integracoes' },
       { rota: 'perfil', nome: 'Perfil', icone: 'perfil' },
+      { rota: 'convidados', nome: 'Convidados', icone: 'convidados' },
     ],
   },
 ]
@@ -44,7 +46,7 @@ const ABAS: (Item & { tambem?: Rota[] })[] = [
   { rota: 'candidaturas', nome: 'Quadro', icone: 'candidaturas' },
   { rota: 'fila', nome: 'Fila', icone: 'fila' },
   { rota: 'agenda', nome: 'Agenda', icone: 'agenda' },
-  { rota: 'perfil', nome: 'Perfil', icone: 'perfil', tambem: ['analises', 'mentor', 'integracoes'] },
+  { rota: 'perfil', nome: 'Perfil', icone: 'perfil', tambem: ['analises', 'mentor', 'integracoes', 'convidados'] },
 ]
 
 /** Os números ao lado de cada tela. Integrações conta o que precisa de você: conta sem login ou robô desconectado. */
@@ -150,6 +152,7 @@ function Conta() {
 /** Lateral expandida (desktop) e barra de abas (mobile). */
 export function Barra({ rota }: { rota: Rota }) {
   const contagens = useContagens()
+  const dono = useDono()
   return (
     <>
       <aside className="hidden w-[248px] shrink-0 flex-col gap-0.5 px-4 pt-6 pb-4 lg:flex">
@@ -161,30 +164,32 @@ export function Barra({ rota }: { rota: Rota }) {
           {SECOES.map((secao) => (
             <div key={secao.titulo} className="flex flex-col gap-0.5">
               <p className="px-3 pt-4 pb-2 text-texto-fraco uppercase texto-selo">{secao.titulo}</p>
-              {secao.itens.map((item) => {
-                const ativa = item.rota === rota
-                const contagem = contagens[item.rota]
-                return (
-                  <a
-                    key={item.rota}
-                    href={`#${item.rota}`}
-                    aria-current={ativa ? 'page' : undefined}
-                    className={cn(
-                      'relative flex h-11 items-center gap-3 rounded-controle px-3 transition-colors',
-                      ativa ? 'text-texto-principal texto-rotulo' : 'text-texto-apagado texto-rotulo-medio hover:text-texto-principal',
-                    )}
-                  >
-                    {ativa && <m.span layoutId="lateral-ativa" className="absolute inset-0 rounded-controle bg-superficie-cartao" />}
-                    <Icone nome={item.icone} className="relative" />
-                    <span className="relative min-w-0 flex-1 truncate">{item.nome}</span>
-                    {contagem && (
-                      <span className="relative">
-                        <Contador valor={contagem.valor} alerta={contagem.alerta} rotulo={DESCRICAO[item.rota]?.(contagem.valor) ?? String(contagem.valor)} />
-                      </span>
-                    )}
-                  </a>
-                )
-              })}
+              {secao.itens
+                .filter((item) => podeVer(item.rota, dono))
+                .map((item) => {
+                  const ativa = item.rota === rota
+                  const contagem = contagens[item.rota]
+                  return (
+                    <a
+                      key={item.rota}
+                      href={`#${item.rota}`}
+                      aria-current={ativa ? 'page' : undefined}
+                      className={cn(
+                        'relative flex h-11 items-center gap-3 rounded-controle px-3 transition-colors',
+                        ativa ? 'text-texto-principal texto-rotulo' : 'text-texto-apagado texto-rotulo-medio hover:text-texto-principal',
+                      )}
+                    >
+                      {ativa && <m.span layoutId="lateral-ativa" className="absolute inset-0 rounded-controle bg-superficie-cartao" />}
+                      <Icone nome={item.icone} className="relative" />
+                      <span className="relative min-w-0 flex-1 truncate">{item.nome}</span>
+                      {contagem && (
+                        <span className="relative">
+                          <Contador valor={contagem.valor} alerta={contagem.alerta} rotulo={DESCRICAO[item.rota]?.(contagem.valor) ?? String(contagem.valor)} />
+                        </span>
+                      )}
+                    </a>
+                  )
+                })}
             </div>
           ))}
         </nav>

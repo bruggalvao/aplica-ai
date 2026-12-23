@@ -9,13 +9,15 @@ import { Icone, type NomeIcone } from '@/componentes/ui/Icone'
 import { faixaDaNota } from '@/dominio/ats'
 import { useAts } from '@/estado/ats'
 import { useLoja } from '@/estado/loja'
-import { irPara, type Rota } from '@/estado/rota'
+import { irPara, podeVer, type Rota } from '@/estado/rota'
+import { useDono } from '@/estado/sessao'
 
 const TAMANHO_MAXIMO = 300_000
 
 export default function Perfil() {
   const perfil = useLoja((s) => s.perfil)
   const pessoa = usePessoa()
+  const dono = useDono()
   const { salvarPerfil, avisar } = useLoja.getState()
   const [nome, setNome] = useState(perfil.nome)
   const [cargo, setCargo] = useState(perfil.cargo)
@@ -100,7 +102,7 @@ export default function Perfil() {
         </section>
 
         <nav aria-label="Atalhos" className="grid gap-2 lg:hidden">
-          {ATALHOS.map((a) => (
+          {ATALHOS.filter((a) => podeVer(a.rota, dono)).map((a) => (
             <a key={a.rota} href={`#${a.rota}`} className="flex items-center gap-3 rounded-bloco bg-superficie-cartao p-4 text-texto-principal texto-rotulo">
               <Icone nome={a.icone} />
               <span className="flex-1">{a.nome}</span>
@@ -190,6 +192,7 @@ const ATALHOS: { rota: Rota; nome: string; icone: NomeIcone }[] = [
   { rota: 'analises', nome: 'Análises', icone: 'analises' },
   { rota: 'mentor', nome: 'Mentor IA', icone: 'mentor' },
   { rota: 'integracoes', nome: 'Integrações', icone: 'integracoes' },
+  { rota: 'convidados', nome: 'Convidados', icone: 'convidados' },
 ]
 
 const TRACOS = 36

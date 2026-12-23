@@ -1,0 +1,455 @@
+import { act, fireEvent, render, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { App } from '@/App'
+import { pedir } from '@/estado/acesso'
+import { useConvidados } from '@/estado/convidados'
+import { useLoja } from '@/estado/loja'
+import { type Conta, useSessao } from '@/estado/sessao'
+
+const dono: Conta = { id: '1', email: 'marina@exemplo.com', dono: true, criada_em: '2026-12-14T00:00:00Z' }
+const convidado: Conta = { id: '2', email: 'joao@exemplo.com', dono: false, criada_em: '2026-12-15T00:00:00Z' }
+const convite = { id: 'c1', email: 'lia@exemplo.com', criado_em: '2026-12-22T17:10:00Z', expira_em: '2026-12-23T17:10:00Z' }
+const lista = { pessoas: [dono, convidado], convites: [convite] }
+
+type Simulada = () => Response | Promise<Response>
+const json =
+  (status: number, corpo?: unknown): Simulada =>
+  () =>
+    new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
+/** Uma resposta que só chega quando o teste mandar. */
+const adiada = () => {
+  let entregar = (_: Response) => {}
+  const resposta = new Promise<Response>((resolver) => {
+    entregar = resolver
+  })
+  return { simulada: () => resposta, responder: (status: number, corpo?: unknown) => entregar(json(status, corpo)() as Response) }
+}
+
+const buscar = vi.fn<typeof fetch>()
+const api = new Map<string, Simulada[]>()
+const semSimulacao: string[] = []
+/** Cada pedido ("MÉTODO /rota") responde em ordem; a última resposta se repete. */
+const simular = (pedido: string, ...respostas: Simulada[]) => api.set(pedido, respostas)
+
+const pedidos = (pedido: string) => buscar.mock.calls.filter(([url, opcoes]) => `${opcoes?.method ?? 'GET'} ${String(url)}` === pedido)
+
+const inicial = useSessao.getState()
+
+beforeAll(() => {
+  Element.prototype.scrollTo = () => {}
+  Element.prototype.scrollIntoView = () => {}
+  // O aviso do portal usa popover, que o jsdom não tem.
+  HTMLElement.prototype.showPopover = () => {}
+  HTMLElement.prototype.hidePopover = () => {}
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  window.matchMedia = ((media: string) => ({ matches: true, media, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+})
+
+beforeEach(() => {
+  useSessao.setState(inicial, true)
+  useConvidados.getState().esquecer()
+  useLoja.setState({ aviso: null })
+  history.replaceState(null, '', '/')
+  api.clear()
+  semSimulacao.length = 0
+  localStorage.clear()
+  sessionStorage.clear()
+  buscar.mockReset()
+  buscar.mockImplementation(async (url, opcoes) => {
+    const pedido = `${opcoes?.method ?? 'GET'} ${String(url)}`
+    const fila = api.get(pedido)
+    if (!fila) {
+      semSimulacao.push(pedido)
+      throw new TypeError('pedido não simulado')
+    }
+    const resposta = fila.length > 1 ? fila.shift() : fila[0]
+    return (resposta as Simulada)()
+  })
+  vi.stubGlobal('fetch', buscar)
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'clipboard')
+  expect(semSimulacao).toEqual([])
+})
+
+describe('pedidos além do POST', () => {
+  it('um DELETE com 204 deu certo', async () => {
+    simular('DELETE /v1/invites/c1', json(204))
+    await expect(pedir('DELETE', '/v1/invites/c1')).resolves.toEqual({ tipo: 'ok', dados: null })
+  })
+  it('um GET não manda corpo', async () => {
+    simular('GET /v1/guests', json(200, lista))
+    await expect(pedir('GET', '/v1/guests')).resolves.toEqual({ tipo: 'ok', dados: lista })
+    expect(buscar.mock.calls[0]?.[1]).not.toHaveProperty('body')
+    expect(buscar.mock.calls[0]?.[1]).not.toHaveProperty('headers')
+  })
+  it.each([
+    ['POST', 201],
+    ['POST', 204],
+    ['GET', 204],
+    ['DELETE', 200],
+  ] as const)('um %s com %i e sem corpo fica sem resposta', async (metodo, status) => {
+    simular(`${metodo} /v1/guests`, json(status))
+    await expect(pedir(metodo, '/v1/guests')).resolves.toEqual({ tipo: 'sem-resposta' })
+  })
+})
+
+describe('a lista de convidados na memória', () => {
+  const guardada = () => {
+    const { situacao, pessoas, convites } = useConvidados.getState()
+    return { situacao, pessoas, convites }
+  }
+  const vazia = { situacao: 'carregando', pessoas: [], convites: [] }
+
+  it('uma resposta velha não apaga a nova', async () => {
+    const velha = adiada()
+    simular('GET /v1/guests', velha.simulada, json(200, lista))
+    const primeira = useConvidados.getState().buscar()
+    await useConvidados.getState().buscar()
+    velha.responder(200, { pessoas: [dono], convites: [] })
+    await primeira
+    expect(guardada()).toEqual({ situacao: 'pronta', ...lista })
+  })
+  it('uma falha depois da lista pronta vira erro, e buscar de novo mostra que está carregando', async () => {
+    simular('GET /v1/guests', json(200, lista), json(500), json(200, lista))
+    await useConvidados.getState().buscar()
+    await useConvidados.getState().buscar()
+    expect(useConvidados.getState().situacao).toBe('erro')
+    const nova = useConvidados.getState().buscar()
+    expect(useConvidados.getState().situacao).toBe('carregando')
+    await nova
+    expect(guardada()).toEqual({ situacao: 'pronta', ...lista })
+  })
+  it('trocar de conta zera a lista, e uma resposta atrasada não a devolve', async () => {
+    const atrasada = adiada()
+    simular('GET /v1/guests', json(200, lista), atrasada.simulada)
+    act(() => useSessao.getState().definirConta(dono))
+    await useConvidados.getState().buscar()
+    const pendente = useConvidados.getState().buscar()
+    act(() => useSessao.getState().definirConta(convidado))
+    expect(guardada()).toEqual(vazia)
+    atrasada.responder(200, lista)
+    await pendente
+    expect(guardada()).toEqual(vazia)
+  })
+})
+
+const entrarComo = (conta: Conta, endereco = '/') => {
+  simular('GET /v1/account', json(200, conta))
+  history.replaceState(null, '', endereco)
+  return render(<App />)
+}
+const irPara = (endereco: string) =>
+  act(() => {
+    history.replaceState(null, '', endereco)
+    dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+const LENTO = { timeout: 5000 }
+const navegacao = (name: string) => screen.findByRole('navigation', { name }, LENTO)
+const titulo = (name: string) => screen.findByRole('heading', { name }, LENTO)
+const semRede: Simulada = () => Promise.reject(new TypeError('rede'))
+const problema = (status: number, detail: string, mais?: object) => json(status, { status, detail, ...mais })
+const semInternet = () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+const copiadora = (writeText: ((texto: string) => Promise<void>) | null) =>
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: writeText ? { writeText } : undefined })
+
+const LINK = 'http://localhost:3000/#convite/codigo-de-teste'
+const novo = { ...convite, link: LINK }
+const soEu = { pessoas: [dono], convites: [] }
+const semConvites = { pessoas: [dono, convidado], convites: [] }
+
+/** O dono na tela, já com o formulário desenhado. */
+const abrirTela = async (...listas: Simulada[]) => {
+  simular('GET /v1/guests', ...(listas.length ? listas : [json(200, lista)]))
+  entrarComo(dono, '/#convidados')
+  await titulo('Convidar alguém')
+}
+const campoEmail = () => screen.getByRole('textbox', { name: 'E-mail da pessoa' })
+const gerar = async (email = 'lia@exemplo.com') => {
+  fireEvent.change(campoEmail(), { target: { value: email } })
+  await userEvent.click(screen.getByRole('button', { name: 'Gerar convite' }))
+}
+const botaoCancelar = () => screen.findByRole('button', { name: 'Cancelar convite: lia@exemplo.com' })
+/** Tudo o que ficou guardado fora do componente. */
+const guardado = () => JSON.stringify([useConvidados.getState(), { ...localStorage }, { ...sessionStorage }, useLoja.getState().aviso, location.href])
+
+describe('quem vê a tela Convidados', () => {
+  it('o dono acha a tela na lateral, nos atalhos do Perfil e na busca', async () => {
+    entrarComo(dono, '/#perfil')
+    const lateral = await navegacao('Principal')
+    expect(within(lateral).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
+    expect(within(await navegacao('Atalhos')).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
+    await userEvent.type(screen.getByRole('combobox'), 'convid')
+    expect(await screen.findByRole('option', { name: 'Convidados' })).toBeInTheDocument()
+  })
+  it('o convidado não acha a tela em lugar nenhum', async () => {
+    entrarComo(convidado, '/#perfil')
+    const atalhos = await navegacao('Atalhos')
+    expect(within(atalhos).queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByRole('combobox'), 'convid')
+    expect(screen.queryByRole('option', { name: 'Convidados' })).not.toBeInTheDocument()
+  })
+  it('#convidados leva o convidado para o Hoje, sem desenhar a tela nem pedir a lista', async () => {
+    entrarComo(convidado, '/#convidados')
+    const lateral = await navegacao('Principal')
+    expect(within(lateral).getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { level: 1, name: /Olá/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Convidar alguém' })).not.toBeInTheDocument()
+    expect(pedidos('GET /v1/guests')).toHaveLength(0)
+  })
+  it('a tela marca a lateral no computador e a aba Perfil no celular, e resume a lista no topo', async () => {
+    await abrirTela()
+    const lateral = await navegacao('Principal')
+    expect(within(lateral).getByRole('link', { name: 'Convidados' })).toHaveAttribute('aria-current', 'page')
+    expect(within(await navegacao('Abas')).getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { level: 1, name: 'Convidados' })).toBeInTheDocument()
+    expect(await screen.findByText('2 pessoas, 1 convite pendente')).toBeInTheDocument()
+  })
+})
+
+describe('as listas', () => {
+  it('mostra o lugar da lista enquanto ela não chega', async () => {
+    const atrasada = adiada()
+    await abrirTela(atrasada.simulada)
+    expect(screen.getByRole('status', { name: 'Carregando a lista' })).toBeInTheDocument()
+    await act(async () => atrasada.responder(200, lista))
+    expect(screen.getByRole('heading', { name: 'Pessoas' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Carregando a lista' })).not.toBeInTheDocument()
+  })
+  it('mostra até quando o convite vale e quem já entra, sem botões nas pessoas', async () => {
+    const amanha = new Date()
+    amanha.setDate(amanha.getDate() + 1)
+    amanha.setHours(14, 10, 0, 0)
+    await abrirTela(json(200, { ...lista, convites: [{ ...convite, expira_em: amanha.toISOString() }] }))
+    expect(await screen.findByText('Vale até amanhã, às 14h10')).toBeInTheDocument()
+    const pessoas = screen.getByRole('list', { name: 'Pessoas' })
+    expect(within(pessoas).getByText('Você, dono do app')).toBeInTheDocument()
+    expect(within(pessoas).getByText('Pode entrar')).toBeInTheDocument()
+    expect(within(pessoas).queryByRole('button')).not.toBeInTheDocument()
+  })
+  it('sem convite pendente não há cartão de convites', async () => {
+    await abrirTela(json(200, soEu))
+    expect(await screen.findByText('Só você')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Convites pendentes' })).not.toBeInTheDocument()
+  })
+  it('a falha avisa e deixa tentar de novo, com o formulário no lugar', async () => {
+    await abrirTela(json(500), json(200, lista))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para carregar a lista.')
+    expect(campoEmail()).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await titulo('Pessoas')).toBeInTheDocument()
+  })
+  it('a sessão que acabou leva para a tela de entrar', async () => {
+    simular('GET /v1/guests', json(401))
+    simular('GET /v1/account', json(200, dono), json(401))
+    history.replaceState(null, '', '/#convidados')
+    render(<App />)
+    expect(await titulo('Entrar')).toBeInTheDocument()
+  })
+})
+
+describe('gerar um convite', () => {
+  it('mostra o link uma vez, com o foco no cartão, e não o guarda em lugar nenhum', async () => {
+    simular('POST /v1/invites', json(201, novo))
+    await abrirTela(json(200, semConvites), json(200, lista))
+    await gerar('  Lia@Exemplo.com ')
+    expect(await titulo('Convite pronto')).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Link' })).toHaveValue(LINK)
+    expect(screen.getByRole('textbox', { name: 'Link' })).toHaveAttribute('readonly')
+    expect(screen.getByText('Mande para lia@exemplo.com. Vale por 24 horas e uma vez só. O link só aparece agora.')).toBeInTheDocument()
+    expect(JSON.parse(String(pedidos('POST /v1/invites')[0]?.[1]?.body))).toEqual({ email: 'Lia@Exemplo.com' })
+    expect(await botaoCancelar()).toBeInTheDocument()
+    expect(guardado()).not.toContain('codigo-de-teste')
+  })
+  it('o link some ao convidar outra pessoa, com o foco de volta no e-mail vazio', async () => {
+    simular('POST /v1/invites', json(201, novo))
+    await abrirTela()
+    await gerar()
+    await userEvent.click(await screen.findByRole('button', { name: 'Convidar outra pessoa' }))
+    expect(campoEmail()).toHaveValue('')
+    expect(campoEmail()).toHaveFocus()
+    expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
+  })
+  it('o link some ao sair da tela e voltar', async () => {
+    simular('POST /v1/invites', json(201, novo))
+    await abrirTela()
+    await gerar()
+    await titulo('Convite pronto')
+    irPara('/#hoje')
+    // A tela sai com uma animação curta: espera ela ir embora.
+    await waitForElementToBeRemoved(() => screen.queryByRole('heading', { name: 'Convite pronto' }), LENTO)
+    irPara('/#convidados')
+    expect(await titulo('Convidar alguém')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Convite pronto' })).not.toBeInTheDocument()
+  })
+  it('o mesmo e-mail de novo mostra o último link', async () => {
+    const segundo = { ...novo, id: 'c2', link: 'http://localhost:3000/#convite/segundo' }
+    simular('POST /v1/invites', json(201, novo), json(201, segundo))
+    await abrirTela()
+    await gerar()
+    await userEvent.click(await screen.findByRole('button', { name: 'Convidar outra pessoa' }))
+    await gerar()
+    expect(await screen.findByRole('textbox', { name: 'Link' })).toHaveValue(segundo.link)
+  })
+  it.each([
+    ['o e-mail já tem conta', 409, 'Este e-mail já tem conta. Nenhum convite foi gerado.', {}, 'Este e-mail já tem conta. Nenhum convite foi gerado.'],
+    ['o e-mail não é válido', 422, 'Confira os campos.', { campos: [{ campo: 'email', mensagem: 'Este e-mail não é válido.' }] }, 'Este e-mail não é válido.'],
+  ])('quando %s, o campo avisa e o e-mail digitado fica', async (_, status, detail, mais, mensagem) => {
+    simular('POST /v1/invites', problema(status, detail, mais))
+    await abrirTela()
+    await gerar('carla@exemplo.com')
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensagem)
+    expect(campoEmail()).toHaveAttribute('aria-invalid', 'true')
+    expect(campoEmail()).toHaveValue('carla@exemplo.com')
+    expect(screen.queryByRole('heading', { name: 'Convite pronto' })).not.toBeInTheDocument()
+  })
+  it.each([403, 500])('com %i avisa sem culpar o campo nem recarregar a sessão', async (status) => {
+    simular('POST /v1/invites', problema(status, 'detalhe que não é para a tela'))
+    await abrirTela()
+    await gerar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo deu errado. Tente de novo em instantes.')
+    expect(campoEmail()).not.toHaveAttribute('aria-invalid')
+    expect(campoEmail()).toHaveValue('lia@exemplo.com')
+    expect(pedidos('GET /v1/account')).toHaveLength(1)
+  })
+  it('sem resposta, não afirma que falhou e confere a lista', async () => {
+    simular('POST /v1/invites', semRede)
+    await abrirTela(json(200, semConvites), json(200, lista))
+    await gerar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para confirmar. Se o convite aparecer na lista, gere de novo para receber o link.')
+    expect(await botaoCancelar()).toBeInTheDocument()
+    expect(campoEmail()).toHaveValue('lia@exemplo.com')
+  })
+  it('sem internet, avisa e não pede nada', async () => {
+    await abrirTela()
+    semInternet()
+    await gerar()
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem internet. Nenhum convite foi gerado. Tente de novo quando a conexão voltar.')
+    expect(pedidos('POST /v1/invites')).toHaveLength(0)
+    expect(campoEmail()).toHaveValue('lia@exemplo.com')
+  })
+  it('dois envios no mesmo instante geram um convite só', async () => {
+    const atrasada = adiada()
+    simular('POST /v1/invites', atrasada.simulada)
+    await abrirTela()
+    fireEvent.change(campoEmail(), { target: { value: 'lia@exemplo.com' } })
+    const formulario = campoEmail().closest('form') as HTMLFormElement
+    act(() => {
+      fireEvent.submit(formulario)
+      fireEvent.submit(formulario)
+    })
+    expect(screen.getByRole('button', { name: 'Gerar convite' })).toBeDisabled()
+    await act(async () => atrasada.responder(201, novo))
+    expect(pedidos('POST /v1/invites')).toHaveLength(1)
+  })
+  it('a resposta que chega depois de trocar de conta não mostra o link nem pede a lista', async () => {
+    const atrasada = adiada()
+    simular('POST /v1/invites', atrasada.simulada)
+    await abrirTela()
+    await gerar()
+    act(() => useSessao.getState().definirConta(convidado))
+    const antes = pedidos('GET /v1/guests').length
+    await act(async () => atrasada.responder(201, novo))
+    expect(pedidos('GET /v1/guests')).toHaveLength(antes)
+    expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
+  })
+})
+
+describe('copiar o link', () => {
+  const comLink = async () => {
+    simular('POST /v1/invites', json(201, novo))
+    await abrirTela()
+    await gerar()
+    await titulo('Convite pronto')
+  }
+  const copiar = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copiar link' })))
+
+  it('copia e diz que copiou', async () => {
+    const writeText = vi.fn(async () => {})
+    await comLink()
+    copiadora(writeText)
+    await copiar()
+    expect(writeText).toHaveBeenCalledWith(LINK)
+    expect(screen.getByText('Copiado')).toBeInTheDocument()
+  })
+  it.each([
+    ['o navegador não tem a área de transferência', null],
+    ['o navegador recusa a cópia', () => Promise.reject(new Error('recusado'))],
+  ])('quando %s, seleciona o link e ensina a copiar', async (_, writeText) => {
+    await comLink()
+    copiadora(writeText)
+    await copiar()
+    expect(screen.getByRole('alert')).toHaveTextContent('Não deu para copiar. Selecione o link e copie.')
+    const campo = screen.getByRole<HTMLInputElement>('textbox', { name: 'Link' })
+    expect(campo).toHaveFocus()
+    expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, LINK.length])
+    expect(screen.queryByText('Copiado')).not.toBeInTheDocument()
+  })
+})
+
+describe('cancelar um convite', () => {
+  it('tira o convite da lista, avisa e devolve o foco', async () => {
+    simular('DELETE /v1/invites/c1', json(204))
+    await abrirTela(json(200, lista), json(200, semConvites))
+    await userEvent.click(await botaoCancelar())
+    expect(await screen.findAllByText('Convite cancelado')).not.toHaveLength(0)
+    expect(screen.queryByRole('heading', { name: 'Convites pendentes' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pessoas' })).toHaveFocus()
+  })
+  it('apaga da tela o link do convite cancelado', async () => {
+    simular('POST /v1/invites', json(201, novo))
+    simular('DELETE /v1/invites/c1', json(204))
+    await abrirTela(json(200, lista), json(200, lista), json(200, semConvites))
+    await gerar()
+    await titulo('Convite pronto')
+    await userEvent.click(await botaoCancelar())
+    expect(await titulo('Convidar alguém')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument()
+  })
+  it('um convite que já não valia mostra o motivo e atualiza a lista', async () => {
+    simular('DELETE /v1/invites/c1', problema(404, 'Este convite não está mais pendente.'))
+    await abrirTela(json(200, lista), json(200, semConvites))
+    await userEvent.click(await botaoCancelar())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este convite não está mais pendente.')
+    expect(screen.queryByRole('button', { name: /Cancelar convite/ })).not.toBeInTheDocument()
+  })
+  it.each([
+    ['sem resposta', semRede, 'Não deu para confirmar. Confira a lista.'],
+    ['com um erro do servidor', json(500), 'Algo deu errado. Tente de novo em instantes.'],
+  ])('%s, avisa sem dizer que cancelou', async (_, resposta, mensagem) => {
+    simular('DELETE /v1/invites/c1', resposta)
+    await abrirTela()
+    await userEvent.click(await botaoCancelar())
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensagem)
+    expect(await botaoCancelar()).toBeEnabled()
+    expect(screen.queryByText('Convite cancelado')).not.toBeInTheDocument()
+  })
+  it('sem internet, avisa e não pede nada', async () => {
+    await abrirTela()
+    const botao = await botaoCancelar()
+    semInternet()
+    await userEvent.click(botao)
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem internet. O convite não foi cancelado.')
+    expect(pedidos('DELETE /v1/invites/c1')).toHaveLength(0)
+  })
+  it('um toque duplo cancela uma vez só', async () => {
+    const atrasada = adiada()
+    simular('DELETE /v1/invites/c1', atrasada.simulada)
+    await abrirTela(json(200, lista), json(200, semConvites))
+    const botao = await botaoCancelar()
+    act(() => {
+      fireEvent.click(botao)
+      fireEvent.click(botao)
+    })
+    expect(botao).toBeDisabled()
+    await act(async () => atrasada.responder(204))
+    expect(pedidos('DELETE /v1/invites/c1')).toHaveLength(1)
+  })
+})

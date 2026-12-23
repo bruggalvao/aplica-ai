@@ -24,7 +24,7 @@ jobs:
           POSTGRES_USER: fastapply
           POSTGRES_PASSWORD: fastapply
           POSTGRES_DB: fastapply
-        ports: ['5432:5432']
+        ports: ['5433:5432']
         options: >-
           --health-cmd "pg_isready -U fastapply"
           --health-interval 2s
