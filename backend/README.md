@@ -17,6 +17,14 @@ cd backend
 cp .env.example .env
 ```
 
+> [!CAUTION]
+> **Usa o FastApply neste computador? Não rode esta API na porta 5432.** Ela ligaria no banco dele e **apagaria as contas sem e-mail, com todos os dados delas**. Antes de subir o banco:
+>
+> 1. No `.env` da raiz, ponha `BANCO_PORTA=5433`. Se esse arquivo ainda não existe, crie com `cp .env.example .env`, na raiz.
+> 2. No `backend/.env`, troque 5432 por 5433 em `BANCO_URL`.
+>
+> Se o comando do banco falhar, não rode a API. Para os testes e para ter os dois ligados ao mesmo tempo, veja [Ligado junto com o FastApply](../README.md#ligado-junto-com-o-fastapply).
+
 Depois, suba o banco pela raiz do repositório e a API em `backend/`:
 
 ```sh
