@@ -95,6 +95,8 @@ for (const tema of [
     await expect(botao).toHaveCSS('opacity', '1')
     // Parado: passar o mouse não muda o brilho.
     await botao.hover({ force: true })
+    // A transição tem que terminar, senão a leitura pega o brilho antigo e nunca falha.
+    await botao.evaluate((b) => Promise.all(b.getAnimations().map((a) => a.finished)))
     await expect(botao).toHaveCSS('filter', /^(none|brightness\(1\))$/)
   })
 }
