@@ -776,8 +776,9 @@ func TestLogsNeverHoldPasswordLinksCodesOrPasswords(t *testing.T) {
 	api.mustChange(t, second, newSecret)
 	used := len(api.logs.String())
 	api.mustChange(t, emergencyCode, "outra-senha-de-teste")
-	if !strings.Contains(api.logs.String()[used:], ownerID) {
-		t.Error("the logs do not tell which account the emergency code changed")
+	if warned := api.logs.String()[used:]; !strings.Contains(warned, `"level":"WARN"`) ||
+		!strings.Contains(warned, "trocada com o código de emergência") || !strings.Contains(warned, ownerID) {
+		t.Errorf("no warning that says which account the emergency code changed: %s", warned)
 	}
 	wantDeadLink(t, api.change(t, emergencyCode, newSecret))
 

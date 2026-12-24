@@ -233,7 +233,8 @@ paths:
                   type: string
                   format: password
                   minLength: 8
-                  description: De 8 caracteres a 1024 bytes, com os espaços. Não há exigência de tipo de caractere.
+                  maxLength: 256
+                  description: De 8 a 256 caracteres, com os espaços. Não há exigência de tipo de caractere.
       responses:
         '204':
           description: Senha trocada. Nenhum cookie é gravado.
