@@ -5,22 +5,16 @@ import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
 import { Modais } from './componentes/Modais'
 import { Topo } from './componentes/Topo'
-import { useRobo } from './estado/robo'
-import { podeVer, type Rota, useConvite, useRota } from './estado/rota'
+import { type Rota, useConvite, useRota } from './estado/rota'
 import { useDono, useSessao } from './estado/sessao'
 import Convite from './telas/Convite'
 import Entrar from './telas/Entrar'
 
 const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
-  hoje: lazy(() => import('./telas/Hoje')),
+  vagas: lazy(() => import('./telas/Vagas')),
   candidaturas: lazy(() => import('./telas/Candidaturas')),
-  fila: lazy(() => import('./telas/Fila')),
-  agenda: lazy(() => import('./telas/Agenda')),
-  analises: lazy(() => import('./telas/Analises')),
-  mentor: lazy(() => import('./telas/Mentor')),
-  integracoes: lazy(() => import('./telas/Integracoes')),
-  convidados: lazy(() => import('./telas/Convidados')),
   perfil: lazy(() => import('./telas/Perfil')),
+  convidados: lazy(() => import('./telas/Convidados')),
 }
 
 export function App() {
@@ -45,12 +39,10 @@ export function App() {
 }
 
 function Portal() {
-  const pedida = useRota()
-  // Quem não pode ver a tela cai no Hoje antes de ela existir: nada dela é desenhado nem pedido.
-  const rota = podeVer(pedida, useDono()) ? pedida : 'hoje'
+  // Quem não pode ver a tela cai em Vagas antes de ela existir: nada dela é desenhado nem pedido.
+  const rota = useRota(useDono())
   const rolagem = useRef<HTMLElement>(null)
   const Tela = TELAS[rota]
-  useRobo()
   useEffect(() => {
     rolagem.current?.scrollTo(0, 0)
   }, [rota])
