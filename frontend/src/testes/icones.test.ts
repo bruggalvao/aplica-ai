@@ -15,6 +15,12 @@ describe('ícones do site', () => {
     expect(logo).toContain('aria-label="aplicaai"')
   })
 
+  it('a aba e o app instalado se chamam AplicaAi', () => {
+    expect(pagina.title).toBe('AplicaAi')
+    const manifesto = join(PUBLICO, links.find((href) => href.endsWith('.webmanifest')) ?? '')
+    expect(JSON.parse(readFileSync(manifesto, 'utf8'))).toMatchObject({ name: 'AplicaAi', short_name: 'AplicaAi' })
+  })
+
   it('a página aponta para arquivos que existem', () => {
     expect(links).toHaveLength(4)
     for (const href of links) expect(existsSync(join(PUBLICO, href)), href).toBe(true)

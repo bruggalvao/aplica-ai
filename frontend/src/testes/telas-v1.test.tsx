@@ -161,6 +161,10 @@ describe('tela Vagas', () => {
     await titulo('Perfil')
     expect(location.hash).toBe('#perfil')
   })
+  it('não tem linha de resumo no topo, nem o ponto verde de quando há o que resumir', async () => {
+    abrir('/#vagas')
+    expect((await titulo('Vagas')).nextElementSibling).toBeNull()
+  })
 })
 
 describe('o app não promete o que não faz', () => {
@@ -224,6 +228,12 @@ describe('o que é dado de exemplo está marcado', () => {
     expect(screen.getByText('Dados de exemplo')).not.toHaveClass('hidden')
     await userEvent.clear(nome)
     await userEvent.type(nome, 'Joana Prado')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.queryByText('Dados de exemplo')).toBeNull())
+  })
+  it.each(['Cargo que você busca', 'Currículo em LaTeX'])('no Perfil, mudar só "%s" já tira o aviso, mesmo com o nome de exemplo', async (campo) => {
+    abrir('/#perfil')
+    await userEvent.type(await screen.findByLabelText(campo), ' Go')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(screen.queryByText('Dados de exemplo')).toBeNull())
   })
