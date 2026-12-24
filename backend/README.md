@@ -64,9 +64,9 @@ A criação da conta já entra. A sessão acaba depois de 30 dias sem uso: cada 
 
 ### Perdi a senha do dono
 
-A conta do dono não tem link gerado no portal. Ela usa um código de emergência, que só quem mexe no servidor consegue configurar. **Esse código é uma senha:** não mande em conversa, não imprima e não coloque em commit.
+A conta do dono não tem link gerado no portal. Ela usa um código de emergência, que só quem mexe no servidor consegue configurar. **Esse código é uma senha:** não mande em conversa, não tire print e não coloque em commit.
 
-1. Gere um código do mesmo jeito do primeiro acesso, diferente do `DONO_CODIGO`:
+1. Gere um código **novo**, do mesmo jeito do primeiro acesso, diferente do `DONO_CODIGO`:
 
    ```sh
    openssl rand -hex 32
@@ -76,7 +76,7 @@ A conta do dono não tem link gerado no portal. Ela usa um código de emergênci
 3. Abra `<endereço do portal>/#nova-senha/<código>` e crie a senha. A tela ainda não existe: até lá, envie `{"link": "<código>", "senha": "<senha nova>"}` para `POST /v1/auth/password`, no Swagger (`/docs`).
 4. Apague `DONO_CODIGO_SENHA` e reinicie a API.
 
-A troca encerra todas as sessões do dono. Cada código funciona uma vez, mesmo depois de reiniciar, e não tem prazo até ser usado. Sem a variável, esse caminho não existe.
+A troca encerra todas as sessões do dono. O código usado não funciona de novo, mesmo depois de reiniciar, mas a API só lembra do último: **nunca coloque um código antigo de volta**, porque ele voltaria a funcionar. Enquanto não for usado, o código não tem prazo. Sem a variável, esse caminho não existe.
 
 ### Ver as rotas
 
