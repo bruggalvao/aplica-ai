@@ -815,3 +815,65 @@ func TestLogsOfAFailingDatabaseHoldNoSecret(t *testing.T) {
 		}
 	}
 }
+
+// An expired link, a blocked person's link and a spent emergency code say the same as an invented one, even
+// with a password that would be refused: the answer about the password never tells which codes existed.
+func TestDeadCodeIsRefusedBeforeThePasswordIsLookedAt(t *testing.T) {
+	api := newAPI(t, withOwner, withEmergencyCode(emergencyCode))
+	owner := api.ownerBrowser(t)
+	api.guestBrowser(t, blockedAna)
+	id := api.accountID(t, blockedAna)
+
+	expired := owner.mustReset(id)
+	api.exec(t, `UPDATE password_reset SET expires_at = now() - interval '1 second'`)
+	wantDeadLink(t, api.change(t, expired, "curta"))
+
+	marked := owner.mustReset(id)
+	api.exec(t, `UPDATE account SET blocked_at = now() WHERE id = $1`, id)
+	wantDeadLink(t, api.change(t, marked, "curta"))
+
+	api.mustChange(t, emergencyCode, newSecret)
+	wantDeadLink(t, api.change(t, emergencyCode, "curta"))
+}
+
+// Blocking erases the link, but the write does not count on it: an account marked as blocked while the new
+// password is hashed keeps the old one, even with the row of the link still there.
+func TestBlockMarkWhileThePasswordIsHashedChangesNothing(t *testing.T) {
+	api, owner, _, id := ownerAndGuest(t)
+	code := owner.mustReset(id)
+	before := api.passwordHash(t, blockedAna)
+	api.login.WrapHash(func(hash func(string) string) func(string) string {
+		return func(password string) string {
+			if _, err := api.pool.Exec(t.Context(), `UPDATE account SET blocked_at = now() WHERE id = $1`, id); err != nil {
+				t.Error(err)
+			}
+			return hash(password)
+		}
+	})
+
+	wantDeadLink(t, api.change(t, code, newSecret))
+
+	if after := api.passwordHash(t, blockedAna); after != before {
+		t.Error("the password of a blocked account changed")
+	}
+}
+
+// The request carries a code and a password, so no answer of this route may be kept by a browser or a proxy.
+func TestAnswersOfThePasswordChangeAreNeverCached(t *testing.T) {
+	api, owner, _, id := ownerAndGuest(t)
+	code := owner.mustReset(id)
+
+	for _, c := range []struct {
+		code, password string
+		status         int
+	}{
+		{code, "curta", http.StatusUnprocessableEntity},
+		{code, newSecret, http.StatusNoContent},
+		{code, newSecret, http.StatusGone},
+	} {
+		response := api.change(t, c.code, c.password)
+		if got := response.Header.Get("Cache-Control"); response.StatusCode != c.status || got != "no-store" {
+			t.Errorf("got %d with Cache-Control %q, want %d with no-store", response.StatusCode, got, c.status)
+		}
+	}
+}
