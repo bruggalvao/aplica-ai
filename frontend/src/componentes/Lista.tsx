@@ -22,7 +22,6 @@ const Linha = memo(function Linha({ candidatura: c }: { candidatura: Candidatura
         <span className="block truncate text-texto-apagado texto-detalhe">{c.cargo}</span>
       </span>
       <span className="hidden w-24 text-texto-apagado texto-legenda md:block">{c.plataforma}</span>
-      <span className="hidden w-20 text-texto-principal tabular-nums texto-detalhe-forte md:block">Nota {c.aderencia}/10</span>
       <span className="hidden w-24 text-texto-apagado texto-legenda sm:block">{haQuanto(c.enviadaEm)}</span>
       <span className="flex justify-end sm:w-24">
         <Etapa etapa={c.etapa} />

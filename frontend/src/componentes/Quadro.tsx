@@ -43,8 +43,7 @@ function Miolo({ candidatura: c }: { candidatura: Candidatura }) {
       </span>
       <b className="mt-2.5 block truncate texto-corpo-forte">{c.cargo}</b>
       <span className="block truncate text-texto-sobre-cor-suave texto-legenda">{c.salario ?? 'Salário não informado'}</span>
-      <span className="mt-3 flex items-center justify-between">
-        <span className="rounded-full bg-texto-sobre-cor px-2.5 py-1 text-neutro-branco tabular-nums texto-detalhe-forte">Nota {c.aderencia}/10</span>
+      <span className="mt-3 flex min-h-6 items-center justify-end">
         <span className="tabular-nums texto-detalhe">{passo > 0 ? `${passo} de ${PASSOS}` : 'Encerrada'}</span>
       </span>
       <span aria-hidden className="mt-3 block h-1 overflow-hidden rounded-full bg-neutro-branco/70">
@@ -85,7 +84,7 @@ const Cartao = memo(function Cartao({ candidatura }: { candidatura: Candidatura 
       {...attributes}
       {...listeners}
       aria-roledescription="cartão que arrasta"
-      aria-label={`${candidatura.empresa}, ${candidatura.cargo}, nota ${candidatura.aderencia} de 10`}
+      aria-label={`${candidatura.empresa}, ${candidatura.cargo}`}
       onClick={(e) => abrir({ tipo: 'candidatura', id: candidatura.id }, e.currentTarget)}
       className={cn(CLASSE_CARTAO, 'transition-[opacity,filter] hover:brightness-[1.04]', isDragging && 'opacity-30')}
       style={{ background: FUNDO_CARTAO[candidatura.etapa] }}
