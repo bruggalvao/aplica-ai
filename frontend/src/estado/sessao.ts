@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { TEMPO_LIMITE } from './acesso'
 import { useConvidados } from './convidados'
-import { useIntegracoes } from './integracoes'
 import { useLoja } from './loja'
 import { abrirPerfil } from './perfil-salvo'
 import { useTela } from './tela'
@@ -64,7 +63,6 @@ export const useDono = () => useSessao((s) => s.conta?.dono === true)
 /** As lojas de dados voltam ao começo. O perfil salvo continua no aparelho, na chave da conta. */
 function esquecerDados() {
   useLoja.setState(useLoja.getInitialState(), true)
-  useIntegracoes.setState({ ...useIntegracoes.getInitialState(), ultimoSinal: Date.now() }, true)
   useTela.setState(useTela.getInitialState(), true)
   useConvidados.getState().esquecer()
 }

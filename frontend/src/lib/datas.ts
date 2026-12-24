@@ -11,7 +11,6 @@ export function diasEntre(de: number, ate: number): number {
 }
 
 const curta = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
-const longa = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 const relogio = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 export const dataCurta = (em: number) => curta.format(em).replace('.', '')
@@ -22,12 +21,4 @@ export function haQuanto(em: number, agora = Date.now()): string {
   if (dias <= 0) return 'hoje'
   if (dias === 1) return 'ontem'
   return `há ${dias} dias`
-}
-
-export function diaPorExtenso(em: number, agora = Date.now()): string {
-  const dias = diasEntre(agora, em)
-  const texto = longa.format(em)
-  if (dias === 0) return `Hoje, ${texto}`
-  if (dias === 1) return `Amanhã, ${texto}`
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
 }

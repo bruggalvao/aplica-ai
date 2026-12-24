@@ -1,5 +1,5 @@
 import { DIA, inicioDoDia } from '@/lib/datas'
-import { type Candidatura, type Entrevista, type Etapa, type Passo, type Pendencia, PLATAFORMAS, type Plataforma, type Vaga } from '@/dominio/tipos'
+import { type Candidatura, type Entrevista, type Etapa, type Passo, PLATAFORMAS, type Plataforma } from '@/dominio/tipos'
 
 const HORA = 3_600_000
 const TOTAL = 640
@@ -59,13 +59,6 @@ const CARGOS: [string, string[]][] = [
   ['Machine Learning Engineer', ['Python', 'PyTorch', 'Kubernetes', 'AWS', 'Terraform']],
 ]
 
-const MOTIVOS = [
-  'Pede a stack que você usa todo dia',
-  'Remota no Brasil e salário na sua faixa',
-  'Time pequeno, com IA em produção',
-  'Publicada hoje, ainda com poucos inscritos',
-  'Contrato PJ, como você prefere',
-]
 const SALARIOS = [null, 'R$ 12 a 16 mil', 'R$ 14 a 18 mil', 'US$ 60 a 80 mil/ano', null, 'R$ 10 a 13 mil', 'US$ 75 a 95 mil/ano']
 const CHANCE: Record<Plataforma, number> = { LinkedIn: 0.09, Gupy: 0.14, Ashby: 0.24, Greenhouse: 0.19, Lever: 0.12 }
 
@@ -122,59 +115,37 @@ export function criarExemplo(agora = Date.now()) {
       cargo,
       plataforma,
       etapa: ultimo.etapa,
-      aderencia,
       salario: um(SALARIOS),
       palavras,
       historico,
       enviadaEm,
       atualizadaEm: ultimo.em,
-      peloRobo: sorte() < 0.85,
       arquivada: false,
       notas: '',
     }
   }).sort((a, b) => b.enviadaEm - a.enviadaEm)
 
   const TITULOS: Partial<Record<Etapa, string>> = { triagem: 'Conversa com RH', tecnica: 'Entrevista técnica', final: 'Conversa final com o time' }
-  const AGENDA: [number, number, number][] = [
-    [0, 15, 30],
-    [1, 14, 60],
-    [2, 10, 45],
-    [4, 16, 60],
-    [7, 11, 45],
-    [9, 15, 60],
+  const AGENDA: [number, number][] = [
+    [0, 15],
+    [1, 14],
+    [2, 10],
+    [4, 16],
+    [7, 11],
+    [9, 15],
   ]
   const emJogo = candidaturas.filter((c) => TITULOS[c.etapa]).sort((a, b) => b.atualizadaEm - a.atualizadaEm)
   const ocupados = new Set<number>()
   const entrevistas: Entrevista[] = emJogo
     .slice(0, AGENDA.length)
     .map((c, i) => {
-      const [dias, horario, minutos] = AGENDA[i]
+      const [dias, horario] = AGENDA[i]
       let dia = proximoDiaUtil(hoje + Math.max(dias, 1) * DIA)
       while (ocupados.has(dia)) dia = proximoDiaUtil(dia + DIA)
       ocupados.add(dia)
-      return { id: `e${i}`, candidaturaId: c.id, titulo: TITULOS[c.etapa] ?? '', inicio: dia + horario * HORA, minutos }
+      return { id: `e${i}`, candidaturaId: c.id, titulo: TITULOS[c.etapa] ?? '', inicio: dia + horario * HORA }
     })
     .sort((a, b) => a.inicio - b.inicio)
 
-  const fila: Vaga[] = Array.from({ length: 18 }, (_, i) => {
-    const [cargo, palavras] = um(CARGOS)
-    return {
-      id: `v${i}`,
-      empresa: EMPRESAS[(i * 7 + 3) % EMPRESAS.length],
-      cargo,
-      plataforma: um(PLATAFORMAS),
-      aderencia: Math.max(5, 10 - Math.floor(i / 3)),
-      salario: um(SALARIOS),
-      motivo: um(MOTIVOS),
-      palavras,
-    }
-  })
-
-  const pendencias: Pendencia[] = [
-    { id: 'p0', empresa: 'Tacto', cargo: 'AI Engineer', plataforma: 'Lever', respostas: 9 },
-    { id: 'p1', empresa: 'Boreal', cargo: 'Backend Engineer', plataforma: 'Lever', respostas: 7 },
-    { id: 'p2', empresa: 'Kivo', cargo: 'Software Engineer', plataforma: 'Greenhouse', respostas: 11 },
-  ]
-
-  return { candidaturas, entrevistas, fila, pendencias }
+  return { candidaturas, entrevistas }
 }
