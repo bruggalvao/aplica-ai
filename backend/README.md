@@ -76,6 +76,8 @@ Só o dono convida. No portal, entre com a conta do dono e abra **Convidados** (
 
 Se o link se perder, gere outro para o mesmo e-mail: o anterior para de valer. `GET /v1/guests` mostra quem já entrou e os convites pendentes, e `DELETE /v1/invites/{id}` cancela um. O link aponta para o endereço do `PORTAL_URL`.
 
+Para tirar o acesso de alguém, o dono toca em **Bloquear** na linha da pessoa, em **Convidados** (na API, `PUT /v1/guests/{id}/block`). As sessões dela acabam na hora, e a tela **Entrar** passa a dizer que o acesso está bloqueado, só para quem acerta a senha. Os dados ficam guardados. **Desbloquear** (`DELETE` no mesmo endereço) devolve o acesso com a mesma senha. O dono não pode ser bloqueado. A busca automática de vagas ainda não existe: fica só a marca `blocked_at`, que ela vai precisar respeitar.
+
 ### Usar as candidaturas e as entrevistas
 
 Duas regras evitam perder dados. Quem chama a API precisa seguir as duas, nas candidaturas e nas entrevistas:

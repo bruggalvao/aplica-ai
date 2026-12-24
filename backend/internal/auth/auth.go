@@ -76,6 +76,8 @@ func (a *Auth) Routes() []servidor.Route {
 		{Pattern: "GET /v1/sessions", Handler: a.useSession(a.listSessions)},
 		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.useSession(a.endSession))},
 		{Pattern: "GET /v1/guests", Handler: a.ownerOnly(a.listGuests)},
+		{Pattern: "PUT /v1/guests/{id}/block", Handler: a.ownerOnly(a.blockGuest)},
+		{Pattern: "DELETE /v1/guests/{id}/block", Handler: a.ownerOnly(a.unblockGuest)},
 		{Pattern: "POST /v1/invites", Handler: a.ownerOnly(a.createInvite)},
 		{Pattern: "DELETE /v1/invites/{id}", Handler: a.ownerOnly(a.cancelInvite)},
 	}

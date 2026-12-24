@@ -3,14 +3,14 @@ import type { Conta } from './sessao'
 export const TEMPO_LIMITE = 10_000
 
 export type CampoRecusado = { campo: string; mensagem: string }
-export type Recusa = { tipo: 'recusa'; status: number; detalhe: string | null; campos: CampoRecusado[]; espera: number }
+export type Recusa = { tipo: 'recusa'; status: number; detalhe: string | null; codigo: string | null; campos: CampoRecusado[]; espera: number }
 export type Resposta<T> = { tipo: 'ok'; dados: T } | Recusa | { tipo: 'sem-resposta' }
 export type DadosDoConvite = { email: string; primeiro_acesso: boolean }
 
-type Problema = { detail?: string; campos?: CampoRecusado[] }
+type Problema = { detail?: string; codigo?: string; campos?: CampoRecusado[] }
 
 /** O código do convite e a senha vão sempre no corpo, nunca no endereço. */
-export async function pedir<T>(metodo: 'GET' | 'POST' | 'DELETE', endereco: string, corpo?: object): Promise<Resposta<T>> {
+export async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', endereco: string, corpo?: object): Promise<Resposta<T>> {
   try {
     const resposta = await fetch(endereco, {
       method: metodo,
@@ -18,8 +18,8 @@ export async function pedir<T>(metodo: 'GET' | 'POST' | 'DELETE', endereco: stri
       signal: AbortSignal.timeout(TEMPO_LIMITE),
     })
     const dados: unknown = await resposta.json().catch(() => null)
-    // Só o DELETE responde sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
-    const semCorpo = metodo === 'DELETE' && resposta.status === 204
+    // Só o PUT e o DELETE respondem sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
+    const semCorpo = (metodo === 'PUT' || metodo === 'DELETE') && resposta.status === 204
     if (resposta.ok) return dados || semCorpo ? { tipo: 'ok', dados: dados as T } : { tipo: 'sem-resposta' }
     const problema = (dados ?? {}) as Problema
     const espera = Number(resposta.headers.get('Retry-After'))
@@ -27,6 +27,7 @@ export async function pedir<T>(metodo: 'GET' | 'POST' | 'DELETE', endereco: stri
       tipo: 'recusa',
       status: resposta.status,
       detalhe: problema.detail ?? null,
+      codigo: problema.codigo ?? null,
       campos: problema.campos ?? [],
       espera: Number.isInteger(espera) && espera > 0 ? espera : 0,
     }

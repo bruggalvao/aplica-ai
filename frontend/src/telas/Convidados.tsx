@@ -4,9 +4,10 @@ import { Avatar } from '@/componentes/ui/Avatar'
 import { Painel } from '@/componentes/ui/Bloco'
 import { Botao } from '@/componentes/ui/Botao'
 import { Campo } from '@/componentes/ui/Campo'
+import { MorphDialog } from '@/componentes/fluid/morph-dialog/MorphDialog'
 import { Esqueleto } from '@/componentes/ui/Esqueleto'
 import { pedir, type Recusa, type Resposta } from '@/estado/acesso'
-import { type Convite, type ConviteNovo, useConvidados } from '@/estado/convidados'
+import { type Convite, type ConviteNovo, type Pessoa, useConvidados } from '@/estado/convidados'
 import { textoDaRecusa } from '@/estado/envio'
 import { useLoja } from '@/estado/loja'
 import { useSessao } from '@/estado/sessao'
@@ -18,6 +19,8 @@ const TEXTOS = {
   semRespostaAoGerar: 'Não deu para confirmar. Se o convite aparecer na lista, gere de novo para receber o link.',
   semInternetAoCancelar: 'Sem internet. O convite não foi cancelado.',
   semRespostaAoCancelar: 'Não deu para confirmar. Confira a lista.',
+  semInternetAoMudarAcesso: 'Sem internet. O acesso não foi mudado.',
+  semRespostaAoMudarAcesso: 'Não deu para confirmar. Confira a lista.',
 }
 
 /** Só a tela nova recebe o foco: a função é sempre a mesma, então o React chama uma vez por elemento. */
@@ -104,6 +107,20 @@ export default function Convidados() {
     if (resposta.tipo === 'ok') setCancelados((n) => n + 1)
   }
 
+  async function mudarAcesso({ id }: Pessoa, bloquear: boolean) {
+    setAviso(null)
+    if (!navigator.onLine) return setAviso(TEXTOS.semInternetAoMudarAcesso)
+    const resposta = await comAMesmaConta(() => pedir(bloquear ? 'PUT' : 'DELETE', `/v1/guests/${id}/block`))
+    if (!resposta) return
+    const saiuDaLista = resposta.tipo === 'recusa' && resposta.status === 404
+    if (resposta.tipo === 'sem-resposta') setAviso(TEXTOS.semRespostaAoMudarAcesso)
+    if (resposta.tipo === 'recusa') setAviso(saiuDaLista && resposta.detalhe ? resposta.detalhe : textoDaRecusa(resposta))
+    if (resposta.tipo === 'ok') useLoja.getState().avisar({ texto: bloquear ? 'Acesso bloqueado' : 'Acesso liberado' })
+    await atualizar()
+    // O botão tocado mudou de papel, ou saiu com a linha.
+    if (resposta.tipo === 'ok' || saiuDaLista) tituloDasPessoas.current?.focus()
+  }
+
   return (
     <div className="flex max-w-[924px] flex-col gap-3 px-4 pb-8 lg:px-8">
       {novo ? (
@@ -159,9 +176,13 @@ export default function Convidados() {
               Pessoas
             </Titulo>
             <ul aria-labelledby="titulo-pessoas" className="mt-2 divide-y divide-linha">
-              {pessoas.map((pessoa) => (
-                <Linha key={pessoa.id} email={pessoa.email} detalhe={pessoa.dono ? 'Você, dono do app' : 'Pode entrar'} />
-              ))}
+              {pessoas.map((pessoa) =>
+                pessoa.dono ? (
+                  <Linha key={pessoa.id} email={pessoa.email} detalhe="Você, dono do app" />
+                ) : (
+                  <LinhaDePessoa key={pessoa.id} pessoa={pessoa} aoMudar={mudarAcesso} aoConfirmar={() => tituloDasPessoas.current?.focus()} />
+                ),
+              )}
             </ul>
           </Painel>
         </>
@@ -284,6 +305,82 @@ function LinhaDeConvite({ convite, aoCancelar }: { convite: Convite; aoCancelar(
       <Botao tipo="escuro" disabled={cancelando} aria-label={`Cancelar convite: ${convite.email}`} onClick={() => void umPorVez(() => aoCancelar(convite))}>
         Cancelar convite
       </Botao>
+    </Linha>
+  )
+}
+
+type PropsDaLinhaDePessoa = { pessoa: Pessoa; aoMudar(pessoa: Pessoa, bloquear: boolean): Promise<unknown>; aoConfirmar(): void }
+
+/** Bloquear pergunta antes; desbloquear é direto. */
+function LinhaDePessoa({ pessoa, aoMudar, aoConfirmar }: PropsDaLinhaDePessoa) {
+  const [mudando, umPorVez] = useUmPorVez()
+  // `null`: sem pergunta. `false`: a pergunta está fechando.
+  const [pergunta, setPergunta] = useState<boolean | null>(null)
+  const botao = useRef<HTMLButtonElement>(null)
+  const cancelar = useRef<HTMLButtonElement>(null)
+  const confirmou = useRef(false)
+  const acao = pessoa.bloqueada ? 'Desbloquear' : 'Bloquear'
+  const idDoTitulo = `bloquear-${pessoa.id}`
+
+  // O diálogo foca o primeiro botão, que é o que bloqueia: o foco começa em Cancelar.
+  useEffect(() => {
+    if (pergunta) cancelar.current?.focus()
+  }, [pergunta])
+
+  function tocar() {
+    if (pessoa.bloqueada) return void umPorVez(() => aoMudar(pessoa, false))
+    confirmou.current = false
+    setPergunta(true)
+  }
+
+  function confirmar() {
+    confirmou.current = true
+    setPergunta(false)
+    void umPorVez(() => aoMudar(pessoa, true))
+  }
+
+  return (
+    <Linha email={pessoa.email} detalhe={pessoa.bloqueada ? 'Acesso bloqueado' : 'Pode entrar'}>
+      <Botao ref={botao} tipo="escuro" disabled={mudando} aria-label={`${acao}: ${pessoa.email}`} onClick={tocar}>
+        {acao}
+      </Botao>
+      {pergunta !== null && (
+        <MorphDialog
+          open={pergunta}
+          onClose={() => setPergunta(false)}
+          onClosed={() => {
+            setPergunta(null)
+            if (confirmou.current) aoConfirmar()
+            else botao.current?.focus()
+          }}
+          from={botao.current}
+          labelledBy={idDoTitulo}
+          // Painel embaixo no celular, janela no centro no computador.
+          className="-mb-4 w-[calc(100%+32px)]! self-end rounded-[28px]! rounded-b-none! bg-superficie-cartao! lg:mb-0 lg:w-[460px]! lg:self-center lg:rounded-[32px]!"
+        >
+          <div className="grid gap-6 px-5 pt-8 pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9">
+            <div>
+              <h2
+                id={idDoTitulo}
+                className="font-titulo text-[30px] leading-[1.15] font-medium tracking-[-0.6px] text-texto-principal [overflow-wrap:anywhere]"
+              >
+                Bloquear {pessoa.email}?
+              </h2>
+              <p className="mt-2 text-texto-apagado texto-corpo">
+                A pessoa perde o acesso, e a busca de vagas dela para. Os dados ficam guardados, e você pode desbloquear depois.
+              </p>
+            </div>
+            <div className="grid gap-2">
+              <Botao tamanho="g" onClick={confirmar}>
+                Bloquear
+              </Botao>
+              <Botao ref={cancelar} tipo="escuro" tamanho="g" onClick={() => setPergunta(false)}>
+                Cancelar
+              </Botao>
+            </div>
+          </div>
+        </MorphDialog>
+      )}
     </Linha>
   )
 }

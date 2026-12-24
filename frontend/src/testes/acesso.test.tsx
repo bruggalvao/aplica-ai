@@ -96,12 +96,16 @@ describe('pedidos de acesso', () => {
   it('devolve a recusa com o texto, os campos e a espera', async () => {
     const campos = [{ campo: 'email', mensagem: 'Este e-mail não é válido.' }]
     simular('/v1/auth/login', problema(429, 'Espere.', { campos }, { 'Retry-After': '900' }))
-    await expect(entrar(EMAIL, SENHA)).resolves.toEqual({ tipo: 'recusa', status: 429, detalhe: 'Espere.', campos, espera: 900 })
+    await expect(entrar(EMAIL, SENHA)).resolves.toEqual({ tipo: 'recusa', status: 429, detalhe: 'Espere.', codigo: null, campos, espera: 900 })
     expect(corpo('/v1/auth/login')).toEqual({ email: EMAIL, senha: SENHA })
+  })
+  it('devolve o código do erro, que é por onde o portal decide', async () => {
+    simular('/v1/auth/login', problema(403, 'Seu acesso está bloqueado.', { codigo: 'acesso_bloqueado' }))
+    await expect(entrar(EMAIL, SENHA)).resolves.toMatchObject({ status: 403, codigo: 'acesso_bloqueado' })
   })
   it('não quebra com resposta que não é JSON', async () => {
     simular('/v1/accounts', html(502))
-    await expect(criarConta(CODIGO, SENHA)).resolves.toEqual({ tipo: 'recusa', status: 502, detalhe: null, campos: [], espera: 0 })
+    await expect(criarConta(CODIGO, SENHA)).resolves.toEqual({ tipo: 'recusa', status: 502, detalhe: null, codigo: null, campos: [], espera: 0 })
   })
   it.each([
     ['sem rede', semRede],
@@ -168,12 +172,37 @@ describe('entrar', () => {
   it.each([
     ['o 502 em HTML', html(502)],
     ['o 403 que ainda fala em FastApply', problema(403, 'Abra o FastApply pelo endereço certo.')],
+    ['o 403 de outro endereço, que não é bloqueio', problema(403, 'Abra o app pelo endereço certo.', { codigo: 'origem_recusada' })],
     ['um 422 sem campo conhecido', problema(422, 'Corpo inválido.')],
   ])('usa o texto genérico para %s', async (_, resposta) => {
     simular('/v1/auth/login', resposta)
     abrir()
     await enviarEntrar()
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo deu errado. Tente de novo em instantes.')
+  })
+  const bloqueada = problema(403, 'Seu acesso está bloqueado. Para voltar, fale com quem convidou você.', { codigo: 'acesso_bloqueado' })
+
+  it('quem está bloqueado vê com quem falar, no lugar do formulário, sem nada salvo', async () => {
+    simular('/v1/auth/login', bloqueada)
+    abrir()
+    await enviarEntrar()
+    expect(await screen.findByRole('heading', { name: 'Seu acesso está bloqueado' })).toHaveFocus()
+    expect(screen.getByText('Para voltar, fale com quem convidou você. Seus dados continuam guardados, e a busca de vagas está parada.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
+    const guardado = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href])
+    expect(guardado).not.toContain(EMAIL)
+    expect(guardado).not.toContain(SENHA.trim())
+    expect(guardado).not.toContain('bloquead')
+  })
+  it('voltar para Entrar mostra o formulário vazio', async () => {
+    simular('/v1/auth/login', bloqueada)
+    abrir()
+    await enviarEntrar()
+    await userEvent.click(await screen.findByRole('button', { name: 'Voltar para Entrar' }))
+    expect(screen.getByLabelText('E-mail')).toHaveValue('')
+    expect(screen.getByLabelText('Senha')).toHaveValue('')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
   it('avisa quando o servidor não responde', async () => {
     simular('/v1/auth/login', semRede)

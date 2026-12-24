@@ -136,6 +136,8 @@ func TestEveryAccessRouteWithASessionRenewsIt(t *testing.T) {
 		{http.MethodGet, guestsPath, "", http.StatusOK},
 		{http.MethodPost, invitesPath, `{"email":"ana@exemplo.com"}`, http.StatusCreated},
 		{http.MethodDelete, invitesPath + "/01a275da-ccea-77a1-a09b-000000000000", "", http.StatusNotFound},
+		{http.MethodPut, blockPath("01a275da-ccea-77a1-a09b-000000000000"), "", http.StatusNotFound},
+		{http.MethodDelete, blockPath("01a275da-ccea-77a1-a09b-000000000000"), "", http.StatusNotFound},
 	} {
 		api.expiresIn(t, 24*time.Hour)
 

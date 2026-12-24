@@ -9,7 +9,10 @@ import { type Conta, useSessao } from '@/estado/sessao'
 const dono: Conta = { id: '1', email: 'marina@exemplo.com', dono: true, criada_em: '2026-12-14T00:00:00Z' }
 const convidado: Conta = { id: '2', email: 'joao@exemplo.com', dono: false, criada_em: '2026-12-15T00:00:00Z' }
 const convite = { id: 'c1', email: 'lia@exemplo.com', criado_em: '2026-12-22T17:10:00Z', expira_em: '2026-12-23T17:10:00Z' }
-const lista = { pessoas: [dono, convidado], convites: [convite] }
+/** Como a API manda cada pessoa na lista. */
+const pessoa = (conta: Conta, bloqueada = false) => ({ ...conta, bloqueada })
+const lista = { pessoas: [pessoa(dono), pessoa(convidado)], convites: [convite] }
+const comBloqueado = { ...lista, pessoas: [pessoa(dono), pessoa(convidado, true)] }
 
 type Simulada = () => Response | Promise<Response>
 const json =
@@ -41,6 +44,13 @@ beforeAll(() => {
   // O aviso do portal usa popover, que o jsdom não tem.
   HTMLElement.prototype.showPopover = () => {}
   HTMLElement.prototype.hidePopover = () => {}
+  // O jsdom não abre <dialog>. Foco, Esc e toque fora de verdade ficam nos testes de tela.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
+  }
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -83,6 +93,10 @@ describe('pedidos além do POST', () => {
     simular('DELETE /v1/invites/c1', json(204))
     await expect(pedir('DELETE', '/v1/invites/c1')).resolves.toEqual({ tipo: 'ok', dados: null })
   })
+  it('um PUT com 204 deu certo', async () => {
+    simular('PUT /v1/guests/2/block', json(204))
+    await expect(pedir('PUT', '/v1/guests/2/block')).resolves.toEqual({ tipo: 'ok', dados: null })
+  })
   it('um GET não manda corpo', async () => {
     simular('GET /v1/guests', json(200, lista))
     await expect(pedir('GET', '/v1/guests')).resolves.toEqual({ tipo: 'ok', dados: lista })
@@ -94,6 +108,7 @@ describe('pedidos além do POST', () => {
     ['POST', 204],
     ['GET', 204],
     ['DELETE', 200],
+    ['PUT', 200],
   ] as const)('um %s com %i e sem corpo fica sem resposta', async (metodo, status) => {
     simular(`${metodo} /v1/guests`, json(status))
     await expect(pedir(metodo, '/v1/guests')).resolves.toEqual({ tipo: 'sem-resposta' })
@@ -161,8 +176,8 @@ const copiadora = (writeText: ((texto: string) => Promise<void>) | null) =>
 
 const LINK = 'http://localhost:3000/#convite/codigo-de-teste'
 const novo = { ...convite, link: LINK }
-const soEu = { pessoas: [dono], convites: [] }
-const semConvites = { pessoas: [dono, convidado], convites: [] }
+const soEu = { pessoas: [pessoa(dono)], convites: [] }
+const semConvites = { ...lista, convites: [] }
 
 /** O dono na tela, já com o formulário desenhado. */
 const abrirTela = async (...listas: Simulada[]) => {
@@ -219,7 +234,7 @@ describe('as listas', () => {
     expect(screen.getByRole('heading', { name: 'Pessoas' })).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: 'Carregando a lista' })).not.toBeInTheDocument()
   })
-  it('mostra até quando o convite vale e quem já entra, sem botões nas pessoas', async () => {
+  it('mostra até quando o convite vale e quem já entra, sem botão no dono', async () => {
     const amanha = new Date()
     amanha.setDate(amanha.getDate() + 1)
     amanha.setHours(14, 10, 0, 0)
@@ -228,7 +243,9 @@ describe('as listas', () => {
     const pessoas = screen.getByRole('list', { name: 'Pessoas' })
     expect(within(pessoas).getByText('Você, dono do app')).toBeInTheDocument()
     expect(within(pessoas).getByText('Pode entrar')).toBeInTheDocument()
-    expect(within(pessoas).queryByRole('button')).not.toBeInTheDocument()
+    const [linhaDoDono, linhaDoConvidado] = within(pessoas).getAllByRole('listitem')
+    expect(within(linhaDoDono as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(linhaDoConvidado as HTMLElement).getByRole('button', { name: 'Bloquear: joao@exemplo.com' })).toBeInTheDocument()
   })
   it('sem convite pendente não há cartão de convites', async () => {
     await abrirTela(json(200, soEu))
@@ -447,5 +464,147 @@ describe('cancelar um convite', () => {
     expect(botao).toBeDisabled()
     await act(async () => atrasada.responder(204))
     expect(pedidos('DELETE /v1/invites/c1')).toHaveLength(1)
+  })
+})
+
+const botaoBloquear = () => screen.findByRole('button', { name: 'Bloquear: joao@exemplo.com' })
+const botaoDesbloquear = () => screen.findByRole('button', { name: 'Desbloquear: joao@exemplo.com' })
+const pergunta = () => screen.getByRole('dialog', { name: 'Bloquear joao@exemplo.com?' })
+const tocarEmBloquear = async () => userEvent.click(await botaoBloquear())
+const confirmar = () => userEvent.click(within(pergunta()).getByRole('button', { name: 'Bloquear' }))
+const tituloDasPessoas = () => screen.getByRole('heading', { name: 'Pessoas' })
+const BLOQUEAR = 'PUT /v1/guests/2/block'
+const DESBLOQUEAR = 'DELETE /v1/guests/2/block'
+
+describe('bloquear uma pessoa', () => {
+  it('pergunta antes, dizendo o que acontece, com o foco em Cancelar e sem pedir nada', async () => {
+    await abrirTela()
+    await tocarEmBloquear()
+    expect(pergunta()).toHaveTextContent('A pessoa perde o acesso, e a busca de vagas dela para. Os dados ficam guardados, e você pode desbloquear depois.')
+    expect(within(pergunta()).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+    expect(pedidos(BLOQUEAR)).toHaveLength(0)
+  })
+  it.each([
+    ['Cancelar', () => userEvent.click(within(pergunta()).getByRole('button', { name: 'Cancelar' }))],
+    ['a tecla Esc', () => act(async () => void fireEvent(pergunta(), new Event('cancel', { cancelable: true })))],
+    ['um toque fora', () => userEvent.click(pergunta().firstElementChild as Element)],
+  ])('%s fecha sem pedir nada e devolve o foco ao botão', async (_, desistir) => {
+    await abrirTela()
+    await tocarEmBloquear()
+    await desistir()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await botaoBloquear()).toHaveFocus()
+    expect(pedidos(BLOQUEAR)).toHaveLength(0)
+  })
+  it('bloqueia, atualiza a lista, avisa e põe o foco em Pessoas', async () => {
+    simular(BLOQUEAR, json(204))
+    await abrirTela(json(200, lista), json(200, comBloqueado))
+    await tocarEmBloquear()
+    await confirmar()
+    expect(await botaoDesbloquear()).toBeEnabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Pessoas' })).getByText('Acesso bloqueado')).toBeInTheDocument()
+    expect(useLoja.getState().aviso?.texto).toBe('Acesso bloqueado')
+    expect(tituloDasPessoas()).toHaveFocus()
+    expect(pedidos(BLOQUEAR)).toHaveLength(1)
+    expect(pedidos(BLOQUEAR)[0]?.[1]).not.toHaveProperty('body')
+  })
+  it('dois toques na confirmação bloqueiam uma vez só, e o botão da linha fica travado até a resposta', async () => {
+    const atrasada = adiada()
+    simular(BLOQUEAR, atrasada.simulada)
+    await abrirTela(json(200, lista), json(200, comBloqueado))
+    await tocarEmBloquear()
+    const botao = within(pergunta()).getByRole('button', { name: 'Bloquear' })
+    act(() => {
+      fireEvent.click(botao)
+      fireEvent.click(botao)
+    })
+    expect(await botaoBloquear()).toBeDisabled()
+    await act(async () => atrasada.responder(204))
+    expect(pedidos(BLOQUEAR)).toHaveLength(1)
+    expect(await botaoDesbloquear()).toBeEnabled()
+  })
+  it('desbloqueia com um toque, sem perguntar', async () => {
+    simular(DESBLOQUEAR, json(204))
+    await abrirTela(json(200, comBloqueado), json(200, lista))
+    await userEvent.click(await botaoDesbloquear())
+    expect(await botaoBloquear()).toBeEnabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(useLoja.getState().aviso?.texto).toBe('Acesso liberado')
+    expect(tituloDasPessoas()).toHaveFocus()
+    expect(pedidos(DESBLOQUEAR)).toHaveLength(1)
+  })
+  it('dois toques em Desbloquear pedem uma vez só', async () => {
+    const atrasada = adiada()
+    simular(DESBLOQUEAR, atrasada.simulada)
+    await abrirTela(json(200, comBloqueado), json(200, lista))
+    const botao = await botaoDesbloquear()
+    act(() => {
+      fireEvent.click(botao)
+      fireEvent.click(botao)
+    })
+    expect(botao).toBeDisabled()
+    await act(async () => atrasada.responder(204))
+    expect(pedidos(DESBLOQUEAR)).toHaveLength(1)
+  })
+  it('a pessoa que saiu da lista mostra o motivo e atualiza a lista', async () => {
+    simular(BLOQUEAR, problema(404, 'Esta pessoa não está na lista.'))
+    await abrirTela(json(200, lista), json(200, soEu))
+    await tocarEmBloquear()
+    await confirmar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esta pessoa não está na lista.')
+    expect(await screen.findByText('Só você')).toBeInTheDocument()
+    expect(tituloDasPessoas()).toHaveFocus()
+    expect(useLoja.getState().aviso).toBeNull()
+  })
+  it.each([
+    ['sem resposta', semRede, 'Não deu para confirmar. Confira a lista.'],
+    ['com um erro do servidor', json(500), 'Algo deu errado. Tente de novo em instantes.'],
+  ])('%s, avisa sem dizer que mudou e confere a lista', async (_, resposta, mensagem) => {
+    simular(BLOQUEAR, resposta)
+    await abrirTela()
+    await tocarEmBloquear()
+    const antes = pedidos('GET /v1/guests').length
+    await confirmar()
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensagem)
+    expect(await botaoBloquear()).toBeEnabled()
+    expect(pedidos('GET /v1/guests')).toHaveLength(antes + 1)
+    expect(useLoja.getState().aviso).toBeNull()
+  })
+  it('sem internet, avisa e não pede o bloqueio', async () => {
+    await abrirTela()
+    await tocarEmBloquear()
+    semInternet()
+    await confirmar()
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem internet. O acesso não foi mudado.')
+    expect(pedidos(BLOQUEAR)).toHaveLength(0)
+  })
+  it('sem internet, avisa e não pede o desbloqueio', async () => {
+    await abrirTela(json(200, comBloqueado))
+    const botao = await botaoDesbloquear()
+    semInternet()
+    await userEvent.click(botao)
+    expect(screen.getByRole('alert')).toHaveTextContent('Sem internet. O acesso não foi mudado.')
+    expect(pedidos(DESBLOQUEAR)).toHaveLength(0)
+  })
+  it('a sessão que acabou leva para a tela de entrar', async () => {
+    simular(BLOQUEAR, json(401))
+    await abrirTela()
+    simular('GET /v1/account', json(401))
+    await tocarEmBloquear()
+    await confirmar()
+    expect(await titulo('Entrar')).toBeInTheDocument()
+  })
+  it('a resposta que chega depois de trocar de conta não avisa nem pede a lista', async () => {
+    const atrasada = adiada()
+    simular(BLOQUEAR, atrasada.simulada)
+    await abrirTela()
+    await tocarEmBloquear()
+    await confirmar()
+    act(() => useSessao.getState().definirConta(convidado))
+    const antes = pedidos('GET /v1/guests').length
+    await act(async () => atrasada.responder(204))
+    expect(pedidos('GET /v1/guests')).toHaveLength(antes)
+    expect(useLoja.getState().aviso).toBeNull()
   })
 })

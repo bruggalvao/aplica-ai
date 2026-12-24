@@ -22,6 +22,8 @@ const (
 	OwnerOnly       Code = "so_dono"
 	// WrongCredentials never says which of the email and the password was wrong.
 	WrongCredentials Code = "credenciais_invalidas"
+	// AccessBlocked is only said to who has the right password.
+	AccessBlocked Code = "acesso_bloqueado"
 )
 
 // Field says what is wrong with one field of the request.

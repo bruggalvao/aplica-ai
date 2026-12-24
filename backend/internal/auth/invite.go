@@ -26,6 +26,7 @@ type personResponse struct {
 	Email     string    `json:"email"`
 	Owner     bool      `json:"dono"`
 	CreatedAt time.Time `json:"criada_em"`
+	Blocked   bool      `json:"bloqueada"`
 }
 
 // inviteResponse is a pending invite. It never carries the link, which only the creation gives.
@@ -75,6 +76,7 @@ func (a *Auth) listGuests(w http.ResponseWriter, r *http.Request) {
 	for _, person := range people {
 		list.People = append(list.People, personResponse{
 			ID: person.ID, Email: person.Email, Owner: person.Owner, CreatedAt: person.CreatedAt.UTC(),
+			Blocked: person.Blocked,
 		})
 	}
 	for _, invite := range invites {

@@ -1,5 +1,5 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import { Acesso, Alerta, CARTAO, TituloDoCartao } from '@/componentes/Acesso'
+import { type FormEvent, useEffect, useState } from 'react'
+import { Acesso, Alerta, Aviso, CARTAO, TituloDoCartao } from '@/componentes/Acesso'
 import { Botao } from '@/componentes/ui/Botao'
 import { Campo, CampoSenha } from '@/componentes/ui/Campo'
 import { conferirConvite, criarConta, type DadosDoConvite, type Recusa, type Resposta } from '@/estado/acesso'
@@ -7,7 +7,7 @@ import { textoDaRecusa, useEnvio, useEspera } from '@/estado/envio'
 import { type Conta, FALHA_AO_SAIR, useSessao } from '@/estado/sessao'
 
 const CODIGO_VALIDO = /^[A-Za-z0-9_-]+$/
-const MORTO: Recusa = { tipo: 'recusa', status: 410, detalhe: null, campos: [], espera: 0 }
+const MORTO: Recusa = { tipo: 'recusa', status: 410, detalhe: null, codigo: null, campos: [], espera: 0 }
 const SEM_SERVIDOR = 'Não deu para falar com o servidor.'
 
 const TEXTOS = {
@@ -46,20 +46,6 @@ export default function Convite({ codigo }: { codigo: string }) {
   }
   if (situacao === 'dentro' && conta) return <OutraConta conta={conta} email={resposta.dados.email} />
   return <CriarConta codigo={codigo} convite={resposta.dados} aoMorrer={setResposta} />
-}
-
-function Aviso({ titulo, texto, children }: { titulo: string; texto: string; children: ReactNode }) {
-  return (
-    <Acesso>
-      <section className={CARTAO}>
-        <div>
-          <h1 className="font-titulo text-[28px] leading-[1.15] font-medium tracking-[-0.5px] text-texto-principal">{titulo}</h1>
-          <p className="mt-2 text-texto-suave texto-corpo [overflow-wrap:anywhere]">{texto}</p>
-        </div>
-        {children}
-      </section>
-    </Acesso>
-  )
 }
 
 function LinkMorto() {
