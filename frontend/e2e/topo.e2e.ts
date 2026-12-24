@@ -7,7 +7,11 @@ const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00
 
 const titulo = (page: Page) => page.getByRole('heading', { level: 1 })
 const contaNoTopo = (page: Page, email = EMAIL) => page.getByRole('button', { name: `${email}, abrir menu da conta` })
-const rolagemParaOLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+// O app corta o que passa da borda, então a página nunca rola: mede o topo e o conteúdo por dentro.
+const passaDaBorda = (page: Page) =>
+  page.evaluate(() =>
+    Math.max(...[...document.querySelectorAll('header, main')].flatMap((e) => [e.scrollWidth - e.clientWidth, e.getBoundingClientRect().right - innerWidth])),
+  )
 
 async function abrir(page: Page, endereco: string, email = EMAIL) {
   await simular(page, '/v1/account', { status: 200, json: { ...conta, email } })
@@ -32,7 +36,7 @@ for (const esquema of ['light', 'dark'] as const) {
 
         await expect(page.getByPlaceholder('Buscar empresa ou tela'), endereco).toHaveCount(0)
         await expect(page.getByRole('button', { name: 'Nova candidatura' }), endereco).toHaveCount(0)
-        expect(await rolagemParaOLado(page), endereco).toBeLessThanOrEqual(0)
+        expect(await passaDaBorda(page), endereco).toBeLessThanOrEqual(0)
       }
     })
   }
@@ -126,7 +130,7 @@ test.describe('no celular', () => {
     // Uma linha só: a letra tem 28px.
     expect(texto.height).toBeLessThan(2 * 28)
     await expect(titulo(page)).toHaveCSS('text-overflow', 'ellipsis')
-    expect(await rolagemParaOLado(page)).toBeLessThanOrEqual(0)
+    expect(await passaDaBorda(page)).toBeLessThanOrEqual(0)
   })
 })
 
