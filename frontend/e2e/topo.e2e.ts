@@ -16,7 +16,9 @@ const passaDaBorda = (page: Page) =>
 async function abrir(page: Page, endereco: string, email = EMAIL) {
   await simular(page, '/v1/account', { status: 200, json: { ...conta, email } })
   await page.goto(endereco)
-  await expect(titulo(page)).toBeVisible()
+  // A tela de entrada também tem um título e aparece antes da conta chegar; a tela do app chega depois do topo.
+  await expect(page.locator('header').getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('main > div > *').first()).toBeVisible()
 }
 
 async function caixa(alvo: Locator) {
