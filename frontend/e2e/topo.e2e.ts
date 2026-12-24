@@ -2,19 +2,18 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, simular, test } from './api'
 
 const EMAIL = 'lia@exemplo.com'
-const EMAIL_COMPRIDO = 'um-endereco-de-exemplo-bem-comprido@exemplo.com'
 const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
 
 const titulo = (page: Page) => page.getByRole('heading', { level: 1 })
-const contaNoTopo = (page: Page, email = EMAIL) => page.getByRole('button', { name: `${email}, abrir menu da conta` })
+const contaNoTopo = (page: Page) => page.getByRole('button', { name: `${EMAIL}, abrir menu da conta` })
 // O app corta o que passa da borda, então a página nunca rola: mede o topo e o conteúdo por dentro.
 const passaDaBorda = (page: Page) =>
   page.evaluate(() =>
     Math.max(...[...document.querySelectorAll('header, main')].flatMap((e) => [e.scrollWidth - e.clientWidth, e.getBoundingClientRect().right - innerWidth])),
   )
 
-async function abrir(page: Page, endereco: string, email = EMAIL) {
-  await simular(page, '/v1/account', { status: 200, json: { ...conta, email } })
+async function abrir(page: Page, endereco: string) {
+  await simular(page, '/v1/account', { status: 200, json: conta })
   await page.goto(endereco)
   // A tela de entrada também tem um título e aparece antes da conta chegar; a tela do app chega depois do topo.
   await expect(page.locator('header').getByRole('heading', { level: 1 })).toBeVisible()
@@ -33,7 +32,7 @@ for (const esquema of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: esquema })
       await page.setViewportSize({ width: largura, height: 800 })
 
-      for (const endereco of ['/#hoje', '/#candidaturas', '/#perfil']) {
+      for (const endereco of ['/#vagas', '/#candidaturas', '/#perfil']) {
         await abrir(page, endereco)
 
         await expect(page.getByPlaceholder('Buscar empresa ou tela'), endereco).toHaveCount(0)
@@ -46,7 +45,7 @@ for (const esquema of ['light', 'dark'] as const) {
 
 // Sem a busca, o atalho volta a ser do navegador.
 test('Ctrl K e Cmd K não fazem nada no app', async ({ page }) => {
-  await abrir(page, '/#hoje')
+  await abrir(page, '/#vagas')
   await page.evaluate(() => {
     addEventListener('keydown', (e) => {
       if (e.key === 'k') document.body.dataset.canceladas = `${document.body.dataset.canceladas ?? ''}${e.defaultPrevented} `
@@ -70,7 +69,7 @@ test.describe('no celular', () => {
       await page.setViewportSize({ width: largura, height: 740 })
       await abrir(page, '/#candidaturas')
 
-      const marca = await caixa(page.getByRole('link', { name: 'FastApply, ir para Hoje' }))
+      const marca = await caixa(page.getByRole('link', { name: 'AplicaAi, ir para Vagas' }))
       // O bloco com o título e o resumo.
       const bloco = await caixa(titulo(page).locator('xpath=..'))
       const botao = await caixa(contaNoTopo(page))
@@ -91,7 +90,7 @@ test.describe('no celular', () => {
     test(`em ${largura}px, o menu da conta troca o tema e mostra Sair`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'light' })
       await page.setViewportSize({ width: largura, height: 740 })
-      await abrir(page, '/#hoje')
+      await abrir(page, '/#vagas')
 
       await contaNoTopo(page).click()
       await expect(page.getByRole('menuitem', { name: 'Sair' })).toBeVisible()
@@ -101,7 +100,7 @@ test.describe('no celular', () => {
     })
   }
 
-  for (const endereco of ['/#perfil', '/#candidaturas', '/#mentor']) {
+  for (const endereco of ['/#perfil', '/#candidaturas']) {
     test(`em 360px, o ponto do resumo fica ao lado do começo do texto em ${endereco}`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 740 })
       await abrir(page, endereco)
@@ -120,20 +119,6 @@ test.describe('no celular', () => {
       expect(ponto.meio).toBeLessThan(primeiraLinha.bottom)
     })
   }
-
-  test('em 320px, um e-mail comprido no título termina em reticências, sem invadir a conta', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 740 })
-    await abrir(page, '/#hoje', EMAIL_COMPRIDO)
-
-    const texto = await caixa(titulo(page))
-    const botao = await caixa(contaNoTopo(page, EMAIL_COMPRIDO))
-
-    expect(texto.direita).toBeLessThanOrEqual(botao.x)
-    // Uma linha só: a letra tem 28px.
-    expect(texto.height).toBeLessThan(2 * 28)
-    await expect(titulo(page)).toHaveCSS('text-overflow', 'ellipsis')
-    expect(await passaDaBorda(page)).toBeLessThanOrEqual(0)
-  })
 })
 
 // Entre o menu lateral e a tela larga, a busca cobria o fim deste título.

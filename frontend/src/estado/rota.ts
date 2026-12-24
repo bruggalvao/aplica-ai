@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
-export const ROTAS = ['hoje', 'candidaturas', 'fila', 'agenda', 'analises', 'mentor', 'integracoes', 'convidados', 'perfil'] as const
+export const ROTAS = ['vagas', 'candidaturas', 'perfil', 'convidados'] as const
 export type Rota = (typeof ROTAS)[number]
 
 /** Telas que só o dono do app vê. A API recusa de qualquer jeito: isto é o que a pessoa enxerga. */
@@ -11,10 +11,7 @@ const assinar = (avisar: () => void) => {
   return () => removeEventListener('hashchange', avisar)
 }
 
-const ler = (): Rota => {
-  const nome = location.hash.slice(1)
-  return ROTAS.find((rota) => rota === nome) ?? 'hoje'
-}
+const lerEndereco = () => location.hash
 
 /** O código de `#convite/<código>`, ou `null` fora de um link de convite. */
 const lerConvite = (): string | null => {
@@ -22,7 +19,15 @@ const lerConvite = (): string | null => {
   return nome === 'convite' ? resto.join('/') : null
 }
 
-export const useRota = () => useSyncExternalStore(assinar, ler)
+/** A tela do endereço. Vazio, antigo, desconhecido ou de tela que a pessoa não vê: vira `#vagas`, sem ficar no histórico. */
+export function useRota(dono: boolean): Rota {
+  const endereco = useSyncExternalStore(assinar, lerEndereco)
+  const rota = ROTAS.find((r) => r === endereco.slice(1) && podeVer(r, dono)) ?? 'vagas'
+  useEffect(() => {
+    if (endereco !== `#${rota}`) location.replace(`#${rota}`)
+  }, [endereco, rota])
+  return rota
+}
 export const useConvite = () => useSyncExternalStore(assinar, lerConvite)
 export const irPara = (rota: Rota) => {
   location.hash = rota

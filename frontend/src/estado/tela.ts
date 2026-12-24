@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import type { Etapa } from '@/dominio/tipos'
-import { irPara } from './rota'
 
-type Modal = { tipo: 'candidatura'; id: string } | { tipo: 'nova' }
+type Modal = { tipo: 'candidatura'; id: string }
 
 type Tela = {
   modal: Modal | null
@@ -12,7 +11,6 @@ type Tela = {
   abrir(modal: Modal, origem?: HTMLElement | null): void
   fechar(): void
   filtrarEtapa(etapa: Etapa | 'todas'): void
-  verEtapa(etapa: Etapa): void
 }
 
 export const useTela = create<Tela>((set) => ({
@@ -23,8 +21,4 @@ export const useTela = create<Tela>((set) => ({
   abrir: (modal, origem = null) => set({ modal, origem, aberto: true }),
   fechar: () => set({ aberto: false }),
   filtrarEtapa: (etapa) => set({ etapa }),
-  verEtapa(etapa) {
-    set({ etapa })
-    irPara('candidaturas')
-  },
 }))

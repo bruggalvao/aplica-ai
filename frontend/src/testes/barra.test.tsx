@@ -8,7 +8,7 @@ import { useLoja } from '@/estado/loja'
 const montar = () =>
   render(
     <LazyMotion features={domMax} strict>
-      <Barra rota="hoje" />
+      <Barra rota="vagas" />
     </LazyMotion>,
   )
 const salvo = () => JSON.parse(localStorage.getItem('fastapply:aparencia') ?? '{}')
@@ -23,22 +23,11 @@ beforeEach(() => {
 })
 
 describe('barra lateral', () => {
-  it('marca a tela atual e mostra quantas vagas esperam na fila', () => {
+  it('marca a tela atual', () => {
     montar()
     const [lateral] = screen.getAllByRole('navigation', { name: 'Principal' })
-    expect(within(lateral).getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page')
-    expect(within(lateral).getByRole('link', { name: /Agenda/ })).not.toHaveAttribute('aria-current')
-    const fila = useLoja.getState().fila.length
-    expect(within(lateral).getByRole('link', { name: `Fila do robô, ${fila} vagas esperando` })).toBeInTheDocument()
-  })
-  it('no mobile, as telas sem aba marcam o Perfil', () => {
-    render(
-      <LazyMotion features={domMax} strict>
-        <Barra rota="mentor" />
-      </LazyMotion>,
-    )
-    const abas = screen.getByRole('navigation', { name: 'Abas' })
-    expect(within(abas).getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page')
+    expect(within(lateral).getByRole('link', { name: 'Vagas' })).toHaveAttribute('aria-current', 'page')
+    expect(within(lateral).getByRole('link', { name: 'Candidaturas' })).not.toHaveAttribute('aria-current')
   })
   it('o menu da conta leva ao perfil e fecha com Esc', async () => {
     montar()

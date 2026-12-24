@@ -50,7 +50,7 @@ export default function Convite({ codigo }: { codigo: string }) {
 
 function LinkMorto() {
   const jaTenhoConta = () => {
-    location.replace('#hoje')
+    location.replace('#vagas')
     // Se a conta foi criada e só a resposta se perdeu, a pessoa já entra.
     void useSessao.getState().carregar()
   }
@@ -96,7 +96,7 @@ function OutraConta({ conta, email }: { conta: Conta; email: string }) {
       <Botao tamanho="g" className="w-full" disabled={saindo} onClick={() => void sairEAbrir()}>
         Sair e abrir o convite
       </Botao>
-      <Botao tipo="fantasma" onClick={() => location.replace('#hoje')}>
+      <Botao tipo="fantasma" onClick={() => location.replace('#vagas')}>
         Continuar na minha conta
       </Botao>
     </Aviso>

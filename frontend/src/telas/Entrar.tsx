@@ -33,9 +33,12 @@ function Formulario({ aoBloquear }: { aoBloquear(): void }) {
   async function aoEnviar(evento: FormEvent) {
     evento.preventDefault()
     const resposta = await enviar(senha, () => entrar(email, senha))
-    if (resposta?.tipo === 'ok') useSessao.getState().definirConta(resposta.dados)
     // Pelo código, não pelo 403: o login também recusa com 403 o pedido de outro endereço.
     if (resposta?.tipo === 'recusa' && resposta.codigo === 'acesso_bloqueado') aoBloquear()
+    if (resposta?.tipo !== 'ok') return
+    // Quem entra cai em Vagas, mesmo que o endereço ainda seja o da tela em que saiu. Primeiro o endereço, depois a conta.
+    location.replace('#vagas')
+    useSessao.getState().definirConta(resposta.dados)
   }
 
   return (

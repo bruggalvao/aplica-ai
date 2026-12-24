@@ -11,16 +11,13 @@ const dono = {
 
 const titulo = (page: Page) => page.getByRole('heading', { level: 1 })
 
-// Cada teste passa por nove telas; no Safari simulado isso chega perto dos 30s do limite padrão.
-test.slow()
-
 async function entrar(page: Page) {
   await simular(page, '/v1/account', { status: 200, json: dono })
   await simular(page, '/v1/guests', {
     status: 200,
     json: { pessoas: [dono], convites: [] },
   })
-  await page.goto('/#hoje')
+  await page.goto('/')
   // A tela de entrada aparece antes da conta chegar: só o app tem o topo.
   await expect(page.locator('header')).toBeVisible()
 }
@@ -82,18 +79,13 @@ test('no computador, o menu lateral leva a todas as telas', async ({ page }) => 
   await entrar(page)
   const lateral = page.getByRole('navigation', { name: 'Principal' })
 
-  for (const [link, rota, nome] of [
-    [/^Candidaturas/, 'candidaturas', 'Candidaturas'],
-    [/^Fila do robô/, 'fila', 'Fila do robô'],
-    [/^Agenda/, 'agenda', 'Agenda'],
-    [/^Análises/, 'analises', 'Análises'],
-    [/^Mentor IA/, 'mentor', 'Mentor IA'],
-    [/^Integrações/, 'integracoes', 'Integrações'],
-    [/^Perfil/, 'perfil', 'Perfil'],
-    [/^Convidados/, 'convidados', 'Convidados'],
-    [/^Hoje/, 'hoje', /^Olá, /],
+  for (const [nome, rota] of [
+    ['Candidaturas', 'candidaturas'],
+    ['Perfil', 'perfil'],
+    ['Convidados', 'convidados'],
+    ['Vagas', 'vagas'],
   ] as const) {
-    await abrirTela(page, lateral.getByRole('link', { name: link }))
+    await abrirTela(page, lateral.getByRole('link', { name: nome }))
     await chegou(page, rota, nome)
   }
 })
@@ -105,34 +97,21 @@ test.describe('no celular', () => {
     isMobile: true,
   })
 
-  // Sem a busca do topo, as abas e os atalhos do Perfil são o único caminho.
-  test('as abas e os atalhos do Perfil levam a todas as telas', async ({ page }) => {
+  // Sem a busca do topo, as abas são o único caminho.
+  test('as abas levam a todas as telas', async ({ page }) => {
     await entrar(page)
     const abas = page.getByRole('navigation', { name: 'Abas' })
 
-    for (const [aba, rota, nome] of [
-      [/Quadro$/, 'candidaturas', 'Candidaturas'],
-      [/Fila$/, 'fila', 'Fila do robô'],
-      [/Agenda$/, 'agenda', 'Agenda'],
-      [/Perfil$/, 'perfil', 'Perfil'],
-      [/Hoje$/, 'hoje', /^Olá, /],
-    ] as const) {
-      await abrirTela(page, abas.getByRole('link', { name: aba }))
-      await chegou(page, rota, nome)
-      await pontoAoLadoDoTexto(page, rota)
-      await contaNaDireita(page, rota)
-    }
-
-    for (const [atalho, rota] of [
-      ['Análises', 'analises'],
-      ['Mentor IA', 'mentor'],
-      ['Integrações', 'integracoes'],
+    for (const [nome, rota] of [
+      ['Candidaturas', 'candidaturas'],
+      ['Perfil', 'perfil'],
       ['Convidados', 'convidados'],
+      ['Vagas', 'vagas'],
     ] as const) {
-      await abrirTela(page, abas.getByRole('link', { name: /Perfil$/ }))
-      await abrirTela(page, page.getByRole('navigation', { name: 'Atalhos' }).getByRole('link', { name: atalho }))
-      await chegou(page, rota, atalho)
-      await pontoAoLadoDoTexto(page, rota)
+      await abrirTela(page, abas.getByRole('link', { name: nome }))
+      await chegou(page, rota, nome)
+      // Vagas não tem resumo no topo, então não tem ponto.
+      if (rota !== 'vagas') await pontoAoLadoDoTexto(page, rota)
       await contaNaDireita(page, rota)
     }
   })

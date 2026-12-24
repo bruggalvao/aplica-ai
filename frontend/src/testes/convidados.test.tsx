@@ -195,31 +195,32 @@ const botaoCancelar = () => screen.findByRole('button', { name: 'Cancelar convit
 const guardado = () => JSON.stringify([useConvidados.getState(), { ...localStorage }, { ...sessionStorage }, useLoja.getState().aviso, location.href])
 
 describe('quem vê a tela Convidados', () => {
-  it('o dono acha a tela na lateral e nos atalhos do Perfil', async () => {
+  it('o dono acha a tela na lateral e nas abas', async () => {
     entrarComo(dono, '/#perfil')
     const lateral = await navegacao('Principal')
     expect(within(lateral).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
-    expect(within(await navegacao('Atalhos')).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
+    expect(within(await navegacao('Abas')).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
   })
   it('o convidado não acha a tela em lugar nenhum', async () => {
     entrarComo(convidado, '/#perfil')
-    const atalhos = await navegacao('Atalhos')
-    expect(within(atalhos).queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
+    const abas = await navegacao('Abas')
+    expect(within(abas).queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
   })
-  it('#convidados leva o convidado para o Hoje, sem desenhar a tela nem pedir a lista', async () => {
+  it('#convidados leva o convidado para as Vagas, sem desenhar a tela nem pedir a lista', async () => {
     entrarComo(convidado, '/#convidados')
     const lateral = await navegacao('Principal')
-    expect(within(lateral).getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page')
-    expect(await screen.findByRole('heading', { level: 1, name: /Olá/ })).toBeInTheDocument()
+    expect(within(lateral).getByRole('link', { name: 'Vagas' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Vagas' })).toBeInTheDocument()
+    expect(location.hash).toBe('#vagas')
     expect(screen.queryByRole('heading', { name: 'Convidar alguém' })).not.toBeInTheDocument()
     expect(pedidos('GET /v1/guests')).toHaveLength(0)
   })
-  it('a tela marca a lateral no computador e a aba Perfil no celular, e resume a lista no topo', async () => {
+  it('a tela marca a lateral no computador e a aba no celular, e resume a lista no topo', async () => {
     await abrirTela()
     const lateral = await navegacao('Principal')
     expect(within(lateral).getByRole('link', { name: 'Convidados' })).toHaveAttribute('aria-current', 'page')
-    expect(within(await navegacao('Abas')).getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page')
+    expect(within(await navegacao('Abas')).getByRole('link', { name: 'Convidados' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: 'Convidados' })).toBeInTheDocument()
     expect(await screen.findByText('2 pessoas, 1 convite pendente')).toBeInTheDocument()
   })
@@ -295,7 +296,7 @@ describe('gerar um convite', () => {
     await abrirTela()
     await gerar()
     await titulo('Convite pronto')
-    irPara('/#hoje')
+    irPara('/#vagas')
     // A tela sai com uma animação curta: espera ela ir embora.
     await waitForElementToBeRemoved(() => screen.queryByRole('heading', { name: 'Convite pronto' }), LENTO)
     irPara('/#convidados')

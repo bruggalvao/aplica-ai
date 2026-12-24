@@ -1,7 +1,4 @@
 import * as m from 'motion/react-m'
-import { useMemo } from 'react'
-import { contemPalavra, texParaTexto } from '@/dominio/ats'
-import { normalizar } from '@/dominio/funil'
 import { ETAPAS, NOME_ETAPA } from '@/dominio/tipos'
 import { useLoja } from '@/estado/loja'
 import { useTela } from '@/estado/tela'
@@ -17,12 +14,10 @@ import { COR_DA_ETAPA } from './ui/Etapa'
 export function DetalheCandidatura({ id }: { id: string }) {
   const candidatura = useLoja((s) => s.candidaturas.find((c) => c.id === id))
   const entrevista = useLoja((s) => s.entrevistas.find((e) => e.candidaturaId === id))
-  const tex = useLoja((s) => s.perfil.tex)
   const { mover, anotar, arquivar } = useLoja.getState()
   const fechar = useTela((s) => s.fechar)
-  const curriculo = useMemo(() => normalizar(texParaTexto(tex)), [tex])
   if (!candidatura) return null
-  const { empresa, cargo, plataforma, etapa, aderencia, salario, palavras, historico, peloRobo, notas } = candidatura
+  const { empresa, cargo, plataforma, etapa, salario, palavras, historico, notas } = candidatura
 
   return (
     <div className="flex min-h-full flex-col gap-6 p-6 sm:p-10">
@@ -77,8 +72,6 @@ export function DetalheCandidatura({ id }: { id: string }) {
             {[
               ['Plataforma', plataforma],
               ['Salário', salario ?? 'Não informado'],
-              ['Combina com você', `${aderencia} de 10`],
-              ['Quem enviou', peloRobo ? 'Robô' : 'Você'],
             ].map(([nome, valor]) => (
               <div key={nome}>
                 <dt className="text-texto-apagado texto-detalhe">{nome}</dt>
@@ -89,20 +82,12 @@ export function DetalheCandidatura({ id }: { id: string }) {
           {palavras.length > 0 && (
             <>
               <h3 className="text-texto-principal texto-corpo-forte">O que a vaga pede</h3>
-              <p className="mt-1 mb-3 text-texto-apagado texto-detalhe">Comparado com o currículo do seu perfil.</p>
-              <ul className="flex flex-wrap gap-2">
-                {palavras.map((palavra) => {
-                  const tem = contemPalavra(curriculo, palavra)
-                  return (
-                    <li key={palavra}>
-                      <Chip tipo={tem ? 'sucesso' : 'neutro'} className="gap-1.5">
-                        <span aria-hidden>{tem ? '✓' : '✕'}</span>
-                        <span className="sr-only">{tem ? 'Você tem: ' : 'Falta: '}</span>
-                        {palavra}
-                      </Chip>
-                    </li>
-                  )
-                })}
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {palavras.map((palavra) => (
+                  <li key={palavra}>
+                    <Chip tipo="neutro">{palavra}</Chip>
+                  </li>
+                ))}
               </ul>
             </>
           )}
@@ -132,9 +117,7 @@ export function DetalheCandidatura({ id }: { id: string }) {
               >
                 <span aria-hidden className="absolute top-1.5 left-0 size-2.5 rounded-full" style={{ background: COR_DA_ETAPA[passo.etapa] }} />
                 {i < historico.length - 1 && <span aria-hidden className="absolute top-5 bottom-0 left-[4px] w-0.5 bg-superficie-divisor" />}
-                <p className="text-texto-principal texto-rotulo">
-                  {i === historico.length - 1 ? `Enviada ${peloRobo ? 'pelo robô' : 'por você'}` : `Passou para ${NOME_ETAPA[passo.etapa]}`}
-                </p>
+                <p className="text-texto-principal texto-rotulo">{i === historico.length - 1 ? 'Enviada' : `Passou para ${NOME_ETAPA[passo.etapa]}`}</p>
                 <p className="text-texto-apagado texto-detalhe">
                   {dataCurta(passo.em)}, {haQuanto(passo.em)}
                 </p>
