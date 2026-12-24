@@ -47,6 +47,9 @@ async function entrarComErroEDepoisCerto(page: Page) {
   await page.getByRole('button', { name: 'Entrar' }).click()
 
   await expect(portal(page)).toBeVisible()
+  // Quem entra sem endereço cai em Vagas (specs/002, critério 3).
+  await expect(page.getByRole('heading', { level: 1, name: 'Vagas' })).toBeVisible()
+  await expect(page).toHaveURL(/#vagas$/)
 }
 
 async function salvarNomeNoPerfil(page: Page, nome: string) {
