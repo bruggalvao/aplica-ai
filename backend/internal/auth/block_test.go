@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lucasmarujo/FastApply/backend/internal/database/queries"
 )
 
 const (
@@ -217,6 +219,22 @@ func TestTheOwnerCannotBeBlocked(t *testing.T) {
 		t.Errorf("the owner was marked as blocked")
 	}
 	owner.wantStatus(http.StatusOK, http.MethodGet, accountPath)
+}
+
+// The route refuses the owner first. The query refuses too, so that no other caller can ever lock the owner out.
+func TestBlockQueryNeverMarksTheOwner(t *testing.T) {
+	api := newAPI(t, withOwner)
+	api.ownerBrowser(t)
+	id := api.text(t, `SELECT id::text FROM account WHERE owner`)
+
+	marked, err := queries.New(api.pool).BlockAccount(t.Context(), id)
+
+	if err != nil || marked != 0 {
+		t.Errorf("got %d rows and error %v, want no row", marked, err)
+	}
+	if saved := api.count(t, "account WHERE blocked_at IS NOT NULL"); saved != 0 {
+		t.Errorf("the owner was marked as blocked")
+	}
 }
 
 func TestGuestListSaysWhoIsBlocked(t *testing.T) {
