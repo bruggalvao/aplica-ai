@@ -222,22 +222,10 @@
   font-size: 40px;
   line-height: 43px;
 }
-@utility titulo-destaque {
-  font-family: var(--font-titulo);
-  font-weight: 500;
-  font-size: 36px;
-  line-height: normal;
-}
 @utility titulo-numero-medio {
   font-family: var(--font-titulo);
   font-weight: 500;
   font-size: 28px;
-  line-height: normal;
-}
-@utility titulo-hora {
-  font-family: var(--font-titulo);
-  font-weight: 500;
-  font-size: 26px;
   line-height: normal;
 }
 @utility titulo-marca {
@@ -341,13 +329,6 @@
   font-weight: 600;
   font-size: 11px;
   line-height: normal;
-}
-@utility texto-selo {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 10px;
-  line-height: normal;
-  letter-spacing: 0.06em;
 }
 @utility sombra-flutuante {
   box-shadow: 0 20px 60px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.7));

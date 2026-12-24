@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MotionGlobalConfig } from 'motion/react'
 import { App } from '@/App'
 import { conferirConvite, criarConta, entrar } from '@/estado/acesso'
 import { useLoja } from '@/estado/loja'
@@ -46,6 +47,8 @@ const trocarEndereco = (endereco: string) =>
   })
 
 beforeAll(() => {
+  // No jsdom, depois do relógio falso, a saída de uma tela nunca termina e a seguinte não monta.
+  MotionGlobalConfig.skipAnimations = true
   Element.prototype.scrollTo = () => {}
   // O aviso do portal usa popover, que o jsdom não tem.
   HTMLElement.prototype.showPopover = () => {}
@@ -516,6 +519,9 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     await userEvent.type(await screen.findByLabelText('E-mail'), email)
     await userEvent.type(screen.getByLabelText('Senha'), SENHA)
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    // Quem entra cai em Vagas: para conferir o Perfil, vai até ele.
+    await screen.findByRole('heading', { name: 'Ainda não há vagas.' })
+    await trocarEndereco('/#perfil')
   }
   const lojasZeradas = () => {
     const guardado = JSON.stringify(useLoja.getState())
@@ -569,8 +575,6 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     await trocarEndereco(`/#convite/${CODIGO}`)
     await userEvent.click(await screen.findByRole('button', { name: 'Já tenho conta' }))
     await screen.findByRole('button', { name: 'Entrar' })
-    // Ainda sem o portal na tela: ele já abre direto no Perfil.
-    await trocarEndereco('/#perfil')
     await entrarComo(outra.email)
 
     expect(await campo()).not.toHaveValue(RASCUNHO)
@@ -601,6 +605,9 @@ describe('o perfil de cada conta', () => {
     await userEvent.type(await screen.findByLabelText('E-mail'), email)
     await userEvent.type(screen.getByLabelText('Senha'), SENHA)
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+    // Quem entra cai em Vagas: para conferir o Perfil, vai até ele.
+    await screen.findByRole('heading', { name: 'Ainda não há vagas.' })
+    await trocarEndereco('/#perfil')
   }
   const campoNome = () => screen.findByLabelText('Nome')
   const campoCurriculo = () => screen.getByLabelText('Currículo em LaTeX')

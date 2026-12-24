@@ -88,6 +88,34 @@ afterEach(() => {
   expect(semSimulacao).toEqual([])
 })
 
+describe('quem entra cai em Vagas, mesmo que o endereço fosse de outra tela', () => {
+  const preencherEEntrar = async () => {
+    await userEvent.type(await screen.findByLabelText('E-mail'), convidado.email)
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha de teste')
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
+  }
+  it.each(['/#perfil', '/#candidaturas'])('sem sessão em %s, como quando ela vence', async (endereco) => {
+    api.set('/v1/account', json(401, {}))
+    history.replaceState(null, '', endereco)
+    render(<App />)
+    api.set('/v1/auth/login', json(200, convidado))
+    await preencherEEntrar()
+    await titulo('Vagas')
+    expect(location.hash).toBe('#vagas')
+  })
+  it('depois de sair pelo menu em Perfil', async () => {
+    api.set('/v1/auth/logout', () => new Response(null, { status: 204 }))
+    api.set('/v1/auth/login', json(200, convidado))
+    abrir('/#perfil')
+    await titulo('Perfil')
+    await userEvent.click(screen.getAllByRole('button', { name: `${convidado.email}, abrir menu da conta` })[0] as HTMLElement)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sair' }))
+    await preencherEEntrar()
+    await titulo('Vagas')
+    expect(location.hash).toBe('#vagas')
+  })
+})
+
 describe('endereços', () => {
   it.each(['/', '/#hoje', '/#fila', '/#agenda', '/#analises', '/#mentor', '/#integracoes', '/#qualquer-coisa'])(
     '%s abre Vagas e vira #vagas',
