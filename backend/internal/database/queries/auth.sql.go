@@ -162,6 +162,15 @@ func (q *Queries) DeleteOldLoginFailures(ctx context.Context, arg DeleteOldLogin
 	return err
 }
 
+const deletePasswordReset = `-- name: DeletePasswordReset :exec
+DELETE FROM password_reset WHERE account_id = $1
+`
+
+func (q *Queries) DeletePasswordReset(ctx context.Context, accountID string) error {
+	_, err := q.db.Exec(ctx, deletePasswordReset, accountID)
+	return err
+}
+
 const deleteSession = `-- name: DeleteSession :execrows
 DELETE FROM session WHERE id = $1 AND account_id = $2 AND expires_at > now()
 `
@@ -187,6 +196,23 @@ DELETE FROM session WHERE token_hash = $1
 func (q *Queries) DeleteSessionByToken(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSessionByToken, tokenHash)
 	return err
+}
+
+const findEmergencyAccount = `-- name: FindEmergencyAccount :one
+SELECT id, email FROM account WHERE owner AND emergency_code_used IS DISTINCT FROM $1::bytea
+`
+
+type FindEmergencyAccountRow struct {
+	ID    string
+	Email string
+}
+
+// The owner, while this emergency code was not the last one used.
+func (q *Queries) FindEmergencyAccount(ctx context.Context, codeHash []byte) (FindEmergencyAccountRow, error) {
+	row := q.db.QueryRow(ctx, findEmergencyAccount, codeHash)
+	var i FindEmergencyAccountRow
+	err := row.Scan(&i.ID, &i.Email)
+	return i, err
 }
 
 const findLiveInvite = `-- name: FindLiveInvite :one
@@ -223,6 +249,25 @@ func (q *Queries) FindPasswordAccount(ctx context.Context, email string) (FindPa
 		&i.Owner,
 		&i.CreatedAt,
 	)
+	return i, err
+}
+
+const findPasswordReset = `-- name: FindPasswordReset :one
+SELECT account.id, account.email
+FROM password_reset
+JOIN account ON account.id = password_reset.account_id
+WHERE password_reset.token_hash = $1 AND password_reset.expires_at > now() AND account.blocked_at IS NULL
+`
+
+type FindPasswordResetRow struct {
+	ID    string
+	Email string
+}
+
+func (q *Queries) FindPasswordReset(ctx context.Context, tokenHash []byte) (FindPasswordResetRow, error) {
+	row := q.db.QueryRow(ctx, findPasswordReset, tokenHash)
+	var i FindPasswordResetRow
+	err := row.Scan(&i.ID, &i.Email)
 	return i, err
 }
 
@@ -402,17 +447,40 @@ func (q *Queries) ListSessions(ctx context.Context, accountID string) ([]ListSes
 	return items, nil
 }
 
-const lockLoginAccount = `-- name: LockLoginAccount :one
-SELECT (blocked_at IS NOT NULL)::boolean AS blocked FROM account WHERE id = $1 FOR SHARE
+const lockAccountForReset = `-- name: LockAccountForReset :one
+SELECT owner, (blocked_at IS NOT NULL)::boolean AS blocked FROM account WHERE id = $1 FOR UPDATE
 `
+
+type LockAccountForResetRow struct {
+	Owner   bool
+	Blocked bool
+}
+
+// Generating and blocking take turns on this lock: a block that is being saved is waited for and seen.
+func (q *Queries) LockAccountForReset(ctx context.Context, id string) (LockAccountForResetRow, error) {
+	row := q.db.QueryRow(ctx, lockAccountForReset, id)
+	var i LockAccountForResetRow
+	err := row.Scan(&i.Owner, &i.Blocked)
+	return i, err
+}
+
+const lockLoginAccount = `-- name: LockLoginAccount :one
+SELECT (blocked_at IS NOT NULL)::boolean AS blocked, password_hash FROM account WHERE id = $1 FOR SHARE
+`
+
+type LockLoginAccountRow struct {
+	Blocked      bool
+	PasswordHash string
+}
 
 // The share lock makes the login and a block of the same account take turns: a block that is being saved is
 // waited for and seen, and one that arrives after waits for the new session and ends it.
-func (q *Queries) LockLoginAccount(ctx context.Context, id string) (bool, error) {
+// The hash comes back too: a password that changed after it was checked opens no session.
+func (q *Queries) LockLoginAccount(ctx context.Context, id string) (LockLoginAccountRow, error) {
 	row := q.db.QueryRow(ctx, lockLoginAccount, id)
-	var blocked bool
-	err := row.Scan(&blocked)
-	return blocked, err
+	var i LockLoginAccountRow
+	err := row.Scan(&i.Blocked, &i.PasswordHash)
+	return i, err
 }
 
 const lockLoginEmail = `-- name: LockLoginEmail :exec
@@ -474,6 +542,64 @@ func (q *Queries) SaveInvite(ctx context.Context, arg SaveInviteParams) (SaveInv
 	return i, err
 }
 
+const savePasswordReset = `-- name: SavePasswordReset :one
+INSERT INTO password_reset (account_id, token_hash, expires_at)
+VALUES ($1, $2, now() + make_interval(secs => $3::float8))
+ON CONFLICT (account_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at
+RETURNING expires_at
+`
+
+type SavePasswordResetParams struct {
+	AccountID       string
+	TokenHash       []byte
+	LifetimeSeconds float64
+}
+
+// A new link for the same account replaces the one before.
+func (q *Queries) SavePasswordReset(ctx context.Context, arg SavePasswordResetParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, savePasswordReset, arg.AccountID, arg.TokenHash, arg.LifetimeSeconds)
+	var expires_at time.Time
+	err := row.Scan(&expires_at)
+	return expires_at, err
+}
+
+const setPassword = `-- name: SetPassword :execrows
+UPDATE account SET password_hash = $1 WHERE id = $2 AND blocked_at IS NULL
+`
+
+type SetPasswordParams struct {
+	PasswordHash string
+	ID           string
+}
+
+func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPassword, arg.PasswordHash, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setPasswordWithEmergencyCode = `-- name: SetPasswordWithEmergencyCode :execrows
+UPDATE account SET password_hash = $1, emergency_code_used = $2::bytea
+WHERE id = $3 AND owner AND emergency_code_used IS DISTINCT FROM $2::bytea
+`
+
+type SetPasswordWithEmergencyCodeParams struct {
+	PasswordHash string
+	CodeHash     []byte
+	ID           string
+}
+
+// One command changes the password and spends the code: of two requests with it, only one finds the row.
+func (q *Queries) SetPasswordWithEmergencyCode(ctx context.Context, arg SetPasswordWithEmergencyCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPasswordWithEmergencyCode, arg.PasswordHash, arg.CodeHash, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sweepLoginFailures = `-- name: SweepLoginFailures :exec
 DELETE FROM login_failure
 WHERE id IN (
@@ -512,4 +638,22 @@ func (q *Queries) UseInvite(ctx context.Context, tokenHash []byte) (string, erro
 	var email string
 	err := row.Scan(&email)
 	return email, err
+}
+
+const usePasswordReset = `-- name: UsePasswordReset :execrows
+DELETE FROM password_reset WHERE account_id = $1 AND token_hash = $2 AND expires_at > now()
+`
+
+type UsePasswordResetParams struct {
+	AccountID string
+	TokenHash []byte
+}
+
+// Deleting is how a link is used: of two requests with the same one, only one gets the row.
+func (q *Queries) UsePasswordReset(ctx context.Context, arg UsePasswordResetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, usePasswordReset, arg.AccountID, arg.TokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

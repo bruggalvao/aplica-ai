@@ -68,6 +68,25 @@ func TestOwnerCodeFromTheConfigurationOpensTheFirstAccess(t *testing.T) {
 	}
 }
 
+func TestEmergencyCodeFromTheConfigurationChangesTheOwnerPassword(t *testing.T) {
+	cfg := localConfig()
+	cfg.OwnerPasswordCode = "emergency-0123456789abcdef012345"
+	log := slog.New(slog.DiscardHandler)
+	pool := databasetest.New(t)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO account (email, password_hash, owner)
+		VALUES ('dona@exemplo.com', 'hash', true)`); err != nil {
+		t.Fatal(err)
+	}
+	handler := servidor.Novo(log, app.Routes(cfg, pool, log)...).Handler
+
+	body := strings.NewReader(`{"link":"emergency-0123456789abcdef012345","senha":"senha-boa-de-teste"}`)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "http://localhost:8080/v1/auth/password", body))
+	if recorder.Code != http.StatusNoContent {
+		t.Errorf("got %d %s", recorder.Code, recorder.Body)
+	}
+}
+
 // The whole first use through the real routes: the owner gets in, a guest gets in,
 // each one sees only their own applications, and leaving ends the access.
 func TestOwnerAndGuestUseTheAPIWithAccountsMadeFromALink(t *testing.T) {

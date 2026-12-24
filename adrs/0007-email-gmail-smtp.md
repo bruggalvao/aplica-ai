@@ -1,6 +1,6 @@
 # ADR 0007 — E-mail pelo Gmail do projeto, por SMTP
 
-Status: Accepted · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
+Status: Accepted, adiado para a v2 pelo [0010](0010-v1-sem-email.md) · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
 
 ## Context
 - O app envia poucos e-mails: nova senha e aviso de falha na busca.

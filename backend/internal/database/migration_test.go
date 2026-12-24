@@ -311,3 +311,65 @@ func TestUndoingTheDiscordRemovalRestoresTheOldTables(t *testing.T) {
 		t.Errorf("the email account did not stay as it was: %v", err)
 	}
 }
+
+// The password link gets its own table and the emergency code its own column: nobody who has an account is
+// touched by them, going or coming.
+func TestPasswordResetMigrationGoesUpDownAndUpKeepingTheAccounts(t *testing.T) {
+	provider, db := migrationsAt(t, 6)
+	accountWithData(t, db, "owner", "email, password_hash, owner", "'ana@x.com', 'hash', true")
+	accountWithData(t, db, "guest", "email, password_hash", "'bia@x.com', 'hash'")
+	run(t, db, `INSERT INTO invite (email, token_hash, expires_at) VALUES ('caio@x.com', '\x01', now() + interval '1 day')`)
+	before := everyRow(t, db)
+	upTo7 := func() {
+		t.Helper()
+		if _, err := provider.UpTo(t.Context(), 7); err != nil {
+			t.Fatal(err)
+		}
+		if after := everyRow(t, db); after != before {
+			t.Errorf("the data changed going up:\n%s\nwant:\n%s", after, before)
+		}
+		var spent int
+		if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM account WHERE emergency_code_used IS NOT NULL`).Scan(&spent); err != nil {
+			t.Fatal(err)
+		}
+		if spent != 0 {
+			t.Errorf("%d accounts start with a used code", spent)
+		}
+	}
+
+	upTo7()
+	const link = `INSERT INTO password_reset (account_id, token_hash, expires_at) SELECT id, '\x02', now() FROM account`
+	run(t, db, link+` WHERE email = 'bia@x.com'`)
+	// One link per account, and a code opens one account only.
+	wantViolation(t, db, uniqueViolation, link+` WHERE email = 'bia@x.com'`)
+	wantViolation(t, db, uniqueViolation, link+` WHERE email = 'ana@x.com'`)
+
+	if _, err := provider.DownTo(t.Context(), 6); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	err := db.QueryRowContext(t.Context(), `SELECT (SELECT count(*) FROM information_schema.tables
+			WHERE table_schema = 'public' AND table_name = 'password_reset')
+		+ (SELECT count(*) FROM information_schema.columns
+			WHERE table_schema = 'public' AND column_name = 'emergency_code_used')`).Scan(&left)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Errorf("%d new things are still there", left)
+	}
+	if after := everyRow(t, db); after != before {
+		t.Errorf("the data changed going down:\n%s\nwant:\n%s", after, before)
+	}
+
+	upTo7()
+	run(t, db, link+` WHERE email = 'bia@x.com'`)
+	run(t, db, `DELETE FROM account WHERE email = 'bia@x.com'`)
+	var links int
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM password_reset`).Scan(&links); err != nil {
+		t.Fatal(err)
+	}
+	if links != 0 {
+		t.Errorf("%d links outlived their account", links)
+	}
+}

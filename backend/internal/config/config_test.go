@@ -206,3 +206,46 @@ func TestOwnerCodeOfExactlyThirtyTwoCharactersIsEnough(t *testing.T) {
 		t.Errorf("a code of %d characters was refused: %v", len(code), err)
 	}
 }
+
+const emergencyCode = "emergency-code-0123456789ABCDEF_-"
+
+// The owner who forgot the password needs it with the first access long since turned off.
+func TestEmergencyCodeIsOptionalAndDoesNotNeedTheOwnerEmail(t *testing.T) {
+	for name, code := range map[string]string{"set": emergencyCode, "32 characters": strings.Repeat("a1", 16), "empty": ""} {
+		cfg, err := Carregar(ambiente(productionWith(map[string]string{VarOwnerPasswordCode: code})))
+		if err != nil || cfg.OwnerPasswordCode != code {
+			t.Errorf("%s: got %q, %v", name, cfg.OwnerPasswordCode, err)
+		}
+	}
+	both := map[string]string{VarOwnerEmail: "dona@exemplo.com", VarOwnerCode: ownerCode, VarOwnerPasswordCode: emergencyCode}
+	if _, err := Carregar(ambiente(productionWith(both))); err != nil {
+		t.Errorf("two different codes were refused: %v", err)
+	}
+}
+
+// Whoever guesses the code takes the account of the owner.
+func TestWrongEmergencyCodeStopsTheAPIWithoutBeingShown(t *testing.T) {
+	for name, code := range map[string]string{
+		"short":             "secret-012345678901234567890123",
+		"with accent":       "secret-é" + emergencyCode,
+		"with a space":      "secret " + emergencyCode,
+		"with a plus":       "secret+" + emergencyCode,
+		"with a newline":    "secret" + emergencyCode + "\n",
+		"same as the other": "secret" + ownerCode,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Carregar(ambiente(developmentWith(map[string]string{
+				VarOwnerEmail: "dona@exemplo.com", VarOwnerCode: "secret" + ownerCode, VarOwnerPasswordCode: code,
+			})))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), VarOwnerPasswordCode) {
+				t.Errorf("the error does not name %s: %v", VarOwnerPasswordCode, err)
+			}
+			if strings.Contains(err.Error(), "secret") {
+				t.Errorf("the error shows the value: %v", err)
+			}
+		})
+	}
+}

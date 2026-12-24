@@ -20,7 +20,7 @@ const (
 
 func Routes() []servidor.Route {
 	ui := v5emb.NewHandlerWithConfig(swgui.Config{
-		Title:       "FastApply API",
+		Title:       "AplicaAi API",
 		SwaggerJSON: specPath,
 		BasePath:    uiPath,
 		ShowTopBar:  true,

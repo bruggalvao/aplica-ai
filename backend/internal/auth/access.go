@@ -78,7 +78,7 @@ func trustedOrigins(addresses ...*url.URL) func(http.Handler) http.Handler {
 		}
 	}
 	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		problem.Write(w, http.StatusForbidden, problem.OriginRefused, "Este pedido veio de um site que não é o FastApply.")
+		problem.Write(w, http.StatusForbidden, problem.OriginRefused, "Este pedido veio de um site que não é o AplicaAi.")
 	}))
 	return protection.Handler
 }

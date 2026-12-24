@@ -11,12 +11,13 @@ import (
 )
 
 type Account struct {
-	ID           string
-	CreatedAt    time.Time
-	Email        string
-	PasswordHash string
-	Owner        bool
-	BlockedAt    pgtype.Timestamptz
+	ID                string
+	CreatedAt         time.Time
+	Email             string
+	PasswordHash      string
+	Owner             bool
+	BlockedAt         pgtype.Timestamptz
+	EmergencyCodeUsed []byte
 }
 
 type Application struct {
@@ -66,6 +67,12 @@ type LoginFailure struct {
 	ID        int64
 	EmailHash []byte
 	FailedAt  time.Time
+}
+
+type PasswordReset struct {
+	AccountID string
+	TokenHash []byte
+	ExpiresAt time.Time
 }
 
 type Session struct {

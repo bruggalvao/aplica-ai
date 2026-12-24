@@ -24,6 +24,8 @@ const (
 	// The owner variables open the first access of a portal without any account. They only work together.
 	VarOwnerEmail = "DONO_EMAIL"
 	VarOwnerCode  = "DONO_CODIGO"
+	// VarOwnerPasswordCode is the emergency code for the owner who forgot the password.
+	VarOwnerPasswordCode = "DONO_CODIGO_SENHA"
 )
 
 // The code travels in the link after "#convite/", and a short one could be guessed.
@@ -47,6 +49,8 @@ type Config struct {
 	// OwnerEmail and OwnerCode are both empty when the first access is not configured.
 	OwnerEmail string
 	OwnerCode  string
+	// OwnerPasswordCode is empty when the emergency way in is off, which is the normal state.
+	OwnerPasswordCode string
 }
 
 func Carregar(buscar func(string) (string, bool)) (Config, error) {
@@ -128,6 +132,11 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		if !ownerCodePattern.MatchString(cfg.OwnerCode) {
 			reject("a variável %s deve ter pelo menos 32 caracteres, só letras sem acento, números, - e _, e vai junto com %s", VarOwnerCode, VarOwnerEmail)
 		}
+	}
+	// It does not go with the owner email: the account already exists when the password is forgotten.
+	cfg.OwnerPasswordCode, _ = buscar(VarOwnerPasswordCode)
+	if code := cfg.OwnerPasswordCode; code != "" && (!ownerCodePattern.MatchString(code) || code == cfg.OwnerCode) {
+		reject("a variável %s deve ter pelo menos 32 caracteres, só letras sem acento, números, - e _, e ser diferente de %s", VarOwnerPasswordCode, VarOwnerCode)
 	}
 	return cfg, errors.Join(erros...)
 }

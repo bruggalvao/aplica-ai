@@ -93,7 +93,7 @@ Default to surfacing uncertainty, not hiding it.
   | Search robot (`apply_automation/`) | Node.js 22+, on Render free | [0004](adrs/0004-robo-node-no-render.md) |
   | Search schedule | Hourly Vercel clock, times per person in the database | [0005](adrs/0005-agendamento-da-busca.md) |
   | Login | Own, email and password, invite only | [0006](adrs/0006-login-email-senha.md) |
-  | Email | Project Gmail over SMTP, sent by the API only | [0007](adrs/0007-email-gmail-smtp.md) |
+  | Email | None in v1; the owner sends the reset link by hand | [0010](adrs/0010-v1-sem-email.md) |
   | Tests and publishing | GitHub Actions on every PR; publishing by hand | [0009](adrs/0009-testes-no-github-como-trava.md) |
 
 - **UI:** yes

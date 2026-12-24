@@ -19,7 +19,7 @@ Procurar emprego é repetitivo, e automatizar a busca hoje depende de deixar o p
 
 ## Scope (V1)
 Must have:
-- **Acesso:** convite por link; e-mail e senha; recuperação de senha por e-mail, com link manual do dono como reserva; o dono bloqueia; aviso de privacidade curto no cadastro.
+- **Acesso:** convite por link; e-mail e senha; senha nova por um link que o dono gera e manda (a v1 não envia e-mail, veja [o que fica para a v2](notas/email-na-v2.md)); o dono bloqueia; aviso de privacidade curto no cadastro.
 - **Perfil:** cargos, nível, cidade, remoto/híbrido/presencial, opção de remoto em outros países.
 - **Busca:** automática, até 2 horários por dia escolhidos pela pessoa, em hora cheia e aproximada. LinkedIn, Gupy e sites de vagas das empresas, sem login.
 - **Vagas:** tecnologia (desenvolvimento, dados, gestão e liderança), júnior, pleno e sênior, no Brasil e no exterior. Sem nível informado, leva a etiqueta "nível não informado".
@@ -27,7 +27,7 @@ Must have:
 - **Telas:** Vagas, Candidaturas, Perfil e Convidados; o resto fica escondido. Nome AplicaAi, visual atual, sem Discord.
 - **Celular:** PWA instalável no Android e no iPhone.
 - **Conta:** "Excluir minha conta" apaga tudo na hora.
-- **Falha na busca:** fica registrada e o dono recebe um e-mail.
+- **Falha na busca:** fica registrada e aparece no app.
 
 Depois da V1:
 
@@ -46,7 +46,7 @@ Nota por IA, currículo, CPF, telefone, importar ou exportar dados (todos fora d
 1. **Entrar:** o dono gera o link → a pessoa cria a conta e lê o aviso de privacidade → preenche o perfil.
 2. **Buscar:** chega o horário escolhido → o app busca nas fontes → as vagas novas aparecem em Vagas.
 3. **Triar:** na lista, favorita ou descarta → abre a vaga e lê → "Candidatar" → se candidata no site → confirma → acompanha em Candidaturas.
-4. **Recuperar senha:** pede → recebe o link por e-mail (ou do dono) → cria a nova senha.
+4. **Recuperar senha:** pede um link a quem convidou → o dono gera em Convidados e manda → cria a nova senha. O dono que esquece a própria usa o código de emergência do servidor.
 5. **Administrar:** o dono vê e-mail e situação de cada convidado → bloqueia se quiser.
 6. **Sair:** "Excluir minha conta" → os dados são apagados.
 
@@ -63,7 +63,7 @@ Nota por IA, currículo, CPF, telefone, importar ou exportar dados (todos fora d
 - Mostrar também vagas do LinkedIn com candidatura no site da empresa, além de "Candidatura simplificada" (proposta do PM: sim) — usuário — antes da spec da busca.
 - Trocar parte das empresas monitoradas (hoje pendem para startups de fora) por brasileiras — Architect — antes da spec da busca.
 - Rodar a busca 1x por dia, por 5 dias, no Render, para ver se o LinkedIn bloqueia — usuário — antes de construir a busca.
-- API em Go e envio de e-mail na Vercel, ainda não testados — Architect — antes da primeira publicação.
+- API em Go na Vercel, ainda não testada — Architect — antes da primeira publicação.
 - Travar a publicação quando um teste falhar — Architect — quando o GitHub for desbloqueado.
 - Notificação de vaga nova no celular (proposta do PM: entrega 2) — usuário — antes da spec da entrega 2.
 - O que o Muse aceita conectar — Architect — antes do tutorial de agentes.
@@ -77,3 +77,4 @@ Nota por IA, currículo, CPF, telefone, importar ou exportar dados (todos fora d
 - [0006 Login com e-mail e senha](../adrs/0006-login-email-senha.md)
 - [0007 E-mail pelo Gmail](../adrs/0007-email-gmail-smtp.md)
 - [0008 Testes no PC, GitHub depois](../adrs/0008-testes-locais-depois-github.md)
+- [0010 V1 sem envio de e-mail](../adrs/0010-v1-sem-email.md)
