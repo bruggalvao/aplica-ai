@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 
-/** O bumerangue, a logo do FastApply. A cor vem do texto (currentColor). */
+/** O bumerangue, a logo do AplicaAi. A cor vem do texto (currentColor). */
 export function Bumerangue({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 727.92 588.45" className={className} fill="currentColor" aria-hidden>

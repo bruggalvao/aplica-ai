@@ -2,7 +2,7 @@
 @import "@usefluid/motion/theme.css";
 
 /*
-  Tema do design v2 (design/fastapply.figcraft, coleção FastApply).
+  Tema do design v2 (arquivo design/fastapply.figcraft).
   Cada variável do arquivo vira uma cor do Tailwind com o mesmo nome, trocando "/" por "-":
   texto/principal -> text-texto-principal, superficie/cartao -> bg-superficie-cartao.
   O valor de cada uma é light-dark(Claro, Escuro), e o tema escolhido decide qual vale.
