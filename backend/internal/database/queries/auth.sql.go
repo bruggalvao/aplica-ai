@@ -19,6 +19,19 @@ func (q *Queries) AddLoginFailure(ctx context.Context, emailHash []byte) error {
 	return err
 }
 
+const blockAccount = `-- name: BlockAccount :execrows
+UPDATE account SET blocked_at = COALESCE(blocked_at, now()) WHERE id = $1 AND NOT owner
+`
+
+// The owner is never marked. A second block keeps the first moment.
+func (q *Queries) BlockAccount(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, blockAccount, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countLoginFailures = `-- name: CountLoginFailures :one
 SELECT count(*) AS total, COALESCE(EXTRACT(EPOCH FROM clock_timestamp() - max(failed_at)), 0)::float8 AS seconds_since_last
 FROM login_failure
@@ -82,6 +95,16 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.UserAgent,
 		arg.LifetimeSeconds,
 	)
+	return err
+}
+
+const deleteAccountSessions = `-- name: DeleteAccountSessions :exec
+DELETE FROM session WHERE account_id = $1
+`
+
+// A command of its own, after the block: in the same one it would miss a session saved while the block waited.
+func (q *Queries) DeleteAccountSessions(ctx context.Context, accountID string) error {
+	_, err := q.db.Exec(ctx, deleteAccountSessions, accountID)
 	return err
 }
 
@@ -208,7 +231,7 @@ SELECT session.id AS session_id, account.id AS account_id, account.created_at, a
     (session.expires_at <= now() + make_interval(secs => $1::float8))::boolean AS renewal_due
 FROM session
 JOIN account ON account.id = session.account_id
-WHERE session.token_hash = $2 AND session.expires_at > now()
+WHERE session.token_hash = $2 AND session.expires_at > now() AND account.blocked_at IS NULL
 `
 
 type FindSessionParams struct {
@@ -301,7 +324,7 @@ func (q *Queries) ListLiveInvites(ctx context.Context) ([]ListLiveInvitesRow, er
 }
 
 const listPeople = `-- name: ListPeople :many
-SELECT id, email, owner, created_at
+SELECT id, email, owner, created_at, (blocked_at IS NOT NULL)::boolean AS blocked
 FROM account
 ORDER BY owner DESC, created_at, id
 `
@@ -311,6 +334,7 @@ type ListPeopleRow struct {
 	Email     string
 	Owner     bool
 	CreatedAt time.Time
+	Blocked   bool
 }
 
 func (q *Queries) ListPeople(ctx context.Context) ([]ListPeopleRow, error) {
@@ -327,6 +351,7 @@ func (q *Queries) ListPeople(ctx context.Context) ([]ListPeopleRow, error) {
 			&i.Email,
 			&i.Owner,
 			&i.CreatedAt,
+			&i.Blocked,
 		); err != nil {
 			return nil, err
 		}
@@ -375,6 +400,19 @@ func (q *Queries) ListSessions(ctx context.Context, accountID string) ([]ListSes
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockLoginAccount = `-- name: LockLoginAccount :one
+SELECT (blocked_at IS NOT NULL)::boolean AS blocked FROM account WHERE id = $1 FOR SHARE
+`
+
+// The share lock makes the login and a block of the same account take turns: a block that is being saved is
+// waited for and seen, and one that arrives after waits for the new session and ends it.
+func (q *Queries) LockLoginAccount(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, lockLoginAccount, id)
+	var blocked bool
+	err := row.Scan(&blocked)
+	return blocked, err
 }
 
 const lockLoginEmail = `-- name: LockLoginEmail :exec
@@ -450,6 +488,18 @@ WHERE id IN (
 func (q *Queries) SweepLoginFailures(ctx context.Context, ageSeconds float64) error {
 	_, err := q.db.Exec(ctx, sweepLoginFailures, ageSeconds)
 	return err
+}
+
+const unblockAccount = `-- name: UnblockAccount :execrows
+UPDATE account SET blocked_at = NULL WHERE id = $1
+`
+
+func (q *Queries) UnblockAccount(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, unblockAccount, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const useInvite = `-- name: UseInvite :one

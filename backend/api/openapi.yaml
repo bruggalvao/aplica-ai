@@ -162,6 +162,9 @@ paths:
 
         O e-mail vale sem os espaços das pontas e sem diferença entre maiúsculas e minúsculas. E-mail sem conta e
         senha errada recebem a mesma resposta.
+
+        Uma conta bloqueada só fica sabendo do bloqueio com a senha certa (`acesso_bloqueado`). Nenhuma sessão é
+        aberta, e a que este navegador já tinha continua como estava.
       requestBody:
         required: true
         content:
@@ -190,7 +193,7 @@ paths:
         '401':
           $ref: '#/components/responses/CredenciaisInvalidas'
         '403':
-          $ref: '#/components/responses/OrigemRecusada'
+          $ref: '#/components/responses/AcessoBloqueadoOuOrigemRecusada'
         '413':
           $ref: '#/components/responses/PedidoGrande'
         '422':
@@ -302,6 +305,56 @@ paths:
           $ref: '#/components/responses/SemSessao'
         '403':
           $ref: '#/components/responses/SoDono'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/guests/{id}/block:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: O `id` da pessoa, como vem em `GET /v1/guests`.
+        schema:
+          type: string
+    put:
+      tags: [Convidados]
+      operationId: bloquearConvidado
+      summary: Bloqueia o acesso de uma pessoa
+      description: |
+        Só o dono. Na mesma operação, encerra todas as sessões da pessoa: o próximo pedido dela recebe `401`. Nada
+        além das sessões é apagado. Bloquear quem já está bloqueado dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: Acesso bloqueado.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/SoDonoOuOrigemRecusada'
+        '404':
+          $ref: '#/components/responses/PessoaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/DonoNaoPodeSerBloqueado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    delete:
+      tags: [Convidados]
+      operationId: desbloquearConvidado
+      summary: Libera o acesso de uma pessoa
+      description: |
+        Só o dono. A pessoa volta a entrar com a mesma senha. As sessões encerradas no bloqueio não voltam. Liberar
+        quem não está bloqueado dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: Acesso liberado.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/SoDonoOuOrigemRecusada'
+        '404':
+          $ref: '#/components/responses/PessoaNaoEncontrada'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/invites:
@@ -1089,6 +1142,7 @@ components:
             - convite_invalido
             - credenciais_invalidas
             - so_dono
+            - acesso_bloqueado
         campos:
           type: array
           description: Os campos errados, quando o erro é de algum campo.
@@ -1110,7 +1164,7 @@ components:
     Pessoa:
       type: object
       additionalProperties: false
-      required: [id, email, dono, criada_em]
+      required: [id, email, dono, criada_em, bloqueada]
       properties:
         id:
           type: string
@@ -1123,6 +1177,9 @@ components:
         criada_em:
           type: string
           format: date-time
+        bloqueada:
+          type: boolean
+          description: Verdadeiro enquanto o acesso da pessoa está bloqueado.
     Convite:
       type: object
       description: Um convite pendente. Não traz o link.
@@ -1561,6 +1618,44 @@ components:
             status: 403
             detail: Este pedido veio de um site que não é o FastApply.
             codigo: origem_recusada
+    AcessoBloqueadoOuOrigemRecusada:
+      description: |
+        A senha está certa, mas o acesso desta conta está bloqueado (`acesso_bloqueado`), ou o navegador fez o pedido
+        a partir de outro site (`origem_recusada`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            detail: Seu acesso está bloqueado. Para voltar, fale com quem convidou você.
+            codigo: acesso_bloqueado
+    PessoaNaoEncontrada:
+      description: Não há conta com este `id`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Esta pessoa não está na lista.
+            codigo: nao_encontrado
+    DonoNaoPodeSerBloqueado:
+      description: O `id` é o do dono do app.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: O dono do app não pode ser bloqueado.
+            codigo: conflito
     NaoEncontrado:
       description: Não existe, ou é de outra conta.
       content:

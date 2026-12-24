@@ -38,4 +38,7 @@ export async function simular(page: Page, endereco: string, ...respostas: Simula
   return corpos
 }
 
-export const problema = (status: number, detail: string): Simulada => ({ status, json: { type: 'about:blank', title: 'Erro', status, detail } })
+export const problema = (status: number, detail: string, codigo?: string): Simulada => ({
+  status,
+  json: { type: 'about:blank', title: 'Erro', status, detail, codigo },
+})

@@ -7,6 +7,8 @@ import styles from "./MorphDialog.module.css";
 type Props = {
   open: boolean;
   onClose(): void;
+  /** Depois que o diálogo fecha de vez, já sem a animação: só então o foco pode sair dele. */
+  onClosed?(): void;
   from?: HTMLElement | DOMRect | null;
   labelledBy?: string;
   className?: string;
@@ -47,7 +49,10 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 function boxOf(from: Props["from"], fallback: DOMRect): { edges: Edges; radius: number } {
   if (from instanceof HTMLElement) {
     const r = from.getBoundingClientRect();
-    return { edges: { top: r.top, right: r.right, bottom: r.bottom, left: r.left }, radius: parseFloat(getComputedStyle(from).borderTopLeftRadius) || 12 };
+    // Botão em pílula (rounded-full) informa um raio quase infinito no WebKit, e a mola do raio
+    // nunca para: o diálogo não termina de fechar no iPhone. Metade do menor lado desenha igual.
+    const radius = Math.min(parseFloat(getComputedStyle(from).borderTopLeftRadius) || 12, r.width / 2, r.height / 2);
+    return { edges: { top: r.top, right: r.right, bottom: r.bottom, left: r.left }, radius };
   }
   if (from) return { edges: { top: from.top, right: from.right, bottom: from.bottom, left: from.left }, radius: 16 };
   const k = 0.08;
@@ -62,7 +67,7 @@ function boxOf(from: Props["from"], fallback: DOMRect): { edges: Edges; radius: 
   };
 }
 
-export function MorphDialog({ open, onClose, from, labelledBy, className, style, contained = false, children }: Props) {
+export function MorphDialog({ open, onClose, onClosed, from, labelledBy, className, style, contained = false, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -192,6 +197,7 @@ export function MorphDialog({ open, onClose, from, labelledBy, className, style,
       stop.current = null;
       springs.current = null;
       el.close();
+      onClosed?.();
     };
     if (reduced() || !springs.current) return finish();
     const base = el.getBoundingClientRect();

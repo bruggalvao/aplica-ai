@@ -249,3 +249,25 @@ test('o botão de tema em Entrar mostra o ícone', async ({ page }) => {
     .first()
   await expect(icone).toHaveCSS('opacity', '1')
 })
+
+test('a conta bloqueada vê com quem falar e volta para o formulário limpo', async ({ page }) => {
+  await simular(page, '/v1/account', SEM_SESSAO)
+  await simular(page, '/v1/auth/login', problema(403, 'Seu acesso está bloqueado. Para voltar, fale com quem convidou você.', 'acesso_bloqueado'))
+
+  await page.goto('/')
+  await page.getByLabel('E-mail').fill(EMAIL)
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+
+  await expect(titulo(page, 'Seu acesso está bloqueado')).toBeFocused()
+  await expect(page.getByText('Para voltar, fale com quem convidou você.')).toBeVisible()
+  await expect(page.getByLabel('Senha', { exact: true })).toHaveCount(0)
+  await cabeNaTela(page)
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]))).not.toContain(EMAIL)
+  const voltar = page.getByRole('button', { name: 'Voltar para Entrar' })
+  expect((await voltar.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await voltar.click()
+
+  await expect(page.getByLabel('E-mail')).toHaveValue('')
+  await expect(page.getByLabel('Senha', { exact: true })).toHaveValue('')
+})
