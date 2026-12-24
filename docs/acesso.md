@@ -16,7 +16,7 @@ Só existe enquanto o app não tem dono.
 
 ## Convidar
 
-Só o dono vê a tela **Convidados**: no computador, na lateral (seção **Conta**); no celular, em **Perfil**.
+Só o dono vê a tela **Convidados**: no computador, no menu ao lado; no celular, na aba de baixo.
 
 1. Escreva o e-mail da pessoa e toque em **Gerar convite**.
 2. Toque em **Copiar link** e mande para a pessoa. O app não envia o link.

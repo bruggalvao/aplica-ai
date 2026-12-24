@@ -111,11 +111,9 @@ Para virar tarefa depois da aprovação.
 | O que há hoje | O que fazer |
 |---|---|
 | Texto ciano, verde e de erro no tema claro com contraste de 1,7 a 2,6 | Usar os tokens novos |
-| Nome FastApply no título, no manifest, no logo e nas telas | Trocar por AplicaAi |
 | Ícones com cantos transparentes | Ícone quadrado cheio no iPhone e versão "maskable" no Android |
 | Sem service worker nem tela sem internet | Criar; guardar só arquivos do app, nunca dados |
 | Fontes vindas do Google | Servir de `design/fonts` |
 | Fundo do manifest #f4f4f4 | #f3f3f0 |
 | Textos de 10 e 11px, botões de 34 e 36px | Mínimo 12 e, no celular, 44 |
-| Promessa de envio automático, entrada pelo Discord, nota ATS, cartão do robô, "Nova candidatura", busca global | Tirar da v1 |
 | O robô corta a descrição da vaga em 6.000 caracteres | Guardar e mostrar a descrição inteira |
