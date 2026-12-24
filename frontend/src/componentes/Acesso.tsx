@@ -46,3 +46,22 @@ export function Alerta({ children }: { children: ReactNode }) {
 export const TituloDoCartao = ({ children }: { children: ReactNode }) => (
   <h2 className="font-titulo text-[28px] font-medium text-texto-principal">{children}</h2>
 )
+
+type PropsDeAviso = { titulo: string; texto: string; tituloRef?: (elemento: HTMLElement | null) => void; children: ReactNode }
+
+/** Tela de acesso com um recado e o que fazer. `tituloRef` deixa o título receber o foco. */
+export function Aviso({ titulo, texto, tituloRef, children }: PropsDeAviso) {
+  return (
+    <Acesso>
+      <section className={CARTAO}>
+        <div>
+          <h1 ref={tituloRef} tabIndex={-1} className="font-titulo text-[28px] leading-[1.15] font-medium tracking-[-0.5px] text-texto-principal">
+            {titulo}
+          </h1>
+          <p className="mt-2 text-texto-suave texto-corpo [overflow-wrap:anywhere]">{texto}</p>
+        </div>
+        {children}
+      </section>
+    </Acesso>
+  )
+}

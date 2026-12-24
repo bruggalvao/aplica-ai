@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, problema, simular, test } from './api'
 
 const dono = { id: '1', email: 'marina@exemplo.com', dono: true, criada_em: '2026-12-14T00:00:00Z' }
@@ -103,4 +103,93 @@ test.describe('no celular', () => {
     await expect(titulo(page, 'Pessoas')).toBeVisible()
     await cabeNaTela(page)
   })
+})
+
+const EMAIL = convidado.email
+const botaoDaLinha = (page: Page, acao: string) => page.getByRole('button', { name: `${acao}: ${EMAIL}` })
+const pergunta = (page: Page) => page.getByRole('dialog', { name: `Bloquear ${EMAIL}?` })
+
+/** O painel da pergunta, medido depois da animação: embaixo no celular, no meio no computador. */
+async function painelNoLugar(page: Page) {
+  const { width, height } = page.viewportSize() as { width: number; height: number }
+  const painel = pergunta(page).locator('div:has(> div > div > div > h2)')
+  await expect(async () => {
+    const caixa = (await painel.boundingBox()) as { x: number; y: number; width: number; height: number }
+    if (width < 1024) {
+      expect([caixa.x, caixa.width]).toEqual([0, width])
+      expect(Math.round(caixa.y + caixa.height)).toBe(height)
+    } else {
+      expect(caixa.width).toBe(460)
+      expect(Math.abs(caixa.x + caixa.width / 2 - width / 2)).toBeLessThanOrEqual(1)
+      expect(Math.abs(caixa.y + caixa.height / 2 - height / 2)).toBeLessThanOrEqual(1)
+    }
+  }).toPass()
+  // O e-mail comprido quebra a linha em vez de sair do painel.
+  expect(
+    await pergunta(page)
+      .getByRole('heading')
+      .evaluate((h) => h.scrollWidth - h.clientWidth),
+  ).toBeLessThanOrEqual(0)
+}
+
+async function alturaDeToque(botao: Locator) {
+  expect((await botao.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+}
+
+test('o dono desiste, bloqueia e desbloqueia uma pessoa', async ({ page }) => {
+  await simular(page, '/v1/account', { status: 200, json: dono })
+  let bloqueada = false
+  await page.route('**/v1/guests', (rota) =>
+    rota.fulfill({
+      json: {
+        pessoas: [
+          { ...dono, bloqueada: false },
+          { ...convidado, bloqueada },
+        ],
+        convites: [],
+      },
+    }),
+  )
+  const pedidos: string[] = []
+  await page.route('**/v1/guests/2/block', (rota) => {
+    pedidos.push(rota.request().method())
+    bloqueada = rota.request().method() === 'PUT'
+    return rota.fulfill({ status: 204 })
+  })
+
+  await page.goto('/#convidados')
+  const bloquear = botaoDaLinha(page, 'Bloquear')
+  await alturaDeToque(bloquear)
+  // O botão fica dentro da tela, mesmo com o e-mail comprido.
+  const caixa = (await bloquear.boundingBox()) as { x: number; width: number }
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(page.viewportSize()?.width as number)
+
+  const desistir = [() => page.keyboard.press('Escape'), () => page.mouse.click(5, 5), () => pergunta(page).getByRole('button', { name: 'Cancelar' }).click()]
+  for (const fechar of desistir) {
+    await bloquear.click()
+    await expect(pergunta(page).getByRole('button', { name: 'Cancelar' })).toBeFocused()
+    await painelNoLugar(page)
+    await fechar()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(bloquear).toBeFocused()
+  }
+  expect(pedidos).toEqual([])
+
+  await bloquear.click()
+  const confirmar = pergunta(page).getByRole('button', { name: 'Bloquear', exact: true })
+  await alturaDeToque(confirmar)
+  await alturaDeToque(pergunta(page).getByRole('button', { name: 'Cancelar' }))
+  await confirmar.click()
+
+  await expect(page.getByRole('list', { name: 'Pessoas' }).getByText('Acesso bloqueado')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(titulo(page, 'Pessoas')).toBeFocused()
+  expect(pedidos).toEqual(['PUT'])
+
+  await alturaDeToque(botaoDaLinha(page, 'Desbloquear'))
+  await botaoDaLinha(page, 'Desbloquear').click()
+
+  await expect(botaoDaLinha(page, 'Bloquear')).toBeVisible()
+  await expect(titulo(page, 'Pessoas')).toBeFocused()
+  expect(pedidos).toEqual(['PUT', 'DELETE'])
 })

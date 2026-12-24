@@ -24,6 +24,12 @@ var errWrongCredentials = request.Refusal{
 	Detail: "E-mail ou senha incorretos.",
 }
 
+var errAccessBlocked = request.Refusal{
+	Status: http.StatusForbidden,
+	Code:   problem.AccessBlocked,
+	Detail: "Seu acesso está bloqueado. Para voltar, fale com quem convidou você.",
+}
+
 // passwordLogin logs in with email and password.
 func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	body, ok := request.Body(w, r)
@@ -58,6 +64,7 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	previous, _ := a.cookies.get(r, sessionCookie)
 	var token string
+	var blocked bool
 	err = pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
 		q := a.queries.WithTx(tx)
 		hash := emailHash(email)
@@ -67,11 +74,20 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		if err := q.DeleteLoginFailures(ctx, hash); err != nil {
 			return err
 		}
+		// Not an error here: the transaction must commit, so that the right password erases the errors.
+		blocked, err = q.LockLoginAccount(ctx, found.ID)
+		if err != nil || blocked {
+			return err
+		}
 		token, err = startSession(ctx, q, found.ID, r.UserAgent(), previous)
 		return err
 	})
 	if err != nil {
 		request.Fail(w, r, a.log, err)
+		return
+	}
+	if blocked {
+		request.Fail(w, r, a.log, errAccessBlocked)
 		return
 	}
 	// Only after the commit, so that the browser never holds a session that was rolled back.

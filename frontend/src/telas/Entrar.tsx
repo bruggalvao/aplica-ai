@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { Acesso, Alerta, CARTAO, TituloDoCartao } from '@/componentes/Acesso'
+import { Acesso, Alerta, Aviso, CARTAO, TituloDoCartao } from '@/componentes/Acesso'
 import { BotaoTema } from '@/componentes/BotaoTema'
 import { Botao } from '@/componentes/ui/Botao'
 import { Campo, CampoSenha } from '@/componentes/ui/Campo'
@@ -22,7 +22,10 @@ const CHAMADA = {
   texto: 'O AplicaAi procura vagas todo dia. Você escolhe onde se candidatar.',
 }
 
-function Formulario() {
+/** Só a tela nova recebe o foco: a função é sempre a mesma, então o React chama uma vez por elemento. */
+const focar = (elemento: HTMLElement | null) => elemento?.focus()
+
+function Formulario({ aoBloquear }: { aoBloquear(): void }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const { enviar, aviso, erros, travado, destravar } = useEnvio(TEXTOS)
@@ -31,6 +34,8 @@ function Formulario() {
     evento.preventDefault()
     const resposta = await enviar(senha, () => entrar(email, senha))
     if (resposta?.tipo === 'ok') useSessao.getState().definirConta(resposta.dados)
+    // Pelo código, não pelo 403: o login também recusa com 403 o pedido de outro endereço.
+    if (resposta?.tipo === 'recusa' && resposta.codigo === 'acesso_bloqueado') aoBloquear()
   }
 
   return (
@@ -61,6 +66,24 @@ function Formulario() {
 export default function Entrar() {
   const situacao = useSessao((s) => s.situacao)
   const carregar = useSessao((s) => s.carregar)
+  // Só nesta tela: nada fica no aparelho nem no endereço, e voltar abre o formulário limpo.
+  const [bloqueado, setBloqueado] = useState(false)
+
+  if (bloqueado)
+    return (
+      <>
+        <BotaoTema className="absolute top-4 right-4 rounded-full bg-superficie-cartao" />
+        <Aviso
+          titulo="Seu acesso está bloqueado"
+          texto="Para voltar, fale com quem convidou você. Seus dados continuam guardados, e a busca de vagas está parada."
+          tituloRef={focar}
+        >
+          <Botao tipo="escuro" tamanho="g" className="w-full" onClick={() => setBloqueado(false)}>
+            Voltar para Entrar
+          </Botao>
+        </Aviso>
+      </>
+    )
 
   return (
     <>
@@ -79,7 +102,7 @@ export default function Entrar() {
             </Botao>
           </div>
         ) : (
-          <Formulario />
+          <Formulario aoBloquear={() => setBloqueado(true)} />
         )}
       </Acesso>
     </>

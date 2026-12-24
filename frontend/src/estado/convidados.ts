@@ -6,7 +6,8 @@ import type { Conta } from './sessao'
 export type Convite = { id: string; email: string; criado_em: string; expira_em: string }
 /** A resposta de quem acabou de gerar. O link não passa pela loja. */
 export type ConviteNovo = Convite & { link: string }
-type Lista = { pessoas: Conta[]; convites: Convite[] }
+export type Pessoa = Conta & { bloqueada: boolean }
+type Lista = { pessoas: Pessoa[]; convites: Convite[] }
 
 type Convidados = Lista & {
   situacao: 'carregando' | 'pronta' | 'erro'

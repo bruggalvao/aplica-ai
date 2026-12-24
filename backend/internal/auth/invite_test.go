@@ -149,6 +149,7 @@ func TestOnlyTheOwnerUsesTheInviteRoutes(t *testing.T) {
 	guest := api.guestBrowser(t, "lia@exemplo.com")
 	api.invite(t, "ana@exemplo.com", inviteToken, time.Hour)
 	id := api.text(t, `SELECT id::text FROM invite`)
+	person := api.accountID(t, "lia@exemplo.com")
 	before := api.invitesAsSaved(t)
 
 	for _, call := range []struct{ method, path, body string }{
@@ -159,6 +160,9 @@ func TestOnlyTheOwnerUsesTheInviteRoutes(t *testing.T) {
 		{http.MethodPost, invitesPath, `{"email":"` + strings.Repeat("a", 128<<10) + `"}`},
 		{http.MethodDelete, invitesPath + "/" + id, ""},
 		{http.MethodDelete, invitesPath + "/not-an-id", ""},
+		{http.MethodPut, blockPath(person), ""},
+		{http.MethodDelete, blockPath(person), ""},
+		{http.MethodPut, blockPath("not-an-id"), ""},
 	} {
 		response := guest.send(call.method, call.path, call.body)
 		if response.Header.Get("Cache-Control") != "no-store" {
@@ -169,6 +173,9 @@ func TestOnlyTheOwnerUsesTheInviteRoutes(t *testing.T) {
 	}
 	if after := api.invitesAsSaved(t); after != before {
 		t.Errorf("a refused request changed the invites: %s became %s", before, after)
+	}
+	if marked := api.count(t, "account WHERE blocked_at IS NOT NULL"); marked != 0 {
+		t.Errorf("a refused request blocked %d accounts", marked)
 	}
 }
 
@@ -637,6 +644,10 @@ func TestAnotherWebsiteCannotGenerateOrCancelInvites(t *testing.T) {
 	api := newAPI(t, withOwner)
 	owner := api.ownerBrowser(t)
 	ana, _ := owner.mustGenerate("ana@exemplo.com")
+	api.guestBrowser(t, "lia@exemplo.com")
+	api.guestBrowser(t, "bia@exemplo.com")
+	lia, bia := api.accountID(t, "lia@exemplo.com"), api.accountID(t, "bia@exemplo.com")
+	owner.mustBlock(bia)
 	before := api.invitesAsSaved(t)
 
 	for _, headers := range [][]string{
@@ -646,6 +657,11 @@ func TestAnotherWebsiteCannotGenerateOrCancelInvites(t *testing.T) {
 		wantProblem(t, owner.send(http.MethodPost, invitesPath, `{"email":"eve@exemplo.com"}`, headers...),
 			http.StatusForbidden, "origem_recusada")
 		wantProblem(t, owner.do(http.MethodDelete, invitesPath+"/"+ana.ID, headers...), http.StatusForbidden, "origem_recusada")
+		wantProblem(t, owner.do(http.MethodPut, blockPath(lia), headers...), http.StatusForbidden, "origem_recusada")
+		wantProblem(t, owner.do(http.MethodDelete, blockPath(bia), headers...), http.StatusForbidden, "origem_recusada")
+	}
+	if blocked := api.text(t, `SELECT string_agg(email, ' ') FROM account WHERE blocked_at IS NOT NULL`); blocked != "bia@exemplo.com" {
+		t.Errorf("another website changed who is blocked: %s", blocked)
 	}
 	if after := api.invitesAsSaved(t); after != before {
 		t.Errorf("%s became %s", before, after)

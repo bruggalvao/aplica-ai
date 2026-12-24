@@ -33,7 +33,18 @@ Perdeu o link, ou ele venceu? Gere de novo para o **mesmo e-mail**. O anterior p
 
 Em **Convites pendentes**, toque em **Cancelar convite**. O link para de valer na hora, sem pedir confirmação. Se foi engano, gere outro.
 
-Cancelar só vale para quem ainda não criou a conta.
+Cancelar só vale para quem ainda não criou a conta. Depois disso, use o bloqueio.
+
+## Bloquear e desbloquear
+
+Em **Convidados**, na lista **Pessoas**. Só o dono faz, e ele mesmo não pode ser bloqueado.
+
+- **Bloquear:** toque em **Bloquear** na linha da pessoa e confirme. Ela perde o acesso em todos os aparelhos, e os dados ficam guardados.
+- **Desbloquear:** toque em **Desbloquear**, sem confirmação. A pessoa entra de novo com a mesma senha.
+
+O servidor recusa os pedidos da pessoa bloqueada na hora, mas uma tela já aberta só volta para **Entrar** quando a página é recarregada.
+
+A tela fala que a busca de vagas da pessoa para. **A busca automática ainda não existe**: o bloqueio só fica marcado, para ela respeitar quando existir.
 
 ## Entrar e sair
 
@@ -47,12 +58,12 @@ Cancelar só vale para quem ainda não criou a conta.
 |---|---|
 | "Este convite não vale mais" (usado, cancelado, trocado ou vencido) | Peça outro ao dono. Se você já criou a conta, toque em **Já tenho conta** |
 | "Este convite é para outra pessoa" | O navegador está com outra conta aberta. **Sair e abrir o convite**, ou abra o link em uma janela anônima |
-| "Este e-mail já tem conta. Nenhum convite foi gerado." | A pessoa já pode entrar com a senha dela |
+| "Este e-mail já tem conta. Nenhum convite foi gerado." | Se em **Pessoas** ela estiver com **Acesso bloqueado**, toque em **Desbloquear**. Se não, ela já pode entrar com a senha dela |
+| "Seu acesso está bloqueado", ao entrar | Fale com o dono. Essa tela só aparece para quem acerta a senha |
 | "Não deu para confirmar", ao gerar | Se o convite aparecer na lista, gere de novo para receber o link |
 | "Foram muitas tentativas", ao entrar | Dez senhas erradas em 15 minutos travam o e-mail por 15 minutos. Espere |
 
 ## O que ainda não existe
 
-- **Bloquear uma pessoa:** quem criou a conta continua com acesso.
 - **Nova senha:** não há link do dono nem "esqueci a senha". Quem esquecer a senha **não consegue voltar**, e um convite novo é recusado porque o e-mail já tem conta.
 - **Excluir a conta:** a tela **Criar conta** diz "Você pode apagar tudo no Perfil", mas isso ainda não funciona. Só convide gente de fora depois que funcionar ([spec 001](../specs/001-acesso-por-convite.md)).

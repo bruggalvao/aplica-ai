@@ -29,7 +29,7 @@ SELECT session.id AS session_id, account.id AS account_id, account.created_at, a
     (session.expires_at <= now() + make_interval(secs => @renew_below_seconds::float8))::boolean AS renewal_due
 FROM session
 JOIN account ON account.id = session.account_id
-WHERE session.token_hash = @token_hash AND session.expires_at > now();
+WHERE session.token_hash = @token_hash AND session.expires_at > now() AND account.blocked_at IS NULL;
 
 -- The database clock decides if an invite is still alive.
 -- name: FindLiveInvite :one
@@ -84,9 +84,25 @@ FROM account
 WHERE email = @email;
 
 -- name: ListPeople :many
-SELECT id, email, owner, created_at
+SELECT id, email, owner, created_at, (blocked_at IS NOT NULL)::boolean AS blocked
 FROM account
 ORDER BY owner DESC, created_at, id;
+
+-- The share lock makes the login and a block of the same account take turns: a block that is being saved is
+-- waited for and seen, and one that arrives after waits for the new session and ends it.
+-- name: LockLoginAccount :one
+SELECT (blocked_at IS NOT NULL)::boolean AS blocked FROM account WHERE id = @id FOR SHARE;
+
+-- The owner is never marked. A second block keeps the first moment.
+-- name: BlockAccount :execrows
+UPDATE account SET blocked_at = COALESCE(blocked_at, now()) WHERE id = @id AND NOT owner;
+
+-- name: UnblockAccount :execrows
+UPDATE account SET blocked_at = NULL WHERE id = @id;
+
+-- A command of its own, after the block: in the same one it would miss a session saved while the block waited.
+-- name: DeleteAccountSessions :exec
+DELETE FROM session WHERE account_id = $1;
 
 -- name: ListLiveInvites :many
 SELECT id, email, created_at, expires_at
