@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O dono também gera, lista e cancela os convites. O portal ainda mostra candidaturas de exemplo.
+Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova. O portal ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -62,6 +62,22 @@ O endereço abre a tela **Criar conta**, já com o seu e-mail. A senha precisa t
 
 A criação da conta já entra. A sessão acaba depois de 30 dias sem uso: cada uso renova o prazo. Para entrar de novo depois, use o e-mail e a senha na tela **Entrar**.
 
+### Perdi a senha do dono
+
+A conta do dono não tem link gerado no portal. Ela usa um código de emergência, que só quem mexe no servidor consegue configurar. **Esse código é uma senha:** não mande em conversa, não tire print e não coloque em commit.
+
+1. Gere um código **novo**, do mesmo jeito do primeiro acesso, diferente do `DONO_CODIGO`:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+2. Preencha `DONO_CODIGO_SENHA` com ele (no `.env` ou nas variáveis do servidor) e reinicie a API. Na Vercel, faça um novo deploy. A API avisa no log que o código está ligado.
+3. Abra `<endereço do portal>/#nova-senha/<código>` e crie a senha. A tela ainda não existe: até lá, envie `{"link": "<código>", "senha": "<senha nova>"}` para `POST /v1/auth/password`, no Swagger (`/docs`).
+4. Apague `DONO_CODIGO_SENHA` e reinicie a API.
+
+A troca encerra todas as sessões do dono. O código usado não funciona de novo, mesmo depois de reiniciar, mas a API só lembra do último: **nunca coloque um código antigo de volta**, porque ele voltaria a funcionar. Enquanto não for usado, o código não tem prazo. Sem a variável, esse caminho não existe.
+
 ### Ver as rotas
 
 Com a API no ar, abra http://localhost:8080/docs. É o Swagger, com todas as rotas, respostas e erros. Depois de entrar, dá para testar as rotas ali mesmo. O contrato puro fica em http://localhost:8080/openapi.yaml.
@@ -75,6 +91,8 @@ Só o dono convida. No portal, entre com a conta do dono e abra **Convidados** (
 3. Copie o `link` da resposta e mande para a pessoa. Ele vale 24 horas, uma vez só, e **aparece só ali**: o banco guarda apenas o hash do código.
 
 Se o link se perder, gere outro para o mesmo e-mail: o anterior para de valer. `GET /v1/guests` mostra quem já entrou e os convites pendentes, e `DELETE /v1/invites/{id}` cancela um. O link aponta para o endereço do `PORTAL_URL`.
+
+Se um convidado esquecer a senha, o dono pega o `id` da pessoa em `GET /v1/guests`, gera o link em `POST /v1/guests/{id}/password-reset` e manda à pessoa: a API não envia e-mail. O link vale 1 hora, uma vez só, aparece só nessa resposta, e um novo acaba com o anterior. A tela que ele abre ainda não existe: até lá, o que vem depois de `#nova-senha/` vai no `link` de `POST /v1/auth/password`, junto com a `senha` nova. A troca encerra todas as sessões da pessoa, que entra de novo com a senha nova. Bloquear a pessoa apaga o link.
 
 Para tirar o acesso de alguém, o dono toca em **Bloquear** na linha da pessoa, em **Convidados** (na API, `PUT /v1/guests/{id}/block`). As sessões dela acabam na hora, e a tela **Entrar** passa a dizer que o acesso está bloqueado, só para quem acerta a senha. Os dados ficam guardados. **Desbloquear** (`DELETE` no mesmo endereço) devolve o acesso com a mesma senha. O dono não pode ser bloqueado. A busca automática de vagas ainda não existe: fica só a marca `blocked_at`, que ela vai precisar respeitar.
 
@@ -97,11 +115,12 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 | `API_NIVEL_LOG` | Não | `debug`, `info`, `warn` ou `error`. O padrão é `info` |
 | `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao` |
 | `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |
-| `PORTAL_URL` | Sim | Endereço do portal, usado nos links de convite |
+| `PORTAL_URL` | Sim | Endereço do portal, usado nos links de convite e de nova senha |
 | `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
 | `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0` |
 | `DONO_EMAIL` | Com `DONO_CODIGO` | E-mail da conta do dono, usado no primeiro acesso |
 | `DONO_CODIGO` | Com `DONO_EMAIL` | Código secreto do primeiro acesso, com 32 caracteres ou mais: letras sem acento, números, `-` e `_` |
+| `DONO_CODIGO_SENHA` | Não | Código de emergência para o [dono que esqueceu a senha](#perdi-a-senha-do-dono), com as mesmas regras do `DONO_CODIGO` e diferente dele. Vazio desliga |
 
 Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
@@ -111,7 +130,7 @@ Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
 Entrar com e-mail e senha conta por e-mail, e não por IP: dez senhas erradas em 15 minutos bloqueiam aquele e-mail por 15 minutos, tenha ele conta ou não, mesmo com a senha certa. A senha certa, antes do bloqueio, zera a contagem. Essa contagem fica no banco: reiniciar a API não zera, e vale em todas as instâncias. O banco guarda um resumo (hash) do e-mail, nunca o e-mail. Ainda não há limite por IP nessa rota.
 
-Conferir convite e criar conta têm um contador próprio, por IP, somado entre as duas rotas: dez links recusados em 15 minutos bloqueiam o IP nas duas por 15 minutos, mesmo com um link que vale. Usar um link válido não zera a contagem, e quem já está logado continua usando. Essa contagem fica na memória de cada instância: reiniciar a API zera e, com mais de uma cópia rodando, cada uma conta a sua. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta e entrar; quem passa dele recebe 429 e pode repetir o pedido em seguida.
+Conferir convite e criar conta têm um contador próprio, por IP, somado entre as duas rotas: dez links recusados em 15 minutos bloqueiam o IP nas duas por 15 minutos, mesmo com um link que vale. Usar um link válido não zera a contagem, e quem já está logado continua usando. Essa contagem fica na memória de cada instância: reiniciar a API zera e, com mais de uma cópia rodando, cada uma conta a sua. Trocar a senha pelo link (`POST /v1/auth/password`) tem outro contador, igual e separado. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta, entrar e trocar a senha; quem passa dele recebe 429 e pode repetir o pedido em seguida.
 
 **Antes de publicar**, confira duas coisas:
 

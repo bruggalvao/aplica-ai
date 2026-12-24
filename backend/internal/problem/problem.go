@@ -19,6 +19,7 @@ const (
 	Conflict        Code = "conflito"
 	TooLarge        Code = "pedido_grande"
 	InvalidInvite   Code = "convite_invalido"
+	LinkInvalid     Code = "link_invalido"
 	OwnerOnly       Code = "so_dono"
 	// WrongCredentials never says which of the email and the password was wrong.
 	WrongCredentials Code = "credenciais_invalidas"

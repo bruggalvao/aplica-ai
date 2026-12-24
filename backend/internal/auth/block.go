@@ -23,7 +23,7 @@ var errBlockOwner = request.Refusal{
 	Detail: "O dono do app não pode ser bloqueado.",
 }
 
-// blockGuest marks the account and ends all its sessions, or does neither.
+// blockGuest marks the account, ends all its sessions and erases its new password link, or does none of it.
 func (a *Auth) blockGuest(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	// Only the owner gets here, so their own id is the one of the owner.
@@ -46,7 +46,10 @@ func (a *Auth) blockGuest(w http.ResponseWriter, r *http.Request) {
 		if marked == 0 {
 			return errNotListed
 		}
-		return q.DeleteAccountSessions(ctx, id)
+		if err := q.DeleteAccountSessions(ctx, id); err != nil {
+			return err
+		}
+		return q.DeletePasswordReset(ctx, id)
 	})
 	if err != nil {
 		request.Fail(w, r, a.log, err)

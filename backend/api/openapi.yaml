@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: FastApply API
+  title: AplicaAi API
   version: 1.0.0
 servers:
   - url: /
@@ -202,6 +202,56 @@ paths:
           $ref: '#/components/responses/LimiteDoLogin'
         '500':
           $ref: '#/components/responses/ErroInterno'
+  /v1/auth/password:
+    post:
+      tags: [Login]
+      operationId: trocarSenhaPeloLink
+      summary: Cria uma senha nova com o link
+      description: |
+        Não precisa de login. O `link` é o que vem depois de `#nova-senha/` no endereço, e vai no corpo para nenhum
+        registro de endereços guardá-lo. Não há rota para pedir um link nem para conferir um: o dono gera o link e
+        manda à pessoa por fora do app.
+
+        O link vale 1 hora e uma vez. A troca encerra todas as sessões da conta e zera os erros de senha do e-mail.
+        Nenhuma sessão é aberta: a pessoa entra em seguida com a senha nova.
+
+        Quando o `DONO_CODIGO_SENHA` está configurado no servidor, ele vale aqui para a conta do dono, uma vez, e sem o
+        prazo de 1 hora.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [link, senha]
+              properties:
+                link:
+                  type: string
+                  description: O que vem depois de `#nova-senha/` no link.
+                  example: 4Fh2kP9sVx7cQm1nL3dT6yB8wE0rZaJ5uG2oIqHfN7M
+                senha:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 256
+                  description: De 8 a 256 caracteres, com os espaços. Não há exigência de tipo de caractere.
+      responses:
+        '204':
+          description: Senha trocada. Nenhum cookie é gravado.
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '410':
+          $ref: '#/components/responses/LinkInvalido'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/LimiteDaNovaSenha'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
   /v1/auth/logout:
     post:
       tags: [Login]
@@ -320,8 +370,8 @@ paths:
       operationId: bloquearConvidado
       summary: Bloqueia o acesso de uma pessoa
       description: |
-        Só o dono. Na mesma operação, encerra todas as sessões da pessoa: o próximo pedido dela recebe `401`. Nada
-        além das sessões é apagado. Bloquear quem já está bloqueado dá a mesma resposta.
+        Só o dono. Na mesma operação, encerra todas as sessões da pessoa, e o próximo pedido dela recebe `401`, e apaga
+        o link de nova senha que houver. Nada mais é apagado. Bloquear quem já está bloqueado dá a mesma resposta.
       security:
         - sessao: []
       responses:
@@ -342,8 +392,8 @@ paths:
       operationId: desbloquearConvidado
       summary: Libera o acesso de uma pessoa
       description: |
-        Só o dono. A pessoa volta a entrar com a mesma senha. As sessões encerradas no bloqueio não voltam. Liberar
-        quem não está bloqueado dá a mesma resposta.
+        Só o dono. A pessoa volta a entrar com a mesma senha. As sessões encerradas e o link de nova senha apagado no
+        bloqueio não voltam. Liberar quem não está bloqueado dá a mesma resposta.
       security:
         - sessao: []
       responses:
@@ -355,6 +405,42 @@ paths:
           $ref: '#/components/responses/SoDonoOuOrigemRecusada'
         '404':
           $ref: '#/components/responses/PessoaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/guests/{id}/password-reset:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: O `id` da pessoa, como vem em `GET /v1/guests`.
+        schema:
+          type: string
+    post:
+      tags: [Convidados]
+      operationId: gerarLinkDeSenha
+      summary: Gera o link para uma pessoa criar uma senha nova
+      description: |
+        Só o dono. O dono manda o link à pessoa por fora do app: a API não envia e-mail. O link vale 1 hora e uma vez,
+        e um link novo acaba com o anterior. Ele só aparece nesta resposta, porque o banco guarda só o resumo (hash).
+
+        A conta do dono não tem link: a senha dele é trocada com o código de emergência do servidor.
+      security:
+        - sessao: []
+      responses:
+        '201':
+          description: Link gerado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkDeSenhaCriado'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/SoDonoOuOrigemRecusada'
+        '404':
+          $ref: '#/components/responses/PessoaNaoEncontrada'
+        '409':
+          $ref: '#/components/responses/ContaSemLinkDeSenha'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/invites:
@@ -1140,6 +1226,7 @@ components:
             - conflito
             - pedido_grande
             - convite_invalido
+            - link_invalido
             - credenciais_invalidas
             - so_dono
             - acesso_bloqueado
@@ -1219,6 +1306,18 @@ components:
           type: string
           description: O endereço do portal com o código depois de `#convite/`. Só aparece nesta resposta.
           example: https://portal.exemplo/#convite/8Qm1yT3bqLk0c2vQm9c7m1pQ3o0h2b9k5w4t6r8s0uA
+    LinkDeSenhaCriado:
+      type: object
+      additionalProperties: false
+      required: [link, expira_em]
+      properties:
+        link:
+          type: string
+          description: O endereço do portal com o código depois de `#nova-senha/`. Só aparece nesta resposta.
+          example: https://portal.exemplo/#nova-senha/4Fh2kP9sVx7cQm1nL3dT6yB8wE0rZaJ5uG2oIqHfN7M
+        expira_em:
+          type: string
+          format: date-time
     Convidados:
       type: object
       additionalProperties: false
@@ -1548,6 +1647,55 @@ components:
             status: 410
             detail: Este convite não vale mais. Peça um novo a quem convidou você.
             codigo: convite_invalido
+    LinkInvalido:
+      description: |
+        O link não vale. A resposta é a mesma para usado, substituído, vencido, inventado, de conta bloqueada e para o
+        código de emergência já usado ou não configurado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Gone
+            status: 410
+            detail: Este link não vale mais.
+            codigo: link_invalido
+    LimiteDaNovaSenha:
+      description: |
+        Nada foi gasto: o link continua valendo. Espere o `Retry-After` e repita o pedido. Acontece em dois casos:
+
+        - Dez respostas `410` deste IP em 15 minutos bloqueiam a rota por 15 minutos, mesmo com um link que vale. Este
+          contador é separado do login e do convite.
+        - 4 senhas já estão sendo calculadas na API.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          required: true
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            detail: Muitas tentativas. Espere alguns minutos e tente de novo.
+            codigo: muitas_tentativas
+    ContaSemLinkDeSenha:
+      description: A conta está bloqueada, ou é a do dono do app. Nenhum link foi gerado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Desbloqueie a pessoa antes de gerar o link.
+            codigo: conflito
     CredenciaisInvalidas:
       description: E-mail sem conta ou senha errada. A resposta é a mesma e não diz qual dos dois.
       content:
@@ -1616,7 +1764,7 @@ components:
             type: about:blank
             title: Forbidden
             status: 403
-            detail: Este pedido veio de um site que não é o FastApply.
+            detail: Este pedido veio de um site que não é o AplicaAi.
             codigo: origem_recusada
     AcessoBloqueadoOuOrigemRecusada:
       description: |

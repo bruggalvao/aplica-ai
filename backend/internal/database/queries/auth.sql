@@ -90,8 +90,9 @@ ORDER BY owner DESC, created_at, id;
 
 -- The share lock makes the login and a block of the same account take turns: a block that is being saved is
 -- waited for and seen, and one that arrives after waits for the new session and ends it.
+-- The hash comes back too: a password that changed after it was checked opens no session.
 -- name: LockLoginAccount :one
-SELECT (blocked_at IS NOT NULL)::boolean AS blocked FROM account WHERE id = @id FOR SHARE;
+SELECT (blocked_at IS NOT NULL)::boolean AS blocked, password_hash FROM account WHERE id = @id FOR SHARE;
 
 -- The owner is never marked. A second block keeps the first moment.
 -- name: BlockAccount :execrows
@@ -126,3 +127,39 @@ DELETE FROM invite WHERE id = @id AND expires_at > now();
 
 -- name: DeleteExpiredInvites :exec
 DELETE FROM invite WHERE expires_at <= now();
+
+-- Generating and blocking take turns on this lock: a block that is being saved is waited for and seen.
+-- name: LockAccountForReset :one
+SELECT owner, (blocked_at IS NOT NULL)::boolean AS blocked FROM account WHERE id = @id FOR UPDATE;
+
+-- A new link for the same account replaces the one before.
+-- name: SavePasswordReset :one
+INSERT INTO password_reset (account_id, token_hash, expires_at)
+VALUES (@account_id, @token_hash, now() + make_interval(secs => @lifetime_seconds::float8))
+ON CONFLICT (account_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at
+RETURNING expires_at;
+
+-- name: FindPasswordReset :one
+SELECT account.id, account.email
+FROM password_reset
+JOIN account ON account.id = password_reset.account_id
+WHERE password_reset.token_hash = @token_hash AND password_reset.expires_at > now() AND account.blocked_at IS NULL;
+
+-- The owner, while this emergency code was not the last one used.
+-- name: FindEmergencyAccount :one
+SELECT id, email FROM account WHERE owner AND emergency_code_used IS DISTINCT FROM @code_hash::bytea;
+
+-- name: SetPassword :execrows
+UPDATE account SET password_hash = @password_hash WHERE id = @id AND blocked_at IS NULL;
+
+-- One command changes the password and spends the code: of two requests with it, only one finds the row.
+-- name: SetPasswordWithEmergencyCode :execrows
+UPDATE account SET password_hash = @password_hash, emergency_code_used = @code_hash::bytea
+WHERE id = @id AND owner AND emergency_code_used IS DISTINCT FROM @code_hash::bytea;
+
+-- Deleting is how a link is used: of two requests with the same one, only one gets the row.
+-- name: UsePasswordReset :execrows
+DELETE FROM password_reset WHERE account_id = @account_id AND token_hash = @token_hash AND expires_at > now();
+
+-- name: DeletePasswordReset :exec
+DELETE FROM password_reset WHERE account_id = @account_id;

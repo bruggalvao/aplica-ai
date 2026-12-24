@@ -18,13 +18,15 @@ const blockedInvite = "Muitas tentativas. Espere alguns minutos e tente de novo.
 type Config struct {
 	// PublicURL is the API address as the browser sees it.
 	PublicURL *url.URL
-	// PortalURL is the portal address, where the invite link points.
+	// PortalURL is the portal address, where the invite and new password links point.
 	PortalURL *url.URL
 	// Proxies is how many proxies of ours add themselves to X-Forwarded-For.
 	Proxies int
 	// OwnerEmail and OwnerCode open the first access, while there is no owner. Both empty turn it off.
 	OwnerEmail string
 	OwnerCode  string
+	// OwnerPasswordCode lets the owner who forgot the password set a new one, once. Empty turns it off.
+	OwnerPasswordCode string
 }
 
 type Auth struct {
@@ -35,14 +37,18 @@ type Auth struct {
 	cookies cookieJar
 	// inviteAttempts counts dead invite links per address. The login counts per email, in the database.
 	inviteAttempts *attempts
-	sameSite       func(http.Handler) http.Handler
-	log            *slog.Logger
-	ownerEmail     string
+	// resetAttempts counts dead new password links per address, apart from the invite ones.
+	resetAttempts *attempts
+	sameSite      func(http.Handler) http.Handler
+	log           *slog.Logger
+	ownerEmail    string
 	// ownerCodeHash stays nil without a configured code, so that no value matches it.
 	ownerCodeHash []byte
-	hash          func(password string) string
-	verify        func(stored, password string) (bool, error)
-	hashing       slots
+	// passwordCodeHash is the emergency code, nil when it is not configured.
+	passwordCodeHash []byte
+	hash             func(password string) string
+	verify           func(stored, password string) (bool, error)
+	hashing          slots
 }
 
 func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) *Auth {
@@ -53,6 +59,7 @@ func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) *Auth {
 		proxies:        cfg.Proxies,
 		cookies:        cookieJar{secure: cfg.PublicURL.Scheme == "https"},
 		inviteAttempts: newAttempts(time.Now),
+		resetAttempts:  newAttempts(time.Now),
 		sameSite:       trustedOrigins(cfg.PublicURL, cfg.PortalURL),
 		log:            log,
 		hash:           hashPassword,
@@ -62,6 +69,10 @@ func New(cfg Config, pool *pgxpool.Pool, log *slog.Logger) *Auth {
 	if cfg.OwnerCode != "" {
 		a.ownerEmail, a.ownerCodeHash = normalizeEmail(cfg.OwnerEmail), hashToken(cfg.OwnerCode)
 	}
+	if cfg.OwnerPasswordCode != "" {
+		a.passwordCodeHash = hashToken(cfg.OwnerPasswordCode)
+		log.Warn("o código de emergência do dono está ligado: apague a variável depois de usar")
+	}
 	return a
 }
 
@@ -70,6 +81,7 @@ func (a *Auth) Routes() []servidor.Route {
 		{Pattern: "POST /v1/invites/check", Handler: a.inviteRoute(a.checkInvite)},
 		{Pattern: "POST /v1/accounts", Handler: a.inviteRoute(a.createAccount)},
 		{Pattern: "POST /v1/auth/login", Handler: noStore(a.sameSite(http.HandlerFunc(a.passwordLogin)))},
+		{Pattern: "POST /v1/auth/password", Handler: noStore(a.sameSite(a.limitAttempts(a.resetAttempts, blockedInvite, a.changePassword)))},
 		// Not useSession: a renewed cookie in the same answer could give back the one that leaving erases.
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/account", Handler: a.useSession(a.account)},
@@ -78,6 +90,7 @@ func (a *Auth) Routes() []servidor.Route {
 		{Pattern: "GET /v1/guests", Handler: a.ownerOnly(a.listGuests)},
 		{Pattern: "PUT /v1/guests/{id}/block", Handler: a.ownerOnly(a.blockGuest)},
 		{Pattern: "DELETE /v1/guests/{id}/block", Handler: a.ownerOnly(a.unblockGuest)},
+		{Pattern: "POST /v1/guests/{id}/password-reset", Handler: a.ownerOnly(a.createPasswordReset)},
 		{Pattern: "POST /v1/invites", Handler: a.ownerOnly(a.createInvite)},
 		{Pattern: "DELETE /v1/invites/{id}", Handler: a.ownerOnly(a.cancelInvite)},
 	}

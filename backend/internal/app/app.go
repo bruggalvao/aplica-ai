@@ -16,11 +16,12 @@ import (
 
 func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.Route {
 	login := auth.New(auth.Config{
-		PublicURL:  cfg.PublicURL,
-		PortalURL:  cfg.PortalURL,
-		Proxies:    cfg.Proxies,
-		OwnerEmail: cfg.OwnerEmail,
-		OwnerCode:  cfg.OwnerCode,
+		PublicURL:         cfg.PublicURL,
+		PortalURL:         cfg.PortalURL,
+		Proxies:           cfg.Proxies,
+		OwnerEmail:        cfg.OwnerEmail,
+		OwnerCode:         cfg.OwnerCode,
+		OwnerPasswordCode: cfg.OwnerPasswordCode,
 	}, pool, log)
 	routes := append(login.Routes(), application.New(pool, login.Protect, log).Routes()...)
 	routes = append(routes, interview.New(pool, login.Protect, log).Routes()...)

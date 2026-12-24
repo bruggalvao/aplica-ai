@@ -32,6 +32,7 @@ services:
       BANCO_URL: postgres://${BANCO_USUARIO:-fastapply}:${BANCO_SENHA:-fastapply}@database:5432/${BANCO_NOME:-fastapply}
       DONO_EMAIL: ${DONO_EMAIL:-}
       DONO_CODIGO: ${DONO_CODIGO:-}
+      DONO_CODIGO_SENHA: ${DONO_CODIGO_SENHA:-}
     ports:
       - '127.0.0.1:${API_PORTA:-8080}:8080'
     volumes:

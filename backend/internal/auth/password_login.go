@@ -64,26 +64,37 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	previous, _ := a.cookies.get(r, sessionCookie)
 	var token string
-	var blocked bool
+	var blocked, changed bool
 	err = pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
 		q := a.queries.WithTx(tx)
 		hash := emailHash(email)
 		if err := lockEmail(ctx, q, hash); err != nil {
 			return err
 		}
+		account, err := q.LockLoginAccount(ctx, found.ID)
+		if err != nil {
+			return err
+		}
+		// The password changed after it was checked. The change erased the errors, this attempt among them.
+		if changed = account.PasswordHash != found.PasswordHash; changed {
+			return q.AddLoginFailure(ctx, hash)
+		}
 		if err := q.DeleteLoginFailures(ctx, hash); err != nil {
 			return err
 		}
 		// Not an error here: the transaction must commit, so that the right password erases the errors.
-		blocked, err = q.LockLoginAccount(ctx, found.ID)
-		if err != nil || blocked {
-			return err
+		if blocked = account.Blocked; blocked {
+			return nil
 		}
 		token, err = startSession(ctx, q, found.ID, r.UserAgent(), previous)
 		return err
 	})
 	if err != nil {
 		request.Fail(w, r, a.log, err)
+		return
+	}
+	if changed {
+		request.Fail(w, r, a.log, errWrongCredentials)
 		return
 	}
 	if blocked {

@@ -1,9 +1,10 @@
 # APAI-1: quebra em Stories e Tasks
 
-Spec: `specs/001-acesso-por-convite.md` (aprovada em 2026-12-22). Decisões: ADRs 0002, 0006, 0007, 0008. Desenho: `docs/visuals/APAI-1/1` a `5`.
+Spec: `specs/001-acesso-por-convite.md` (aprovada em 2026-12-22). Decisões: ADRs 0002, 0006, 0009 e 0010. Desenho: `docs/visuals/APAI-1/1` a `5`.
 Estado: aprovado pelo usuário em 2026-12-22 (desenho, telas e Playwright). Cada Task é um PR e ganha seu `plans/<KEY>.md`.
 Jira: Story A = APAI-2, B = APAI-3, C = APAI-4, D = APAI-5. T1 a T11 = APAI-6 a APAI-16 (em ordem), T12 = APAI-17, T13 = APAI-18, T14 = APAI-19.
 "C7" quer dizer critério de aceite 7 da spec.
+Mudança de 2026-12-24, decidida pelo usuário: a v1 não envia e-mail (`specs/001-emenda-sem-email.md`, ADR 0010). T10, T11 e T12 mudaram. O envio foi para a v2 (APAI-32).
 
 ## Ordem
 
@@ -22,10 +23,10 @@ flowchart LR
   T7 --> T8
   T8 --> T9[T9 Bloquear]
   T6 --> T10[T10 API: nova senha]
-  T12[T12 Teste na Vercel] --> T10
+  T9 --> T10
   T9 --> T11[T11 Telas: nova senha]
   T10 --> T11
-  T12 --> T13[T13 Limite por origem]
+  T12[T12 Teste na Vercel] --> T13[T13 Limite por origem]
   T13 -.-> P[Primeira publicação]
   T11 -.-> P
 ```
@@ -35,8 +36,9 @@ flowchart LR
 | 1 | T3: sessão de 30 dias | T5: telas de entrar e criar conta |
 | 2 | T7: API de convites | T12: teste na Vercel, quando o usuário liberar |
 | 3 | T6: tirar o Discord | T8: tela Convidados |
-| 4 | T9: bloquear | T10: API da nova senha |
-| 5 | T11: telas da nova senha | T13: limite por origem no login |
+| 4 | T9: bloquear | APAI-30: telas da v1 |
+| 5 | T10: API da nova senha | T12, se ainda não saiu, e depois T13: limite por origem no login |
+| 6 | T11: telas da nova senha | |
 
 Regras para as duas frentes:
 
@@ -59,9 +61,9 @@ Regras para as duas frentes:
 | T7 API: convites | B | T3 | sim | C1, C3, C4, C5, C19 |
 | T8 Tela Convidados | B | T5, T7 | sim | C1, C4, C5, C19 |
 | T9 Bloquear e desbloquear | C | T8 | sim | C15, C16, C17, C18 |
-| T10 API: nova senha e e-mail | D | T6, T7, T12 | sim | C6, C11, C12, C13, C14 |
-| T11 Telas: nova senha | D | T9, T10 | sim | C6, C11, C12, C13, C14 |
-| T12 Teste pequeno na Vercel | infra | Gmail e OK para publicar | sim | risco aberto da spec |
+| T10 API: nova senha | D | T6, T7, T9 | sim | C6, C13, C14, C22 |
+| T11 Telas: nova senha | D | T9, T10, APAI-30 | sim | C6, C11, C13, C14, C22 |
+| T12 Teste pequeno na Vercel | infra | OK para publicar | sim | risco aberto da spec |
 | T13 Limite por origem no login (APAI-18) | infra | T12, antes de publicar | sim | achado da Segurança |
 | T14 Recusar senhas comuns (APAI-19) | infra | OK do usuário | sim | fora da spec 001 |
 
@@ -136,21 +138,21 @@ Mudanças de escopo junto com a nova ordem: T5 também tira os textos do Discord
 
 ## Story D: recuperar a senha
 
-**T10. API: nova senha e e-mail** (risk:high)
-- Rotas `POST /v1/auth/password-resets`, `POST /v1/auth/password` e, só do dono, `POST /v1/guests/{id}/password-reset`. Tabela `password_reset`. Caixa de e-mail de mentira (Mailpit) no `compose.yaml`.
+**T10. API: nova senha** (risk:high)
+- Rotas `POST /v1/auth/password` e, só do dono, `POST /v1/guests/{id}/password-reset`. Tabela `password_reset`. Variável `DONO_CODIGO_SENHA`, vazia por padrão.
 - Aceite:
-  - Mesma resposta e mesmo tempo, exista a conta ou não (C11).
-  - Conta liberada recebe o link; ele vale 1 hora e uma vez. Conta bloqueada não recebe (C12).
-  - O dono gera o link manual, com o mesmo prazo (C13).
-  - Trocar a senha encerra todas as sessões e mata os outros links (C14). Senha curta é recusada (C6).
-  - Falha no envio fica no log, sem e-mail nem link no texto, e a resposta não muda.
+  - O dono gera o link; ele vale 1 hora e uma vez, e gerar outro mata o anterior (C13).
+  - Conta bloqueada não recebe link, e bloquear apaga o que existia.
+  - Trocar a senha encerra todas as sessões e mata o link (C14). Senha curta é recusada (C6).
+  - Com o código de emergência na configuração, o dono cria uma senha nova, uma vez por código. Sem ele, o caminho não existe (C22).
+- O PR leva também a emenda para a spec 001, o PRD, a nota da v2 e o ADR 0010.
 
 **T11. Telas: nova senha** (risk:high)
-- Aceite: pedir, ver a confirmação neutra (C11), abrir o link do e-mail (C12), criar a senha e ir para Entrar (C6, C14); link vencido mostra a tela própria; o dono gera e copia o link em Convidados (C13).
+- Aceite: "Esqueci minha senha" diz para pedir um link a quem convidou, sem formulário (C11); abrir o link, criar a senha e voltar para Entrar (C6, C14, C22); link morto mostra a tela própria; o dono gera e copia o link em Convidados (C13).
 
 ## T12. Teste pequeno na Vercel (risk:high, infra)
-- Publicação descartável, sem dados reais. Precisa do Gmail do projeto e do OK do usuário para publicar.
-- Aceite: a API em Go responde, um e-mail sai pelo Gmail dentro do tempo da função, e fica registrado qual endereço de internet da pessoa chega à API pelo portal.
+- Publicação descartável, sem dados reais. Precisa do OK do usuário para publicar.
+- Aceite: a API em Go responde, e fica registrado qual endereço de internet da pessoa chega à API pelo portal.
 - Aceite: Duas pessoas em redes diferentes chegam à API com endereços diferentes, e não dá para inventar o endereço chamando a API por fora do portal. Se falhar, não publicar: corrigir `API_PROXIES` ou desligar o limite por origem.
 - Não trava a programação, trava a primeira publicação. Se falhar, o Architect escreve um ADR novo.
 
@@ -161,8 +163,9 @@ Mudanças de escopo junto com a nova ordem: T5 também tira os textos do Discord
 - **Primeiro acesso:** a configuração tem o e-mail do dono e um código secreto de 32 caracteres ou mais. Só o e-mail não basta: quem o conhecesse poderia criar a conta de dono antes. Índice único parcial garante no máximo um dono.
 - **Senha:** Argon2id (`golang.org/x/crypto/argon2`, dependência nova), parâmetros guardados junto ao hash. Tamanho máximo técnico para não gastar memória. E-mail inexistente calcula um hash de mentira.
 - **Limite:** conta por e-mail digitado, guardado como hash. A tentativa é reservada antes de conferir a senha. Entrar ou trocar a senha limpa os erros. No login, o limite por endereço de internet só volta depois do T12. Em conferir convite e criar conta ele já vale, com contador próprio (APAI-6).
-- **Pedido de nova senha:** resposta em tempo fixo, com o envio dentro do pedido (a Vercel só documenta trabalho após a resposta para JavaScript). No máximo 3 links vivos por conta, sem avisar quem pediu. Bloquear apaga os links.
-- **E-mail:** biblioteca padrão do Go, `smtp.gmail.com:587` com STARTTLS. Senha de app só em variável de ambiente.
+- **Nova senha:** um link vivo por conta; gerar outro substitui. Bloquear apaga o link. Não há rota pública para pedir link.
+- **Senha do dono:** código de emergência em variável própria, separada do primeiro acesso. O banco guarda o hash do último usado, para cada código valer uma vez.
+- **E-mail:** nenhum na v1 (ADR 0010).
 - **Proteções que ficam:** todas as rotas novas que alteram algo passam pelo `sameSite` atual (`backend/internal/auth/auth.go`), inclusive as sem login. O cookie segue `HttpOnly`.
 - **Erros:** 401 `credenciais_invalidas`, 403 `acesso_bloqueado`, 403 para ação só do dono, 429 com o tempo de espera.
 - **Contrato:** `backend/api/openapi.yaml`, regra do `AGENTS.md`. A spec cita `docs/api/openapi.yaml`, caminho que não vale neste projeto.
@@ -173,9 +176,10 @@ Mudanças de escopo junto com a nova ordem: T5 também tira os textos do Discord
 | Ponto | Proposta | Quem revisa |
 |---|---|---|
 | O link manual permite ao dono entrar na conta do convidado | Aceitar e registrar no log quando for gerado | Security |
-| Quem sabe o e-mail de alguém pode travar o login dele por 15 minutos | Aceitar: quem já está logado continua, e a nova senha destrava | Security |
+| Quem sabe o e-mail de alguém pode travar o login dele por 15 minutos | Aceitar: quem já está logado continua, e a nova senha, pelo link do dono, destrava | Security |
 | Senhas como `12345678` passam na regra de 8 caracteres | Fora da spec; avaliar uma lista de senhas comuns depois | Security, PM |
-| Se o e-mail falhar, o dono não tem quem gere o link dele | Aceitar; resolver direto no banco | PM |
+| Quem tiver o código de emergência antes do uso toma a conta do dono | Aceitar: vazio por padrão, vale uma vez, uso no log e saída da configuração logo depois | Security |
+| Quem esquece a senha depende de o dono responder | Aceitar na v1; o e-mail volta na v2 | PM |
 | `criar-conta-dono.html` deixa editar o e-mail | Deixar fixo, como na tela do convite | Designer |
 | `frontend/vercel.json` aponta para o servidor antigo | Corrigir antes da primeira publicação | Coder |
 

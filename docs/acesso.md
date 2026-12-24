@@ -65,5 +65,5 @@ A tela fala que a busca de vagas da pessoa para. **A busca automática ainda nã
 
 ## O que ainda não existe
 
-- **Nova senha:** não há link do dono nem "esqueci a senha". Quem esquecer a senha **não consegue voltar**, e um convite novo é recusado porque o e-mail já tem conta.
+- **Telas de nova senha:** o portal ainda não gera nem abre o link. Até lá, é pela API: [link para um convidado](../backend/README.md#convidar-alguém) ou [senha do dono](../backend/README.md#perdi-a-senha-do-dono). O app não envia e-mail.
 - **Excluir a conta:** a tela **Criar conta** diz "Você pode apagar tudo no Perfil", mas isso ainda não funciona. Só convide gente de fora depois que funcionar ([spec 001](../specs/001-acesso-por-convite.md)).
