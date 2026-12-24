@@ -374,24 +374,6 @@
   }
 }
 
-[cmdk-item] {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 0 12px;
-  border-radius: 14px;
-  cursor: pointer;
-}
-[cmdk-item][data-selected="true"] {
-  background: var(--superficie-elevada);
-}
-[cmdk-group-heading] {
-  padding: 12px 12px 6px;
-  font-size: 13px;
-  color: var(--texto-apagado);
-}
-
 #avisos {
   position: fixed;
   inset: 12px 0 auto;
