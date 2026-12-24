@@ -49,16 +49,6 @@ beforeAll(() => {
   // O aviso do portal usa popover, que o jsdom não tem.
   HTMLElement.prototype.showPopover = () => {}
   HTMLElement.prototype.hidePopover = () => {}
-  // Nem o diálogo modal, que o detalhe da candidatura usa.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true
-  }
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false
-  }
-  // O jsdom não mede nada, e a lista e o quadro só desenham o que cabe na área.
-  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
-  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 800 })
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -195,33 +185,28 @@ describe('tela Vagas', () => {
   })
 })
 
+describe('tela Candidaturas', () => {
+  it('diz que ainda não há nenhuma, sem candidatura inventada, busca, filtro ou número', async () => {
+    abrir('/#candidaturas')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nenhuma candidatura ainda.' })).toBeInTheDocument()
+    expect(screen.getByText('As vagas em que você se candidatar vão aparecer aqui.')).toBeInTheDocument()
+    const tela = screen.getByRole('main')
+    for (const papel of ['button', 'searchbox', 'combobox', 'radio', 'listitem']) expect(within(tela).queryAllByRole(papel), papel).toEqual([])
+    expect(tela.textContent).not.toMatch(/\d/)
+    // Sem linha de resumo no topo: não há o que contar.
+    expect((await titulo('Candidaturas')).nextElementSibling).toBeNull()
+  })
+})
+
 describe('o app não promete o que não faz', () => {
   it('em Vagas', async () => {
     abrir('/#vagas', dono)
     await screen.findByRole('heading', { level: 2, name: 'Ainda não há vagas.' })
     semPromessas()
   })
-  it('em Candidaturas, no quadro, na lista e no detalhe', async () => {
+  it('em Candidaturas', async () => {
     abrir('/#candidaturas')
-    await titulo('Candidaturas')
-    /** Os cartões se chamam "empresa, cargo"; o botão da conta também tem vírgula. */
-    const cartoes = () => screen.findAllByRole('button', { name: /, (?!abrir menu da conta)/ })
-    const lista = await screen.findByRole('radio', { name: 'Lista' })
-    expect((await cartoes()).length).toBeGreaterThan(0)
-    semPromessas()
-    await userEvent.click(lista)
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Etapa' })).toBeInTheDocument())
-    expect((await screen.findAllByRole('listitem')).length).toBeGreaterThan(0)
-    semPromessas()
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Etapa' }), 'tecnica')
-    await userEvent.click(screen.getByRole('radio', { name: 'Quadro' }))
-    const [cartao] = await cartoes()
-    await userEvent.click(cartao as HTMLElement)
-    const detalhe = await screen.findByRole('dialog')
-    expect(within(detalhe).getByText('Linha do tempo')).toBeInTheDocument()
-    // O passo mais antigo é o último da linha do tempo.
-    const passos = detalhe.querySelectorAll('ol > li')
-    expect(passos[passos.length - 1]).toHaveTextContent(/^Enviada/)
+    await screen.findByRole('heading', { level: 2, name: 'Nenhuma candidatura ainda.' })
     semPromessas()
   })
   it('no Perfil', async () => {
@@ -245,11 +230,6 @@ describe('o app não promete o que não faz', () => {
 })
 
 describe('o que é dado de exemplo está marcado', () => {
-  it('em Candidaturas, em qualquer largura', async () => {
-    abrir('/#candidaturas')
-    await titulo('Candidaturas')
-    expect(screen.getByText('Dados de exemplo')).not.toHaveClass('hidden')
-  })
   it('no Perfil, só enquanto o perfil for o de exemplo', async () => {
     abrir('/#perfil')
     const nome = await screen.findByLabelText('Nome')
@@ -265,9 +245,13 @@ describe('o que é dado de exemplo está marcado', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(screen.queryByText('Dados de exemplo')).toBeNull())
   })
-  it.each(['/#vagas', '/#convidados'])('%s não tem dado de exemplo', async (endereco) => {
+  it.each([
+    ['/#vagas', 'Vagas'],
+    ['/#candidaturas', 'Candidaturas'],
+    ['/#convidados', 'Convidados'],
+  ])('%s não tem dado de exemplo', async (endereco, tela) => {
     abrir(endereco, dono)
-    await titulo(endereco === '/#vagas' ? 'Vagas' : 'Convidados')
+    await titulo(tela)
     expect(screen.queryByText('Dados de exemplo')).toBeNull()
   })
 })

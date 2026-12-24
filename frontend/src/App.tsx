@@ -3,7 +3,6 @@ import * as m from 'motion/react-m'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
-import { Modais } from './componentes/Modais'
 import { Topo } from './componentes/Topo'
 import { type Rota, useConvite, useRota } from './estado/rota'
 import { useDono, useSessao } from './estado/sessao'
@@ -71,7 +70,6 @@ function Portal() {
             </main>
           </div>
         </div>
-        <Modais />
         <Avisos />
       </MotionConfig>
     </LazyMotion>

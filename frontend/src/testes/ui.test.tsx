@@ -7,9 +7,7 @@ import { Aviso } from '@/componentes/ui/Aviso'
 import { Botao } from '@/componentes/ui/Botao'
 import { BotaoRedondo } from '@/componentes/ui/BotaoRedondo'
 import { Campo } from '@/componentes/ui/Campo'
-import { Etapa } from '@/componentes/ui/Etapa'
 import { OpcaoSegmentada } from '@/componentes/ui/OpcaoSegmentada'
-import { ETAPAS, NOME_ETAPA } from '@/dominio/tipos'
 
 function Exemplo() {
   const [valor, setValor] = useState<'dia' | 'semana'>('dia')
@@ -35,14 +33,6 @@ describe('componentes do Design System', () => {
   it('o botão redondo tem nome para leitor de tela', () => {
     render(<BotaoRedondo acao="fechar" aria-label="Fechar" />)
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument()
-  })
-
-  it('toda etapa mostra o nome, não só a cor', () => {
-    for (const etapa of ETAPAS) {
-      const { unmount } = render(<Etapa etapa={etapa} />)
-      expect(screen.getByText(NOME_ETAPA[etapa])).toBeInTheDocument()
-      unmount()
-    }
   })
 
   it('o avatar usa as iniciais do primeiro e do último nome', () => {

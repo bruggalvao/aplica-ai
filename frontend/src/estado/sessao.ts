@@ -3,7 +3,6 @@ import { TEMPO_LIMITE } from './acesso'
 import { useConvidados } from './convidados'
 import { useLoja } from './loja'
 import { abrirPerfil } from './perfil-salvo'
-import { useTela } from './tela'
 
 export type Conta = { id: string; email: string; dono: boolean; criada_em: string }
 
@@ -63,7 +62,6 @@ export const useDono = () => useSessao((s) => s.conta?.dono === true)
 /** As lojas de dados voltam ao começo. O perfil salvo continua no aparelho, na chave da conta. */
 function esquecerDados() {
   useLoja.setState(useLoja.getInitialState(), true)
-  useTela.setState(useTela.getInitialState(), true)
   useConvidados.getState().esquecer()
 }
 

@@ -46,7 +46,7 @@ func readNew(body request.Fields) (input newApplication, wrong []problem.Field) 
 	return input, wrong
 }
 
-// searchable drops accents and case the way the portal does in frontend/src/dominio/funil.ts.
+// searchable drops accents and case, so a search finds a word written either way.
 func searchable(text string) string {
 	return strings.ToLower(strings.Map(func(r rune) rune {
 		if r >= '̀' && r <= 'ͯ' {
