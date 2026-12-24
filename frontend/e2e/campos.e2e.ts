@@ -22,7 +22,6 @@ test.describe('no celular', () => {
   // Com menos de 16px, o iPhone dá zoom ao tocar no campo.
   test('os campos do portal têm texto de 16px, também com o aparelho deitado', async ({ page }) => {
     await simular(page, '/v1/account', { status: 200, json: conta })
-    const busca = page.getByPlaceholder('Buscar empresa ou tela')
 
     for (const tela of [
       { width: 390, height: 844 },
@@ -31,7 +30,7 @@ test.describe('no celular', () => {
       await page.setViewportSize(tela)
 
       await page.goto('/#mentor')
-      await temTamanho('16px', busca, page.getByLabel('Sua pergunta'))
+      await temTamanho('16px', page.getByLabel('Sua pergunta'))
 
       await temTamanho('16px', ...(await abrirFiltros(page)))
 

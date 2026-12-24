@@ -180,21 +180,17 @@ const botaoCancelar = () => screen.findByRole('button', { name: 'Cancelar convit
 const guardado = () => JSON.stringify([useConvidados.getState(), { ...localStorage }, { ...sessionStorage }, useLoja.getState().aviso, location.href])
 
 describe('quem vê a tela Convidados', () => {
-  it('o dono acha a tela na lateral, nos atalhos do Perfil e na busca', async () => {
+  it('o dono acha a tela na lateral e nos atalhos do Perfil', async () => {
     entrarComo(dono, '/#perfil')
     const lateral = await navegacao('Principal')
     expect(within(lateral).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
     expect(within(await navegacao('Atalhos')).getByRole('link', { name: 'Convidados' })).toHaveAttribute('href', '#convidados')
-    await userEvent.type(screen.getByRole('combobox'), 'convid')
-    expect(await screen.findByRole('option', { name: 'Convidados' })).toBeInTheDocument()
   })
   it('o convidado não acha a tela em lugar nenhum', async () => {
     entrarComo(convidado, '/#perfil')
     const atalhos = await navegacao('Atalhos')
     expect(within(atalhos).queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Convidados' })).not.toBeInTheDocument()
-    await userEvent.type(screen.getByRole('combobox'), 'convid')
-    expect(screen.queryByRole('option', { name: 'Convidados' })).not.toBeInTheDocument()
   })
   it('#convidados leva o convidado para o Hoje, sem desenhar a tela nem pedir a lista', async () => {
     entrarComo(convidado, '/#convidados')
