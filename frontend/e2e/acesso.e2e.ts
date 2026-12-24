@@ -155,28 +155,35 @@ test('a conta criada pelo convite não vê o que a anterior deixou na memória',
   await simular(page, '/v1/invites/check', CONVITE)
   await simular(page, '/v1/auth/logout', { status: 204 })
   await simular(page, '/v1/accounts', { status: 201, json: conta })
-  const recado = 'recado que só a outra pessoa escreveu'
-  const conversa = page.getByRole('log', { name: 'Conversa' })
+  const nota = 'nota que só a outra pessoa anotou'
+  const rascunho = 'rascunho que só a outra pessoa digitou'
+  const curriculo = page.getByLabel('Currículo em LaTeX')
+  const irPara = (rota: string) =>
+    page.evaluate((r) => {
+      location.hash = r
+    }, rota)
+  const primeiroCartao = page.locator('main').getByRole('button', { name: /, / }).first()
 
-  await page.goto('/#mentor')
-  await page.getByRole('textbox').fill(recado)
-  await page.getByRole('textbox').press('Enter')
-  await expect(conversa).toContainText(recado)
+  await page.goto('/#candidaturas')
+  await primeiroCartao.click()
+  await page.getByLabel('Suas notas').fill(nota)
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await irPara('perfil')
+  await curriculo.fill(rascunho)
 
   // Na mesma aba, sem recarregar: só muda o que vem depois do #.
-  await page.evaluate((codigo) => {
-    location.hash = `convite/${codigo}`
-  }, CODIGO)
+  await irPara(`convite/${CODIGO}`)
   await page.getByRole('button', { name: 'Sair e abrir o convite' }).click()
   await page.getByLabel('Crie uma senha').fill(SENHA)
   await page.getByRole('button', { name: 'Criar conta' }).click()
   await expect(page).toHaveURL(/#perfil$/)
-  await page.evaluate(() => {
-    location.hash = 'mentor'
-  })
+  await expect(curriculo).toBeVisible()
+  await expect(curriculo).not.toHaveValue(rascunho)
 
-  await expect(conversa).toBeVisible()
-  await expect(conversa).not.toContainText(recado)
+  await irPara('candidaturas')
+  await primeiroCartao.click()
+  await expect(page.getByLabel('Suas notas')).toBeVisible()
+  await expect(page.getByLabel('Suas notas')).not.toHaveValue(nota)
 })
 
 test('sair volta para Entrar', async ({ page }) => {

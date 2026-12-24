@@ -54,8 +54,8 @@ async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>)
 }
 
 test('o dono gera, copia e cancela um convite', async ({ page }) => {
-  // Menu lateral no computador; no celular, os atalhos do Perfil.
-  const menu = page.getByRole('navigation', { name: /^(Principal|Atalhos)$/ })
+  // Menu lateral no computador; no celular, as abas.
+  const menu = page.getByRole('navigation', { name: /^(Principal|Abas)$/ })
   await gerarCopiarECancelar(page, () => menu.getByRole('link', { name: 'Convidados' }).click())
 })
 
@@ -74,12 +74,13 @@ test('o e-mail que já tem conta avisa no campo', async ({ page }) => {
 })
 
 // O pedido da lista não é simulado: se a tela do convidado o fizesse, o teste cairia.
-test('o convidado que abre #convidados vê o Hoje', async ({ page }) => {
+test('o convidado que abre #convidados vê as Vagas', async ({ page }) => {
   await simular(page, '/v1/account', { status: 200, json: { ...convidado, email: 'joao@exemplo.com' } })
 
   await page.goto('/#convidados')
 
-  await expect(page.getByRole('heading', { level: 1, name: /Olá/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Vagas' })).toBeVisible()
+  await expect(page).toHaveURL(/#vagas$/)
   await expect(page.getByRole('link', { name: 'Convidados' })).toHaveCount(0)
   await expect(titulo(page, 'Convidar alguém')).toHaveCount(0)
 })
@@ -87,8 +88,8 @@ test('o convidado que abre #convidados vê o Hoje', async ({ page }) => {
 test.describe('no celular', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('o dono chega pelo Perfil e gera, copia e cancela um convite', async ({ page }) => {
-    await gerarCopiarECancelar(page, () => page.getByRole('navigation', { name: 'Atalhos' }).getByRole('link', { name: 'Convidados' }).click())
+  test('o dono chega pela aba e gera, copia e cancela um convite', async ({ page }) => {
+    await gerarCopiarECancelar(page, () => page.getByRole('navigation', { name: 'Abas' }).getByRole('link', { name: 'Convidados' }).click())
   })
 
   // Com menos de 16px, o iPhone dá zoom ao tocar no campo.

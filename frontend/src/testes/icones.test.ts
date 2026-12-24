@@ -12,7 +12,7 @@ describe('ícones do site', () => {
     const logo = readFileSync(join(PUBLICO, 'assets', 'logo.svg'), 'utf8').toLowerCase()
     const ciano = /--marca-ciano-vivo: (#\w+)/.exec(readFileSync('src/index.css', 'utf8'))?.[1]
     expect(logo).toContain(`fill="${ciano}"`)
-    expect(logo).toContain('aria-label="fastapply"')
+    expect(logo).toContain('aria-label="aplicaai"')
   })
 
   it('a página aponta para arquivos que existem', () => {

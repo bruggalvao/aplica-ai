@@ -29,9 +29,6 @@ test.describe('no celular', () => {
     ]) {
       await page.setViewportSize(tela)
 
-      await page.goto('/#mentor')
-      await temTamanho('16px', page.getByLabel('Sua pergunta'))
-
       await temTamanho('16px', ...(await abrirFiltros(page)))
 
       await page.goto('/#perfil')
