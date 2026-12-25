@@ -6,13 +6,14 @@ import { Botao } from '@/componentes/ui/Botao'
 import { Campo } from '@/componentes/ui/Campo'
 import { MorphDialog } from '@/componentes/fluid/morph-dialog/MorphDialog'
 import { Esqueleto } from '@/componentes/ui/Esqueleto'
-import { pedir, type Recusa, type Resposta } from '@/estado/acesso'
+import { pedir, type Recusa } from '@/estado/acesso'
 import { type Convite, type ConviteNovo, type Pessoa, useConvidados } from '@/estado/convidados'
 import { textoDaRecusa } from '@/estado/envio'
 import { useLoja } from '@/estado/loja'
-import { useSessao } from '@/estado/sessao'
+import { comAMesmaConta } from '@/estado/sessao'
 import { diasEntre, hora } from '@/lib/datas'
 import { focar } from '@/lib/focar'
+import { useUmPorVez } from '@/lib/um-por-vez'
 
 const TEXTOS = {
   semInternetAoGerar: 'Sem internet. Nenhum convite foi gerado. Tente de novo quando a conexão voltar.',
@@ -31,37 +32,7 @@ type LinkPronto = { tipo: 'convite' | 'senha'; id: string; email: string; link: 
 
 const idDoBotaoDeLink = (pessoaId: string) => `link-de-senha-${pessoaId}`
 
-/**
- * Faz um pedido em nome de quem está na tela. `null` quando a conta mudou no meio: a resposta não vale mais.
- * Sessão que acabou quem resolve é a sessão.
- */
-async function comAMesmaConta<T>(pedido: () => Promise<Resposta<T>>): Promise<Resposta<T> | null> {
-  const conta = useSessao.getState().conta?.id
-  const resposta = await pedido()
-  if (useSessao.getState().conta?.id !== conta) return null
-  if (resposta.tipo === 'recusa' && resposta.status === 401) void useSessao.getState().carregar()
-  return resposta
-}
-
 const atualizar = () => comAMesmaConta(() => useConvidados.getState().buscar())
-
-/** Um pedido por vez: o segundo toque não espera a tela redesenhar para ser ignorado. */
-function useUmPorVez() {
-  const ocupado = useRef(false)
-  const [rodando, setRodando] = useState(false)
-  async function rodar(acao: () => Promise<unknown>) {
-    if (ocupado.current) return
-    ocupado.current = true
-    setRodando(true)
-    try {
-      await acao()
-    } finally {
-      ocupado.current = false
-      setRodando(false)
-    }
-  }
-  return [rodando, rodar] as const
-}
 
 /** "Vale até amanhã, às 14h10", na hora do aparelho. */
 function validade(expiraEm: string) {

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, problema, simular, test } from './api'
+import { expect, problema, simular, simularPerfil, test } from './api'
 
 const dono = { id: '1', email: 'marina@exemplo.com', dono: true, criada_em: '2026-12-14T00:00:00Z' }
 const convidado = { id: '2', email: 'joao.um-endereco-bem-comprido-para-quebrar-a-linha@exemplo.com', dono: false, criada_em: '2026-12-15T00:00:00Z' }
@@ -32,6 +32,7 @@ async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>)
     return rota.fulfill({ status: 204 })
   })
 
+  await simularPerfil(page)
   await page.goto('/#perfil')
   await abrirATela()
   await expect(titulo(page, 'Pessoas')).toBeVisible()

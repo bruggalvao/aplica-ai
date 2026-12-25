@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { TEMPO_LIMITE } from './acesso'
+import { type Resposta, TEMPO_LIMITE } from './acesso'
 import { useConvidados } from './convidados'
 import { useLoja } from './loja'
-import { abrirPerfil } from './perfil-salvo'
+import { apagarPerfilDoAparelho, usePerfil } from './perfil'
 
 export type Conta = { id: string; email: string; dono: boolean; criada_em: string }
 
@@ -68,17 +68,35 @@ export const useSessao = create<Sessao>((set, get) => ({
 /** Sem conta aberta, ninguém é dono. */
 export const useDono = () => useSessao((s) => s.conta?.dono === true)
 
-/** As lojas de dados voltam ao começo. O perfil salvo continua no aparelho, na chave da conta. */
+/** Sai da conta e avisa quando não deu. */
+export async function sairOuAvisar() {
+  if (!(await useSessao.getState().sair())) useLoja.getState().avisar({ texto: FALHA_AO_SAIR })
+}
+
+/**
+ * Faz um pedido em nome de quem está na tela. `null` quando a conta mudou no meio: a resposta não vale mais.
+ * Sessão que acabou quem resolve é a sessão.
+ */
+export async function comAMesmaConta<T>(pedido: () => Promise<Resposta<T>>): Promise<Resposta<T> | null> {
+  const conta = useSessao.getState().conta?.id
+  const resposta = await pedido()
+  if (useSessao.getState().conta?.id !== conta) return null
+  if (resposta.tipo === 'recusa' && resposta.status === 401) void useSessao.getState().carregar()
+  return resposta
+}
+
+/** As lojas de dados voltam ao começo. */
 function esquecerDados() {
   useLoja.setState(useLoja.getInitialState(), true)
   useConvidados.getState().esquecer()
+  usePerfil.getState().esquecer()
 }
 
 // Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.
 useSessao.subscribe(({ conta }, antes) => {
   if (conta?.id === antes.conta?.id) return
   if (antes.conta) esquecerDados()
-  if (conta) useLoja.setState({ contaId: conta.id, perfil: abrirPerfil(conta) })
+  if (conta) apagarPerfilDoAparelho()
 })
 
 // O aviso nunca diz quem está dentro: os dados saem na hora e a API responde.

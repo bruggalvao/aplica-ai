@@ -2,18 +2,15 @@ import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useAparencia, useTema } from '@/estado/aparencia'
-import { useLoja } from '@/estado/loja'
 import { irPara } from '@/estado/rota'
-import { FALHA_AO_SAIR, useSessao } from '@/estado/sessao'
+import { sairOuAvisar, useSessao } from '@/estado/sessao'
 import { cn } from '@/lib/cn'
 import { Avatar } from './ui/Avatar'
 import { ItemMenu } from './ui/ItemMenu'
 
-/** Como chamar quem está dentro: o e-mail da conta. Sem sessão (modo de exemplo), o nome do perfil. */
+/** Como chamar quem está dentro: o e-mail da conta. */
 export function usePessoa() {
-  const conta = useSessao((s) => s.conta)
-  const nomePerfil = useLoja((s) => s.perfil.nome)
-  return { nome: conta?.email || nomePerfil }
+  return { nome: useSessao((s) => s.conta?.email ?? '') }
 }
 
 type Props = { posicao: 'acima' | 'abaixo'; className?: string; gatilho: (aberto: boolean) => ReactNode; rotulo: string }
@@ -24,8 +21,6 @@ export function MenuConta({ posicao, className, gatilho, rotulo }: Props) {
   const caixa = useRef<HTMLDivElement>(null)
   const menu = useId()
   const pessoa = usePessoa()
-  const sair = useSessao((s) => s.sair)
-  const avisar = useLoja((s) => s.avisar)
   const escuro = useTema() === 'dark'
   const mudarTema = useAparencia((s) => s.mudarTema)
 
@@ -94,7 +89,7 @@ export function MenuConta({ posicao, className, gatilho, rotulo }: Props) {
             <div aria-hidden className="py-1.5">
               <div className="h-px bg-superficie-divisor" />
             </div>
-            <ItemMenu role="menuitem" onClick={escolher(() => void sair().then((saiu) => saiu || avisar({ texto: FALHA_AO_SAIR })))}>
+            <ItemMenu role="menuitem" onClick={escolher(() => void sairOuAvisar())}>
               Sair
             </ItemMenu>
           </m.div>

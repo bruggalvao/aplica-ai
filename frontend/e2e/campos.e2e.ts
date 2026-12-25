@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { expect, problema, simular, test } from './api'
+import { expect, problema, SALVO, simular, simularPerfil, test } from './api'
 
 const EMAIL = 'lia@exemplo.com'
 const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
@@ -15,6 +15,7 @@ test.describe('no celular', () => {
   // Com menos de 16px, o iPhone dá zoom ao tocar no campo.
   test('os campos do portal têm texto de 16px, também com o aparelho deitado', async ({ page }) => {
     await simular(page, '/v1/account', { status: 200, json: conta })
+    await simularPerfil(page)
 
     for (const tela of [
       { width: 390, height: 844 },
@@ -23,25 +24,13 @@ test.describe('no celular', () => {
       await page.setViewportSize(tela)
 
       await page.goto('/#perfil')
-      // Os números das linhas acompanham o texto, senão desalinham.
-      await temTamanho(
-        '16px',
-        page.getByLabel('Nome'),
-        page.getByLabel('Cargo que você busca'),
-        page.getByLabel('Currículo em LaTeX'),
-        page.locator('#curriculo-tex').locator('xpath=preceding-sibling::pre'),
-      )
+      await temTamanho('16px', page.getByLabel(/^Cidade/), page.getByLabel('Primeira'), page.getByLabel('Segunda'), page.getByLabel('Aparência'))
+      await page.getByRole('button', { name: '+ Adicionar cargo' }).click()
+      await temTamanho('16px', page.getByLabel('Busque ou escreva um cargo'))
+      await page.getByRole('button', { name: 'Pronto' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
     }
   })
-})
-
-test('no computador, o editor do currículo continua com 13px', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await simular(page, '/v1/account', { status: 200, json: conta })
-
-  await page.goto('/#perfil')
-
-  await temTamanho('13px', page.getByLabel('Currículo em LaTeX'))
 })
 
 for (const tema of [
@@ -51,9 +40,20 @@ for (const tema of [
   test(`botão desativado é cinza no tema ${tema.esquema}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: tema.esquema })
     await simular(page, '/v1/account', { status: 200, json: conta })
+    await simularPerfil(page, SALVO)
+    let responder = () => {}
+    const resposta = new Promise<void>((resolver) => {
+      responder = resolver
+    })
+    // A gravação fica esperando: é quando o botão está desativado.
+    await page.route('**/v1/profile', async (rota) => {
+      if (rota.request().method() === 'PUT') await resposta
+      return rota.fallback()
+    })
 
     await page.goto('/#perfil')
-    const botao = page.getByRole('button', { name: 'Tudo salvo' })
+    await page.getByRole('button', { name: 'Salvar perfil' }).click()
+    const botao = page.getByRole('button', { name: 'Salvando' })
 
     await expect(botao).toBeDisabled()
     await expect(botao).toHaveCSS('background-color', tema.fundo)
@@ -64,6 +64,8 @@ for (const tema of [
     // A transição tem que terminar, senão a leitura pega o brilho antigo e nunca falha.
     await botao.evaluate((b) => Promise.all(b.getAnimations().map((a) => a.finished)))
     await expect(botao).toHaveCSS('filter', /^(none|brightness\(1\))$/)
+    responder()
+    await expect(page.getByRole('button', { name: 'Salvar perfil' })).toBeEnabled()
   })
 }
 

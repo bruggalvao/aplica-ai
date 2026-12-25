@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, simular, test } from './api'
+import { expect, simular, simularPerfil, test } from './api'
 
 // Dono: é quem vê todas as telas, inclusive Convidados.
 const dono = {
@@ -17,6 +17,7 @@ async function entrar(page: Page) {
     status: 200,
     json: { pessoas: [dono], convites: [] },
   })
+  await simularPerfil(page)
   await page.goto('/')
   // A tela de entrada aparece antes da conta chegar: só o app tem o topo.
   await expect(page.locator('header')).toBeVisible()
@@ -110,8 +111,8 @@ test.describe('no celular', () => {
     ] as const) {
       await abrirTela(page, abas.getByRole('link', { name: nome }))
       await chegou(page, rota, nome)
-      // Vagas e Candidaturas não têm resumo no topo, então não têm ponto.
-      if (rota !== 'vagas' && rota !== 'candidaturas') await pontoAoLadoDoTexto(page, rota)
+      // Só Convidados tem resumo no topo, e o ponto dele.
+      if (rota === 'convidados') await pontoAoLadoDoTexto(page, rota)
       await contaNaDireita(page, rota)
     }
   })

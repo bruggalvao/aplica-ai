@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Perfil: painel de cargos (desenho da APAI-37, dados de exemplo)</title>
+<link rel="stylesheet" href="estilo.css">
+<!-- Desenho clicável. Estados pelo endereço: #perfil #painel #parecido #escrever #limite-10 #limite-5 #sem-cargo #perfil-cheio.
+     Tema: segue o aparelho; ?tema=claro ou ?tema=escuro força um. ?teclado mostra o espaço do teclado do celular. -->
+<style>
+/* Cartão */
+.titulo-campo { display: flex; justify-content: space-between; align-items: baseline; width: 100%; }
+.titulo-campo b { font-weight: 500; color: var(--texto); font-variant-numeric: tabular-nums; }
+.cargo { min-height: 44px; border-radius: 22px; background: var(--ciano); color: #111; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; line-height: 1.25; padding-left: 16px; max-width: 100%; }
+.cargo span { padding: 8px 0; min-width: 0; overflow-wrap: anywhere; }
+.cargo button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.cargo button:focus-visible { outline-color: #111; outline-offset: -6px; }
+.opcao.mais { color: var(--texto); font-weight: 600; }
+.opcao.falta { box-shadow: inset 0 0 0 2px var(--texto-erro); }
+.dica { font-size: 13px; color: var(--apagado); margin-top: 10px; }
+.erro-campo { font-size: 13px; font-weight: 500; color: var(--texto-erro); margin-top: 10px; display: flex; gap: 6px; }
+.recado { font-size: 13px; color: var(--apagado); }
+.corpo { scrollbar-width: thin; }
+
+/* Painel: sobe de baixo no celular, janela no centro no computador */
+.veu { position: fixed; inset: 0; background: light-dark(#11111173, #050505b8); display: grid; align-items: end; z-index: 5; }
+.veu[hidden] { display: none; }
+.veu.com-teclado { padding-bottom: 300px; }
+.painel { background: var(--cartao); border-radius: 28px 28px 0 0; width: 100%; height: calc(100% - 24px); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.painel > header { padding: 24px 20px 14px; display: grid; gap: 14px; }
+.painel h2 { font-size: 24px; line-height: 1.2; }
+.procura { position: relative; }
+.procura input { padding-right: 52px; }
+.procura input:focus-visible { outline: 2px solid var(--foco); outline-offset: 0; }
+.limpar { position: absolute; right: 3px; top: 3px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.limpar[hidden] { display: none; }
+.lista { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 16px; scrollbar-width: thin; overscroll-behavior: contain; }
+.area { border: 0; }
+.area + .area { margin-top: 12px; }
+.area h3 { font: 600 13px/1 Geist, sans-serif; color: var(--apagado); position: sticky; top: 0; background: var(--cartao); padding: 12px 8px 10px; z-index: 1; }
+.item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; border-radius: 14px; cursor: pointer; position: relative; }
+.item input { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; cursor: inherit; }
+.item i { width: 24px; height: 24px; border-radius: 50%; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 2px light-dark(#7d7d7a, #7d7d7d); }
+.item i svg { display: none; }
+.item input:checked + i { background: var(--ciano); box-shadow: none; color: #111; }
+.item input:checked + i svg { display: block; }
+.item input:checked ~ div strong { font-weight: 600; }
+.item:has(input:focus-visible) { outline: 2px solid var(--foco); outline-offset: -2px; }
+.item strong { font-weight: 400; font-size: 16px; line-height: 1.3; display: block; overflow-wrap: anywhere; }
+.item small { font-size: 13px; color: var(--apagado); display: block; line-height: 1.35; margin-top: 1px; }
+.item mark { background: var(--ciano-chip); color: var(--texto); border-radius: 4px; padding: 1px 3px; margin: 0 -1px; }
+.item.parado { cursor: default; color: var(--apagado); }
+.item.parado i { box-shadow: inset 0 0 0 2px var(--divisor); }
+@media (hover: hover) { .item:not(.parado):hover { background: var(--elevada); } }
+.painel .aviso { margin: 0; }
+.nada { padding: 6px 8px 14px; display: grid; gap: 14px; justify-items: start; }
+.nada p { color: var(--suave); }
+.nada .btn { white-space: normal; text-align: left; line-height: 1.25; padding-block: 10px; overflow-wrap: anywhere; border-radius: 28px; }
+.nada .btn span { min-width: 0; }
+.fim { font-size: 13px; color: var(--apagado); padding: 16px 8px 4px; }
+.painel > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--divisor); }
+.painel > footer p { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.teclado { position: fixed; inset: auto 0 0; height: 300px; background: light-dark(#d5d5d0, #2b2b2b); color: light-dark(#4a4a4a, #b5b5b5); display: grid; place-items: center; font-size: 13px; z-index: 6; }
+@media (min-width: 1024px) {
+  .veu, .veu.com-teclado { place-items: center; padding: 0; }
+  .painel { width: 720px; height: min(680px, calc(100% - 64px)); border-radius: 32px; }
+  .painel > header { padding: 32px 32px 16px; }
+  .painel h2 { font-size: 28px; }
+  .lista { padding: 0 24px 20px; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .buscando .grade { grid-template-columns: 1fr; }
+  .painel > footer { padding: 16px 32px 20px; }
+  .teclado { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .painel.abrindo { animation: subir .28s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes subir { from { transform: translateY(40px); opacity: 0; } }
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="lateral">
+<a class="nome" href="#perfil"><span class="marca"><svg viewBox="0 0 727.92 588.45" fill="currentColor" aria-hidden="true"><path d="M 0.32 34.92C 0 37.51 0.53 40.39 1.32 42.92C 2.2 45.72 3.58 48.55 5.32 50.92C 7.25 53.55 9.7 55.93 12.32 57.92C 18.04 62.27 23.92 66.63 30.32 69.92C 46.59 78.29 63.35 85.96 80.32 92.92C 148.68 120.96 217.94 146.89 286.32 174.92C 312.28 185.56 338.02 196.87 363.32 208.92C 373.02 213.54 382.27 219.16 391.32 224.92C 396.93 228.49 402.57 232.3 407.32 236.92C 414.57 243.96 421.91 251.51 427.32 259.92C 430.91 265.51 432.87 272.4 434.32 278.92C 435.54 284.4 435.8 290.32 435.32 295.92C 434.8 301.99 433.21 308.1 431.32 313.92C 429.21 320.43 426.77 327.01 423.32 332.92C 416.44 344.68 408.85 356.24 400.32 366.92C 366.52 409.24 330.43 449.83 296.32 491.92C 289.1 500.83 282.53 510.3 276.32 519.92C 272.2 526.3 268.54 533.06 265.32 539.92C 263.54 543.72 261.87 547.79 261.32 551.92C 260.54 557.79 260.29 564.16 261.32 569.92C 261.96 573.5 263.79 577.39 266.32 579.92C 269.46 583.06 274.02 585.54 278.32 586.92C 282.35 588.21 287.06 588.45 291.32 587.92C 297.73 587.12 304.34 585.48 310.32 582.92C 320.67 578.48 330.78 573.02 340.32 566.92C 379.78 541.69 418.93 515.79 457.32 488.92C 498.93 459.79 539.83 429.58 580.32 398.92C 597.5 385.91 614.17 372.18 630.32 357.92C 645.51 344.51 659.99 330.25 674.32 315.92C 679.33 310.91 683.99 305.52 688.32 299.92C 695.33 290.85 702.12 281.54 708.32 271.92C 711.79 266.54 714.66 260.74 717.32 254.92C 719.99 249.07 722.56 243.08 724.32 236.92C 725.89 231.41 726.78 225.63 727.32 219.92C 727.78 214.96 727.92 209.85 727.32 204.92C 726.58 198.85 725.51 192.61 723.32 186.92C 720.51 179.61 716.49 172.59 712.32 165.92C 709.82 161.92 706.59 158.33 703.32 154.92C 698.59 150 693.66 145.17 688.32 140.92C 680.66 134.83 672.66 129.04 664.32 123.92C 653.66 117.37 642.69 111.15 631.32 105.92C 613.69 97.81 595.59 90.49 577.32 83.92C 557.59 76.83 537.55 70.44 517.32 64.92C 486.22 56.44 454.87 48.59 423.32 41.92C 385.53 33.93 347.44 27.18 309.32 20.92C 278.44 15.85 247.41 11.43 216.32 7.92C 188.41 4.77 160.36 2.33 132.32 0.92C 114.02 0 95.63 0.44 77.32 0.92C 70.3 1.1 63.25 1.82 56.32 2.92C 48.59 4.15 40.89 5.92 33.32 7.92C 29.56 8.92 25.79 10.18 22.32 11.92C 17.79 14.18 13.27 16.8 9.32 19.92C 6.94 21.8 4.88 24.32 3.32 26.92C 1.88 29.32 0.66 32.18 0.32 34.92Z"/></svg></span>AplicaAi</a>
+<nav aria-label="Principal">
+<a href="#perfil"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M0 5H20V19H0V5ZM6 5V1H14V5M0 11H20"/></svg><span>Vagas</span></a>
+<a href="#perfil"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M0 15L10 20L20 15M0 10L10 15L20 10M10 0L0 5L10 10L20 5L10 0Z"/></svg><span>Candidaturas</span></a>
+<a href="#perfil" aria-current="page"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M20 20L20 17.778C20 15.323 17.442 13.333 14.286 13.333L5.714 13.333C2.558 13.333 0 15.323 0 17.778L0 20M10 8.889C13.156 8.889 15.714 6.899 15.714 4.444C15.714 1.99 13.156 0 10 0C6.844 0 4.286 1.99 4.286 4.444C4.286 6.899 6.844 8.889 10 8.889Z"/></svg><span>Perfil</span></a>
+<a href="#perfil"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M13 20V17.5C13 15.3 11.2 13.5 9 13.5H4C1.8 13.5 0 15.3 0 17.5V20M6.5 9.5C8.7 9.5 10.5 7.7 10.5 5.5S8.7 1.5 6.500 1.5S2.500 3.300 2.500 5.500S4.300 9.500 6.500 9.500ZM17 6V12M14 9H20"/></svg><span>Convidados</span></a>
+</nav>
+
+<div class="conta" style="margin-top:auto"><span class="letra">M</span><span>marina@exemplo.com</span></div>
+</aside>
+<div class="palco">
+<header class="topo"><span class="marca"><svg viewBox="0 0 727.92 588.45" fill="currentColor" aria-hidden="true"><path d="M 0.32 34.92C 0 37.51 0.53 40.39 1.32 42.92C 2.2 45.72 3.58 48.55 5.32 50.92C 7.25 53.55 9.7 55.93 12.32 57.92C 18.04 62.27 23.92 66.63 30.32 69.92C 46.59 78.29 63.35 85.96 80.32 92.92C 148.68 120.96 217.94 146.89 286.32 174.92C 312.28 185.56 338.02 196.87 363.32 208.92C 373.02 213.54 382.27 219.16 391.32 224.92C 396.93 228.49 402.57 232.3 407.32 236.92C 414.57 243.96 421.91 251.51 427.32 259.92C 430.91 265.51 432.87 272.4 434.32 278.92C 435.54 284.4 435.8 290.32 435.32 295.92C 434.8 301.99 433.21 308.1 431.32 313.92C 429.21 320.43 426.77 327.01 423.32 332.92C 416.44 344.68 408.85 356.24 400.32 366.92C 366.52 409.24 330.43 449.83 296.32 491.92C 289.1 500.83 282.53 510.3 276.32 519.92C 272.2 526.3 268.54 533.06 265.32 539.92C 263.54 543.72 261.87 547.79 261.32 551.92C 260.54 557.79 260.29 564.16 261.32 569.92C 261.96 573.5 263.79 577.39 266.32 579.92C 269.46 583.06 274.02 585.54 278.32 586.92C 282.35 588.21 287.06 588.45 291.32 587.92C 297.73 587.12 304.34 585.48 310.32 582.92C 320.67 578.48 330.78 573.02 340.32 566.92C 379.78 541.69 418.93 515.79 457.32 488.92C 498.93 459.79 539.83 429.58 580.32 398.92C 597.5 385.91 614.17 372.18 630.32 357.92C 645.51 344.51 659.99 330.25 674.32 315.92C 679.33 310.91 683.99 305.52 688.32 299.92C 695.33 290.85 702.12 281.54 708.32 271.92C 711.79 266.54 714.66 260.74 717.32 254.92C 719.99 249.07 722.56 243.08 724.32 236.92C 725.89 231.41 726.78 225.63 727.32 219.92C 727.78 214.96 727.92 209.85 727.32 204.92C 726.58 198.85 725.51 192.61 723.32 186.92C 720.51 179.61 716.49 172.59 712.32 165.92C 709.82 161.92 706.59 158.33 703.32 154.92C 698.59 150 693.66 145.17 688.32 140.92C 680.66 134.83 672.66 129.04 664.32 123.92C 653.66 117.37 642.69 111.15 631.32 105.92C 613.69 97.81 595.59 90.49 577.32 83.92C 557.59 76.83 537.55 70.44 517.32 64.92C 486.22 56.44 454.87 48.59 423.32 41.92C 385.53 33.93 347.44 27.18 309.32 20.92C 278.44 15.85 247.41 11.43 216.32 7.92C 188.41 4.77 160.36 2.33 132.32 0.92C 114.02 0 95.63 0.44 77.32 0.92C 70.3 1.1 63.25 1.82 56.32 2.92C 48.59 4.15 40.89 5.92 33.32 7.92C 29.56 8.92 25.79 10.18 22.32 11.92C 17.79 14.18 13.27 16.8 9.32 19.92C 6.94 21.8 4.88 24.32 3.32 26.92C 1.88 29.32 0.66 32.18 0.32 34.92Z"/></svg></span><div><h1>Perfil</h1><p class="estado"></p></div></header>
+<main class="corpo ">
+<div class="duas"><section class="cartao pilha larga"><h2>O que você procura</h2>
+<fieldset id="cargos"></fieldset>
+<fieldset><legend>Nível</legend><div class="opcoes"><button class="opcao" aria-pressed="false">Júnior</button><button class="opcao sim" aria-pressed="true"><span aria-hidden="true">✓</span>Pleno</button><button class="opcao sim" aria-pressed="true"><span aria-hidden="true">✓</span>Sênior</button></div></fieldset>
+<div class="campo"><label for="cid">Cidade</label><input id="cid" value="São Paulo, SP"></div>
+<fieldset><legend>Como quer trabalhar</legend><div class="opcoes"><button class="opcao sim" aria-pressed="true"><span aria-hidden="true">✓</span>Remoto</button><button class="opcao sim" aria-pressed="true"><span aria-hidden="true">✓</span>Híbrido</button><button class="opcao" aria-pressed="false">Presencial</button></div></fieldset>
+<div class="linha"><span>Aceito vaga remota de outros países</span><button class="interruptor" role="switch" aria-checked="true" aria-label="Aceito vaga remota de outros países"><i></i></button></div>
+<button class="btn g primario" id="salvar">Salvar perfil</button></section>
+<div class="pilha"><section class="cartao pilha" style="gap:16px"><h2>Quando buscar vagas</h2><p class="apagado pequeno">A busca começa perto do horário escolhido, na hora de Brasília.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="campo"><label for="h1">Primeira</label><select id="h1"><option>08h</option></select></div><div class="campo"><label for="h2">Segunda</label><select id="h2"><option>18h</option><option>Nenhuma</option></select></div></div><p class="aviso">A busca ainda não está ligada. Seu horário fica guardado.</p></section>
+<section class="cartao"><h2 style="margin-bottom:8px">Sua conta</h2><div class="linha"><span>marina@exemplo.com</span><button class="btn fantasma">Sair</button></div><div class="linha"><span>Aparência</span><button class="btn escuro">Igual ao aparelho</button></div></section></div></div>
+</main>
+</div>
+<nav class="abas" aria-label="Abas">
+<a href="#perfil"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M0 5H20V19H0V5ZM6 5V1H14V5M0 11H20"/></svg><span>Vagas</span></a>
+<a href="#perfil"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M0 15L10 20L20 15M0 10L10 15L20 10M10 0L0 5L10 10L20 5L10 0Z"/></svg><span>Candidaturas</span></a>
+<a href="#perfil" aria-current="page"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M20 20L20 17.778C20 15.323 17.442 13.333 14.286 13.333L5.714 13.333C2.558 13.333 0 15.323 0 17.778L0 20M10 8.889C13.156 8.889 15.714 6.899 15.714 4.444C15.714 1.99 13.156 0 10 0C6.844 0 4.286 1.99 4.286 4.444C4.286 6.899 6.844 8.889 10 8.889Z"/></svg><span>Perfil</span></a>
+<a href="#perfil"><svg width="20" height="20" viewBox="-1 -1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M13 20V17.5C13 15.3 11.2 13.5 9 13.5H4C1.8 13.5 0 15.3 0 17.5V20M6.5 9.5C8.7 9.5 10.5 7.7 10.5 5.5S8.7 1.5 6.500 1.5S2.500 3.300 2.500 5.500S4.300 9.500 6.500 9.500ZM17 6V12M14 9H20"/></svg><span>Convidados</span></a>
+</nav>
+</div>
+
+<div class="veu" hidden><section class="painel" role="dialog" aria-modal="true" aria-labelledby="titulo-painel">
+<header><h2 id="titulo-painel">Adicionar cargo</h2>
+<div class="campo"><label for="procura">Busque ou escreva um cargo</label><div class="procura"><input id="procura" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="search"><button class="limpar" aria-label="Limpar" hidden><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.75" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button></div></div>
+<p class="aviso" role="status" id="limite" hidden></p></header>
+<div class="lista"></div>
+<footer><p role="status" id="conta"></p><button class="btn escuro" id="pronto">Pronto</button></footer>
+</section></div>
+<script>
+const CARGOS = [{"id":"engenheiro-de-software","nome":"Engenheiro de Software","area":"desenvolvimento","nomes":["Engenheiro de Software","Software Engineer","Desenvolvedor de Software","Software Developer","Analista Desenvolvedor","Analista de Desenvolvimento","Programador"]},{"id":"desenvolvedor-backend","nome":"Desenvolvedor Backend","area":"desenvolvimento","nomes":["Desenvolvedor Backend","Backend Engineer","Backend Developer","Engenheiro Backend","Engenheiro de Software Backend","Software Engineer Backend"]},{"id":"desenvolvedor-frontend","nome":"Desenvolvedor Frontend","area":"desenvolvimento","nomes":["Desenvolvedor Frontend","Frontend Engineer","Frontend Developer","Engenheiro Frontend","Engenheiro de Software Frontend","Software Engineer Frontend"]},{"id":"desenvolvedor-full-stack","nome":"Desenvolvedor Full Stack","area":"desenvolvimento","nomes":["Desenvolvedor Full Stack","Full Stack Engineer","Full Stack Developer","Engenheiro Full Stack","Engenheiro de Software Full Stack","Software Engineer Full Stack"]},{"id":"desenvolvedor-mobile","nome":"Desenvolvedor Mobile","area":"desenvolvimento","nomes":["Desenvolvedor Mobile","Mobile Engineer","Mobile Developer","Engenheiro Mobile","Desenvolvedor React Native","React Native Developer","Desenvolvedor Flutter","Flutter Developer"]},{"id":"desenvolvedor-android","nome":"Desenvolvedor Android","area":"desenvolvimento","nomes":["Desenvolvedor Android","Android Engineer","Android Developer","Engenheiro Android"]},{"id":"desenvolvedor-ios","nome":"Desenvolvedor iOS","area":"desenvolvimento","nomes":["Desenvolvedor iOS","iOS Engineer","iOS Developer","Engenheiro iOS"]},{"id":"desenvolvedor-python","nome":"Desenvolvedor Python","area":"desenvolvimento","nomes":["Desenvolvedor Python","Python Developer","Python Engineer","Programador Python"]},{"id":"desenvolvedor-java","nome":"Desenvolvedor Java","area":"desenvolvimento","nomes":["Desenvolvedor Java","Java Developer","Java Engineer","Programador Java"]},{"id":"desenvolvedor-node-js","nome":"Desenvolvedor Node.js","area":"desenvolvimento","nomes":["Desenvolvedor Node.js","Node.js Developer","Node.js Engineer","Desenvolvedor Node"]},{"id":"desenvolvedor-react","nome":"Desenvolvedor React","area":"desenvolvimento","nomes":["Desenvolvedor React","React Developer","React Engineer","Desenvolvedor React.js"]},{"id":"desenvolvedor-net","nome":"Desenvolvedor .NET","area":"desenvolvimento","nomes":["Desenvolvedor .NET",".NET Developer",".NET Engineer","Desenvolvedor C#"]},{"id":"desenvolvedor-php","nome":"Desenvolvedor PHP","area":"desenvolvimento","nomes":["Desenvolvedor PHP","PHP Developer","Programador PHP"]},{"id":"desenvolvedor-go","nome":"Desenvolvedor Go","area":"desenvolvimento","nomes":["Desenvolvedor Go","Golang Developer","Golang Engineer","Desenvolvedor Golang"]},{"id":"engenheiro-devops","nome":"Engenheiro DevOps","area":"desenvolvimento","nomes":["Engenheiro DevOps","DevOps Engineer","Analista DevOps","Especialista DevOps"]},{"id":"sre","nome":"SRE","area":"desenvolvimento","nomes":["Engenheiro de Confiabilidade","Site Reliability Engineer","SRE"]},{"id":"engenheiro-de-plataforma","nome":"Engenheiro de Plataforma","area":"desenvolvimento","nomes":["Engenheiro de Plataforma","Platform Engineer"]},{"id":"engenheiro-de-nuvem","nome":"Engenheiro de Nuvem","area":"desenvolvimento","nomes":["Engenheiro de Nuvem","Cloud Engineer","Engenheiro Cloud","Analista Cloud"]},{"id":"arquiteto-de-software","nome":"Arquiteto de Software","area":"desenvolvimento","nomes":["Arquiteto de Software","Software Architect","Arquiteto de Soluções","Solutions Architect"]},{"id":"analista-de-qa","nome":"Analista de QA","area":"desenvolvimento","nomes":["Analista de QA","QA Engineer","Analista de Testes","Engenheiro de Qualidade de Software","SDET"]},{"id":"engenheiro-de-dados","nome":"Engenheiro de Dados","area":"dados","nomes":["Engenheiro de Dados","Data Engineer","Analista de Engenharia de Dados"]},{"id":"cientista-de-dados","nome":"Cientista de Dados","area":"dados","nomes":["Cientista de Dados","Data Scientist"]},{"id":"analista-de-dados","nome":"Analista de Dados","area":"dados","nomes":["Analista de Dados","Data Analyst"]},{"id":"ml-engineer","nome":"ML Engineer","area":"dados","nomes":["Engenheiro de Machine Learning","ML Engineer","Machine Learning Engineer","Engenheiro de ML","Engenheiro de Aprendizado de Máquina"]},{"id":"mlops","nome":"MLOps","area":"dados","nomes":["Engenheiro de MLOps","MLOps Engineer"]},{"id":"engenheiro-de-ia","nome":"Engenheiro de IA","area":"dados","nomes":["Engenheiro de IA","AI Engineer","Engenheiro de Inteligência Artificial","Desenvolvedor de IA","Generative AI Engineer","LLM Engineer"]},{"id":"analytics-engineer","nome":"Analytics Engineer","area":"dados","nomes":["Engenheiro de Analytics","Analytics Engineer"]},{"id":"analista-de-bi","nome":"Analista de BI","area":"dados","nomes":["Analista de BI","BI Analyst","Analista de Business Intelligence","Business Intelligence Analyst","Desenvolvedor de BI"]},{"id":"arquiteto-de-dados","nome":"Arquiteto de Dados","area":"dados","nomes":["Arquiteto de Dados","Data Architect"]},{"id":"administrador-de-banco-de-dados","nome":"Administrador de Banco de Dados","area":"dados","nomes":["Administrador de Banco de Dados","Database Administrator","DBA"]},{"id":"tech-lead","nome":"Tech Lead","area":"gestao","nomes":["Líder Técnico","Tech Lead","Technical Lead","Lead Engineer","Lead Developer"]},{"id":"lider-de-time","nome":"Líder de Time","area":"gestao","nomes":["Líder de Time","Team Lead","Líder de Equipe","Líder de Desenvolvimento","Líder de Engenharia"]},{"id":"coordenador-de-tecnologia","nome":"Coordenador de Tecnologia","area":"gestao","nomes":["Coordenador de Tecnologia","Coordenador de TI","Coordenador de Desenvolvimento","Coordenador de Sistemas"]},{"id":"gerente-de-engenharia","nome":"Gerente de Engenharia","area":"gestao","nomes":["Gerente de Engenharia de Software","Engineering Manager","Gerente de Desenvolvimento","Software Engineering Manager"]},{"id":"gerente-de-tecnologia","nome":"Gerente de Tecnologia","area":"gestao","nomes":["Gerente de Tecnologia","Technology Manager","Gerente de TI","IT Manager"]},{"id":"gerente-de-dados","nome":"Gerente de Dados","area":"gestao","nomes":["Gerente de Dados","Data Manager","Head de Dados","Head of Data"]},{"id":"gerente-de-projetos","nome":"Gerente de Projetos","area":"gestao","nomes":["Gerente de Projetos","Project Manager","Gerente de Projetos de TI","IT Project Manager","Technical Project Manager"]},{"id":"product-manager","nome":"Product Manager","area":"gestao","nomes":["Gerente de Produto","Product Manager","Technical Product Manager"]},{"id":"product-owner","nome":"Product Owner","area":"gestao","nomes":["Product Owner"]},{"id":"scrum-master","nome":"Scrum Master","area":"gestao","nomes":["Scrum Master","Agile Master","Agilista","Agile Coach"]},{"id":"diretor","nome":"Diretor","area":"gestao","nomes":["Diretor de Tecnologia","Engineering Director","Director of Engineering","Diretor de Engenharia de Software","Head de Tecnologia","Head of Engineering","CTO","VP of Engineering"]}]
+const AREAS = [['desenvolvimento', 'Desenvolvimento'], ['dados', 'Dados'], ['gestao', 'Gestão e liderança']]
+const TOTAL = 10, ESCRITOS = 5
+const X = '<svg width="12" height="12" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg>'
+const OK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>'
+const $ = (s) => document.querySelector(s)
+const seguro = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+// Compara sem acento, maiúscula, espaço e pontuação, como a API. Guarda de onde veio cada letra, para destacar o trecho.
+function achar(nome, texto) {
+  const limpo = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const letras = [], origem = []
+  ;[...nome].forEach((c, i) => { for (const l of limpo(c)) if (/[a-z0-9#+]/.test(l)) { letras.push(l); origem.push(i) } })
+  const alvo = limpo(texto).replace(/[^a-z0-9#+]/g, '')
+  const em = alvo ? letras.join('').indexOf(alvo) : -1
+  return em < 0 ? null : [origem[em], origem[em + alvo.length - 1] + 1]
+}
+const marcar = (nome, t) => t ? seguro(nome.slice(0, t[0])) + '<mark>' + seguro(nome.slice(...t)) + '</mark>' + seguro(nome.slice(t[1])) : seguro(nome)
+
+const E = {
+  perfil: { lista: ['Engenheiro de Dados', 'ML Engineer', 'Tech Lead'], meus: ['Analista de Fraude'] },
+  painel: { lista: ['Desenvolvedor Backend', 'Engenheiro de Dados', 'ML Engineer', 'Tech Lead'], meus: ['Analista de Fraude'], aberto: 1 },
+  parecido: { lista: ['Engenheiro de Dados', 'Tech Lead'], meus: ['Analista de Fraude'], aberto: 1, texto: 'Machine Learning Engineer' },
+  escrever: { lista: ['Engenheiro de Dados', 'ML Engineer', 'Tech Lead'], meus: [], aberto: 1, texto: 'Analista de Fraude' },
+  'limite-10': { lista: ['Engenheiro de Software', 'Desenvolvedor Backend', 'Desenvolvedor Full Stack', 'Desenvolvedor Python', 'Engenheiro de Dados', 'Cientista de Dados', 'ML Engineer', 'Tech Lead'], meus: ['Analista de Fraude', 'Analista de Risco'], aberto: 1 },
+  'limite-5': { lista: ['Cientista de Dados', 'Analista de Dados'], meus: ['Analista de Fraude', 'Analista de Risco', 'Analista de Crédito', 'Estatístico', 'Atuário'], aberto: 1, texto: 'Pesquisador Operacional' },
+  'sem-cargo': { lista: [], meus: [], erro: 1 },
+  'perfil-cheio': null,
+}
+E['perfil-cheio'] = { ...E['limite-10'], aberto: 0 }
+const busca = new URLSearchParams(location.search)
+if (busca.get('tema')) document.documentElement.style.colorScheme = busca.get('tema') === 'escuro' ? 'dark' : 'light'
+let s
+
+function iniciar() {
+  const e = E[location.hash.slice(1)] || E.perfil
+  s = { lista: new Set(e.lista), meus: [...e.meus], soltos: [], texto: e.texto || '', aberto: !!e.aberto, erro: !!e.erro }
+  $('#procura').value = s.texto
+  desenhar()
+  if (s.aberto) { $('.lista').scrollTop = 0; if (matchMedia('(min-width:1024px)').matches || busca.has('teclado')) $('#procura').focus() }
+}
+const quantos = () => s.lista.size + s.meus.length
+
+function cartao() {
+  const n = quantos(), nomes = [...CARGOS.filter((c) => s.lista.has(c.nome)).map((c) => c.nome), ...s.meus]
+  $('#cargos').innerHTML = `<legend class="titulo-campo" tabindex="-1"><span>Cargos</span> <b>${n} de ${TOTAL}</b></legend><div class="opcoes">` +
+    nomes.map((c) => `<span class="cargo"><span>${seguro(c)}</span><button data-tirar="${seguro(c)}" aria-label="Tirar ${seguro(c)}">${X}</button></span>`).join('') +
+    (n < TOTAL ? `<button class="opcao mais ${s.erro && !n ? 'falta' : ''}" id="abrir" aria-haspopup="dialog" ${s.erro && !n ? 'aria-describedby="falta"' : ''}>+ Adicionar cargo</button>` : '') + '</div>' +
+    (s.erro && !n ? '<p class="erro-campo" id="falta" role="alert"><b aria-hidden="true">!</b>Escolha ou escreva pelo menos um cargo.</p>'
+      : `<p class="dica">${n < TOTAL ? 'Até 10 cargos. Você pode escrever até 5 deles.' : 'Você chegou ao máximo. Para trocar, tire um.'}</p>`)
+}
+
+function item(nome, marcado, { trecho, tambem, cheio, meu } = {}) {
+  const parado = cheio && !marcado
+  return `<label class="item ${parado ? 'parado' : ''}"><input type="checkbox" value="${seguro(nome)}" ${meu ? 'data-meu' : ''} ${marcado ? 'checked' : ''} ${parado ? 'aria-disabled="true"' : ''}><i>${OK}</i><div><strong>${marcar(nome, trecho)}</strong>${tambem ? `<small>Também procura ${tambem}</small>` : ''}</div></label>`
+}
+const grupo = (titulo, itens) => itens.length ? `<section class="area" role="group" aria-label="${titulo}"><h3>${titulo}</h3><div class="grade">${itens.join('')}</div></section>` : ''
+
+function painel() {
+  const t = s.texto.trim(), n = quantos(), cheio = n >= TOTAL, teto = s.meus.length >= ESCRITOS
+  const meusNaTela = [...new Set([...s.meus, ...s.soltos])]
+  const meus = (f) => meusNaTela.filter((c) => !f || achar(c, f)).map((c) => item(c, s.meus.includes(c), { trecho: f && achar(c, f), cheio: cheio || teto, meu: 1 }))
+  const daArea = (a) => CARGOS.filter((c) => c.area === a).flatMap((c) => {
+    if (!t) return [item(c.nome, s.lista.has(c.nome), { cheio })]
+    const trecho = achar(c.nome, t)
+    if (trecho) return [item(c.nome, s.lista.has(c.nome), { trecho, cheio })]
+    const outro = c.nomes.find((x) => achar(x, t))
+    return outro ? [item(c.nome, s.lista.has(c.nome), { tambem: marcar(outro, achar(outro, t)), cheio })] : []
+  })
+  let html = grupo('Escritos por você', meus(t)) + AREAS.map(([a, nome]) => grupo(nome, daArea(a))).join('')
+  const achou = !!html
+  let limite = cheio ? 'Você chegou a 10 cargos, o máximo. Para trocar, tire um dos marcados.' : ''
+  if (!achou) {
+    if (cheio) html = '<div class="nada"><p>Nenhum cargo da lista tem esse nome.</p></div>' + grupo('Escritos por você', meus(''))
+    else if (teto) { limite = 'Você já escreveu 5 cargos, o máximo. Para escrever outro, tire um destes.'; html = grupo('Escritos por você', meus('')) }
+    else if (t.length < 2) html = '<div class="nada"><p>Escreva pelo menos 2 letras.</p></div>'
+    else html = `<div class="nada"><p>Nenhum cargo da lista tem esse nome. Você pode usar o seu, e a busca procura como você escreveu.</p><button class="btn g primario" id="usar-texto"><span>Adicionar “${seguro(t)}”</span></button></div>`
+  } else if (!t && !cheio) html += '<p class="fim">Não achou? Escreva o nome do cargo no campo acima.</p>'
+  $('.lista').innerHTML = html
+  $('.painel').classList.toggle('buscando', !!t)
+  $('#limite').hidden = !limite; $('#limite').textContent = limite
+  $('#conta').textContent = `${n} de ${TOTAL} cargos`
+  $('.limpar').hidden = !s.texto
+}
+function desenhar() {
+  cartao(); painel()
+  $('.veu').hidden = !s.aberto
+  document.querySelector('.app').inert = s.aberto
+  const teclado = s.aberto && busca.has('teclado') && innerWidth < 1024
+  $('.veu').classList.toggle('com-teclado', teclado)
+  $('.teclado')?.remove()
+  if (teclado) document.body.insertAdjacentHTML('beforeend', '<div class="teclado" aria-hidden="true">Teclado do celular</div>')
+}
+function fechar() { s.aberto = false; s.texto = ''; s.soltos = []; $('#procura').value = ''; desenhar(); ($('#abrir') || $('#cargos legend')).focus() }
+
+document.addEventListener('click', (ev) => {
+  const alvo = ev.target
+  const tirar = alvo.closest('[data-tirar]')
+  if (tirar) { const c = tirar.dataset.tirar; s.lista.delete(c); s.meus = s.meus.filter((x) => x !== c); desenhar(); ($('#abrir')).focus() }
+  else if (alvo.closest('#abrir')) { s.aberto = true; s.erro = false; desenhar(); $('.lista').scrollTop = 0; $('.painel').classList.add('abrindo'); (matchMedia('(min-width:1024px)').matches ? $('#procura') : $('#pronto')).focus() }
+  else if (alvo.closest('#pronto') || alvo === $('.veu')) fechar()
+  else if (alvo.closest('.limpar')) { s.texto = $('#procura').value = ''; painel(); $('#procura').focus() }
+  else if (alvo.closest("#usar-texto")) { s.meus.push(s.texto.trim().replace(/\s+/g, ' ')); s.texto = $('#procura').value = ''; desenhar(); $('.lista').scrollTop = 0; $('.lista input').focus() }
+  else if (alvo.closest('#salvar')) { s.erro = true; desenhar(); if (!quantos()) $('#abrir').focus() }
+})
+document.addEventListener('change', (ev) => {
+  const c = ev.target
+  if (c.type !== 'checkbox') return
+  const nome = c.value
+  if (c.checked) {
+    if (quantos() < TOTAL && !(c.dataset.meu !== undefined && s.meus.length >= ESCRITOS)) c.dataset.meu !== undefined ? s.meus.push(nome) : s.lista.add(nome)
+  } else if (c.dataset.meu !== undefined) { s.meus = s.meus.filter((x) => x !== nome); s.soltos.push(nome) } else s.lista.delete(nome)
+  const topo = $('.lista').scrollTop
+  desenhar(); $('.lista').scrollTop = topo
+  ;[...document.querySelectorAll('.lista input')].find((x) => x.value === nome)?.focus({ preventScroll: true })
+})
+$('#procura').addEventListener('input', (ev) => { s.texto = ev.target.value; painel(); $('.lista').scrollTop = 0 })
+document.addEventListener('keydown', (ev) => {
+  if (!s.aberto) return
+  if (ev.key === 'Escape') return fechar()
+  if (ev.key !== 'Tab') return
+  const f = [...$('.painel').querySelectorAll('input,button')].filter((x) => !x.hidden)
+  if (ev.shiftKey ? document.activeElement === f[0] : document.activeElement === f.at(-1)) { ev.preventDefault(); (ev.shiftKey ? f.at(-1) : f[0]).focus() }
+})
+addEventListener('hashchange', iniciar)
+iniciar()
+</script>
+</body>
+</html>

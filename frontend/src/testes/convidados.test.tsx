@@ -5,6 +5,7 @@ import { pedir } from '@/estado/acesso'
 import { useConvidados } from '@/estado/convidados'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
+import { NUNCA_SALVO } from './dados-de-perfil'
 
 const dono: Conta = { id: '1', email: 'marina@exemplo.com', dono: true, criada_em: '2026-12-14T00:00:00Z' }
 const convidado: Conta = { id: '2', email: 'joao@exemplo.com', dono: false, criada_em: '2026-12-15T00:00:00Z' }
@@ -65,6 +66,8 @@ beforeEach(() => {
   useLoja.setState({ aviso: null })
   history.replaceState(null, '', '/')
   api.clear()
+  simular('GET /v1/profile', json(200, NUNCA_SALVO))
+  simular('GET /v1/roles', json(200, { cargos: [] }))
   semSimulacao.length = 0
   localStorage.clear()
   sessionStorage.clear()

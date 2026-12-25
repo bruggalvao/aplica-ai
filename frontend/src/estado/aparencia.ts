@@ -3,7 +3,7 @@ import { create } from 'zustand'
 
 export type Tema = 'light' | 'dark'
 type Preferencias = { tema: Tema | null; recolhida: boolean }
-type Aparencia = Preferencias & { mudarTema(tema: Tema): void; alternarBarra(): void }
+type Aparencia = Preferencias & { /** `null` segue o aparelho. */ mudarTema(tema: Tema | null): void; alternarBarra(): void }
 
 const CHAVE = 'fastapply:aparencia'
 const SISTEMA_ESCURO = '(prefers-color-scheme: dark)'
@@ -30,7 +30,8 @@ export const useAparencia = create<Aparencia>((set, get) => ({
   ...ler(),
   mudarTema(tema) {
     const aplicar = () => {
-      document.documentElement.dataset.theme = tema
+      if (tema) document.documentElement.dataset.theme = tema
+      else delete document.documentElement.dataset.theme
       set({ tema })
     }
     if ('startViewTransition' in document && !matchMedia(MENOS_MOVIMENTO).matches) document.startViewTransition(aplicar)

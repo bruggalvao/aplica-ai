@@ -107,7 +107,7 @@ Uma entrevista guarda o `inicio` como instante, em milissegundos, e o `fuso` em 
 
 ### Usar o perfil e a lista de cargos
 
-`GET /v1/roles` traz os cargos prontos, e `GET` e `PUT /v1/profile` leem e trocam o que a própria pessoa procura. Não existe rota para o perfil de outra pessoa, nem para o dono. A API só guarda: a busca de vagas ainda não existe, e a tela Perfil ainda não usa essas rotas.
+`GET /v1/roles` traz os cargos prontos, e `GET` e `PUT /v1/profile` leem e trocam o que a própria pessoa procura. Não existe rota para o perfil de outra pessoa, nem para o dono. A tela **Perfil** do portal usa essas rotas. A API só guarda: a busca de vagas ainda não existe.
 
 Para acrescentar um cargo ou um nome parecido, mude `internal/profile/roles.json` e o teste que conta os cargos:
 

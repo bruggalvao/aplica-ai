@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, problema, simular, test } from './api'
+import { expect, NUNCA_SALVO, problema, SALVO, simular, simularPerfil, test } from './api'
 
 const CODIGO = 'codigo-de-exemplo'
 const SENHA = 'senha de exemplo'
@@ -9,7 +9,6 @@ const SEM_SESSAO = problema(401, 'Entre para continuar.')
 const CONVITE = { status: 200, json: { email: EMAIL, primeiro_acesso: false } }
 const OUTRO_EMAIL = 'bia@exemplo.com'
 const outraConta = { ...conta, id: '2', email: OUTRO_EMAIL }
-const NOME_DE_EXEMPLO = 'Alex Moreira'
 
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome })
 // No computador é a lateral; no celular, a barra de abas.
@@ -21,6 +20,7 @@ async function criarContaPeloConvite(page: Page) {
   await simular(page, '/v1/account', SEM_SESSAO)
   await simular(page, '/v1/invites/check', CONVITE)
   const corpos = await simular(page, '/v1/accounts', { status: 201, json: conta })
+  await simularPerfil(page)
 
   await page.goto(`/#convite/${CODIGO}`)
   await expect(page.getByLabel('E-mail')).toHaveValue(EMAIL)
@@ -52,10 +52,10 @@ async function entrarComErroEDepoisCerto(page: Page) {
   await expect(page).toHaveURL(/#vagas$/)
 }
 
-async function salvarNomeNoPerfil(page: Page, nome: string) {
-  await page.getByLabel('Nome').fill(nome)
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Tudo salvo' })).toBeVisible()
+async function salvarCidadeNoPerfil(page: Page, cidade: string) {
+  await page.getByLabel(/^Cidade/).fill(cidade)
+  await page.getByRole('button', { name: 'Salvar perfil' }).click()
+  await expect(page.locator('#avisos').getByRole('status')).toHaveText('Perfil salvo')
 }
 
 async function sair(page: Page, email: string) {
@@ -82,44 +82,52 @@ test('cada conta vê só o próprio Perfil, mesmo depois de recarregar', async (
   await simular(page, '/v1/account', { status: 200, json: conta })
   await simular(page, '/v1/auth/logout', { status: 204 })
   await simular(page, '/v1/auth/login', { status: 200, json: outraConta }, { status: 200, json: conta })
-  const nome = page.getByLabel('Nome')
+  const cidade = page.getByLabel(/^Cidade/)
+  const deA = await simularPerfil(page, SALVO)
 
   await page.goto('/#perfil')
-  await salvarNomeNoPerfil(page, 'Lia Souza')
+  await salvarCidadeNoPerfil(page, 'Olinda')
   await sair(page, EMAIL)
+  // A API responde pela sessão: agora é a da outra conta. A rota registrada por último vale.
+  await simularPerfil(page)
   await entrar(page, OUTRO_EMAIL)
-  await expect(nome).toHaveValue(NOME_DE_EXEMPLO)
+  await expect(cidade).toHaveValue('')
+  await expect(page.getByRole('button', { name: /^Tirar/ })).toHaveCount(0)
 
-  // Daqui em diante a API responde a outra conta. A rota registrada por último vale.
   await simular(page, '/v1/account', { status: 200, json: outraConta })
   await page.reload()
-  await expect(nome).toHaveValue(NOME_DE_EXEMPLO)
+  await expect(cidade).toHaveValue('')
 
   await sair(page, OUTRO_EMAIL)
+  await simularPerfil(page, deA.perfil)
   await entrar(page, EMAIL)
-  await expect(nome).toHaveValue('Lia Souza')
+  await expect(cidade).toHaveValue('Olinda')
 })
 
 test('em duas abas, a que não foi tocada acompanha a conta que saiu e a que entrou', async ({ page, context }) => {
   await simular(page, '/v1/account', { status: 200, json: conta })
+  await simularPerfil(page, SALVO)
   await page.goto('/#perfil')
-  await salvarNomeNoPerfil(page, 'Lia Souza')
+  await salvarCidadeNoPerfil(page, 'Olinda')
 
   const outraAba = await context.newPage()
   await simular(outraAba, '/v1/account', { status: 200, json: conta })
   await simular(outraAba, '/v1/auth/logout', { status: 204 })
   await simular(outraAba, '/v1/auth/login', { status: 200, json: outraConta })
+  await simularPerfil(outraAba, SALVO)
   await outraAba.goto('/#perfil')
 
   // A primeira aba pergunta à API de novo, e passa a receber o que a sessão do navegador é agora.
   await simular(page, '/v1/account', SEM_SESSAO)
   await sair(outraAba, EMAIL)
   await expect(titulo(page, 'Entrar')).toBeVisible()
-  await expect(page.getByLabel('Nome')).toHaveCount(0)
+  await expect(page.getByLabel(/^Cidade/)).toHaveCount(0)
 
   await simular(page, '/v1/account', { status: 200, json: outraConta })
+  await simularPerfil(page)
+  await simularPerfil(outraAba)
   await entrar(outraAba, OUTRO_EMAIL)
-  await expect(page.getByLabel('Nome')).toHaveValue(NOME_DE_EXEMPLO)
+  await expect(page.getByLabel(/^Cidade/)).toHaveValue('')
   await expect(page.getByRole('button', { name: `${OUTRO_EMAIL}, abrir menu da conta` })).toBeVisible()
 })
 
@@ -158,28 +166,26 @@ test('a conta criada pelo convite não vê o que a anterior deixou na memória',
   await simular(page, '/v1/invites/check', CONVITE)
   await simular(page, '/v1/auth/logout', { status: 204 })
   await simular(page, '/v1/accounts', { status: 201, json: conta })
-  const nome = 'Nome que só a outra pessoa salvou'
   const rascunho = 'rascunho que só a outra pessoa digitou'
-  const curriculo = page.getByLabel('Currículo em LaTeX')
+  const cidade = page.getByLabel(/^Cidade/)
+  await simularPerfil(page, SALVO)
   const irPara = (rota: string) =>
     page.evaluate((r) => {
       location.hash = r
     }, rota)
 
   await page.goto('/#perfil')
-  await page.getByLabel('Nome').fill(nome)
-  await page.getByRole('button', { name: 'Salvar' }).click()
-  await curriculo.fill(rascunho)
+  await cidade.fill(rascunho)
 
   // Na mesma aba, sem recarregar: só muda o que vem depois do #.
   await irPara(`convite/${CODIGO}`)
   await page.getByRole('button', { name: 'Sair e abrir o convite' }).click()
   await page.getByLabel('Crie uma senha').fill(SENHA)
+  await simularPerfil(page, NUNCA_SALVO)
   await page.getByRole('button', { name: 'Criar conta' }).click()
   await expect(page).toHaveURL(/#perfil$/)
-  await expect(curriculo).toBeVisible()
-  await expect(curriculo).not.toHaveValue(rascunho)
-  await expect(page.getByLabel('Nome')).not.toHaveValue(nome)
+  await expect(cidade).toHaveValue('')
+  await expect(page.getByRole('button', { name: /^Tirar/ })).toHaveCount(0)
 })
 
 test('sair volta para Entrar', async ({ page }) => {

@@ -16,7 +16,8 @@ function Rotulo({ id, rotulo }: { id: string; rotulo: string }) {
   )
 }
 
-function Erro({ id, erro }: { id: string; erro?: string | null }) {
+/** O erro de um campo ou de um grupo de opções. */
+export function Erro({ id, erro }: { id: string; erro?: string | null }) {
   if (!erro) return null
   return (
     <p id={id} role="alert" className="flex items-center gap-1.5 text-texto-erro texto-legenda-media">
@@ -98,6 +99,28 @@ export function CampoSenha(props: Omit<PropsDoCampo, 'type' | 'acao'>) {
         </Botao>
       }
     />
+  )
+}
+
+/** Lista: o select nativo do navegador, com a cara do campo e a setinha. */
+export function CampoLista({ rotulo, erro, className, id, ...props }: ComponentProps<'select'> & Base & { id: string }) {
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      <Rotulo id={id} rotulo={rotulo} />
+      <div className="relative">
+        <select
+          id={id}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={erro ? `${id}-erro` : undefined}
+          className={cn(CAIXA, 'h-[50px] cursor-pointer appearance-none pr-10')}
+          {...props}
+        />
+        <span aria-hidden className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[10px] text-texto-principal">
+          ▼
+        </span>
+      </div>
+      <Erro id={`${id}-erro`} erro={erro} />
+    </div>
   )
 }
 

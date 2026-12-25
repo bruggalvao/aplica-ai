@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domMax, LazyMotion } from 'motion/react'
 import { Barra } from '@/componentes/Barra'
 import { useAparencia } from '@/estado/aparencia'
-import { useLoja } from '@/estado/loja'
+import { useSessao } from '@/estado/sessao'
 
+const EMAIL = 'ana@exemplo.com'
 const montar = () =>
   render(
     <LazyMotion features={domMax} strict>
@@ -20,6 +21,7 @@ beforeEach(() => {
   localStorage.clear()
   delete document.documentElement.dataset.theme
   useAparencia.setState({ tema: null, recolhida: false })
+  useSessao.setState({ situacao: 'dentro', conta: { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-14T00:00:00Z' } })
 })
 
 describe('barra lateral', () => {
@@ -31,8 +33,7 @@ describe('barra lateral', () => {
   })
   it('o menu da conta leva ao perfil e fecha com Esc', async () => {
     montar()
-    const { nome } = useLoja.getState().perfil
-    const gatilho = screen.getByRole('button', { name: `${nome}, abrir menu da conta` })
+    const gatilho = screen.getByRole('button', { name: `${EMAIL}, abrir menu da conta` })
     await userEvent.click(gatilho)
     expect(gatilho).toHaveAttribute('aria-expanded', 'true')
     await userEvent.keyboard('{Escape}')
@@ -44,8 +45,7 @@ describe('barra lateral', () => {
   })
   it('troca o tema pelo menu da conta e guarda', async () => {
     montar()
-    const { nome } = useLoja.getState().perfil
-    const gatilho = screen.getByRole('button', { name: `${nome}, abrir menu da conta` })
+    const gatilho = screen.getByRole('button', { name: `${EMAIL}, abrir menu da conta` })
     await userEvent.click(gatilho)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Usar tema claro' }))
     expect(document.documentElement.dataset.theme).toBe('light')
@@ -53,6 +53,27 @@ describe('barra lateral', () => {
     await userEvent.click(gatilho)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Usar tema escuro' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+  it('sem escolha, o tema acompanha o aparelho que muda com a tela aberta', async () => {
+    let escuro = true
+    let avisar = () => {}
+    const original = window.matchMedia
+    window.matchMedia = (() => ({
+      get matches() {
+        return escuro
+      },
+      addEventListener: (_: string, ouvir: () => void) => {
+        avisar = ouvir
+      },
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia
+    montar()
+    await userEvent.click(screen.getByRole('button', { name: `${EMAIL}, abrir menu da conta` }))
+    expect(screen.getByRole('menuitem', { name: 'Usar tema claro' })).toBeInTheDocument()
+    escuro = false
+    act(() => avisar())
+    expect(screen.getByRole('menuitem', { name: 'Usar tema escuro' })).toBeInTheDocument()
+    window.matchMedia = original
   })
   it('ignora preferência estragada no navegador', async () => {
     localStorage.setItem('fastapply:aparencia', '{"tema":"roxo","recolhida":"sim"}')

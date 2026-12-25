@@ -2,7 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '@/App'
 import { useConvidados } from '@/estado/convidados'
+import { usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
+import { CARGOS, NUNCA_SALVO } from './dados-de-perfil'
 
 // As telas da v1 (specs/002-app-instalavel.md, critérios 1 a 4): o app só mostra o que já faz.
 
@@ -41,7 +43,8 @@ const tudoQueSeLe = () =>
 /** O que a v1 não faz, e por isso não pode prometer. */
 const PROMESSAS =
   /fastapply|discord|rob[ôo]|\bats\b|mentor|envio autom|nota \d|\d\/10|\d de 10|combina com|quem enviou|comparado com|você tem:|falta:|nova candidatura/i
-const semPromessas = () => expect(tudoQueSeLe().filter((texto) => PROMESSAS.test(texto))).toEqual([])
+const promessas = () => tudoQueSeLe().filter((texto) => PROMESSAS.test(texto))
+const semPromessas = () => expect(promessas()).toEqual([])
 
 beforeAll(() => {
   Element.prototype.scrollTo = () => {}
@@ -59,7 +62,10 @@ beforeAll(() => {
 beforeEach(() => {
   useSessao.setState(inicial, true)
   useConvidados.getState().esquecer()
+  usePerfil.getState().esquecer()
   api.clear()
+  api.set('/v1/roles', json(200, { cargos: CARGOS }))
+  api.set('/v1/profile', json(200, NUNCA_SALVO))
   semSimulacao.length = 0
   localStorage.clear()
   buscar.mockReset()
@@ -211,9 +217,9 @@ describe('o app não promete o que não faz', () => {
   })
   it('no Perfil', async () => {
     abrir('/#perfil', dono)
-    expect(await screen.findByText('Seus dados e seu currículo')).toBeInTheDocument()
-    await screen.findByLabelText('Currículo em LaTeX')
-    semPromessas()
+    await screen.findByRole('button', { name: 'Salvar perfil' })
+    // "0 de 10" aqui conta os cargos escolhidos, não é nota de vaga.
+    expect(promessas()).toEqual(['0 de 10'])
   })
   it('em Convidados', async () => {
     abrir('/#convidados', dono)
@@ -229,25 +235,11 @@ describe('o app não promete o que não faz', () => {
   })
 })
 
-describe('o que é dado de exemplo está marcado', () => {
-  it('no Perfil, só enquanto o perfil for o de exemplo', async () => {
-    abrir('/#perfil')
-    const nome = await screen.findByLabelText('Nome')
-    expect(screen.getByText('Dados de exemplo')).not.toHaveClass('hidden')
-    await userEvent.clear(nome)
-    await userEvent.type(nome, 'Joana Prado')
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(screen.queryByText('Dados de exemplo')).toBeNull())
-  })
-  it.each(['Cargo que você busca', 'Currículo em LaTeX'])('no Perfil, mudar só "%s" já tira o aviso, mesmo com o nome de exemplo', async (campo) => {
-    abrir('/#perfil')
-    await userEvent.type(await screen.findByLabelText(campo), ' Go')
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(screen.queryByText('Dados de exemplo')).toBeNull())
-  })
+describe('nenhuma tela tem dado de exemplo', () => {
   it.each([
     ['/#vagas', 'Vagas'],
     ['/#candidaturas', 'Candidaturas'],
+    ['/#perfil', 'Perfil'],
     ['/#convidados', 'Convidados'],
   ])('%s não tem dado de exemplo', async (endereco, tela) => {
     abrir(endereco, dono)
