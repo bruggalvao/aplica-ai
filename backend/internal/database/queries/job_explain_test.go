@@ -26,10 +26,16 @@ SELECT person.id, stored.id, now() - i * interval '1 minute', CASE WHEN i % 3 > 
     CASE WHEN i % 10 = 1 THEN 7 END, CASE WHEN i % 5 = 0 THEN now() END
 FROM person JOIN stored ON stored.i <= CASE WHEN person.n = 0 THEN 10000 ELSE 1000 END`
 
+// Each person applied to one in every 20 jobs, spread over the list.
+const manyAppliedJobs = `
+INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at, job_id, job_url)
+SELECT a.account_id, 'vaga: ' || job.id, job.company, job.title, job.source, '', now(), now(), job.id, job.url
+FROM account_job a JOIN job ON job.id = a.job_id WHERE job.external_id::integer % 20 = 3`
+
 func TestJobListAndCountUseIndexesWithManyJobs(t *testing.T) {
 	ctx, pool := t.Context(), databasetest.New(t)
 	// Autovacuum does the same in a running database.
-	for _, statement := range []string{manyJobs, "VACUUM ANALYZE"} {
+	for _, statement := range []string{manyJobs, manyAppliedJobs, "VACUUM ANALYZE"} {
 		if _, err := pool.Exec(ctx, statement); err != nil {
 			t.Fatal(err)
 		}

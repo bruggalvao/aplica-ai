@@ -42,6 +42,14 @@ type Application struct {
 	SearchText     string
 	SentAt         time.Time
 	UpdatedAt      time.Time
+	JobID          *string
+	JobUrl         *string
+	JobDescription *string
+	JobLevel       *string
+	JobWorkMode    *string
+	JobCity        *string
+	JobAbroad      *bool
+	JobSalary      *string
 }
 
 type ApplicationStage struct {

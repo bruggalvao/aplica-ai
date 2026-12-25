@@ -26,10 +26,22 @@ INSERT INTO application_stage (application_id, position, stage, entered_at)
 SELECT sent.id, position, (ARRAY['enviada', 'triagem', 'tecnica'])[position], sent.sent_at + position * interval '1 hour'
 FROM sent CROSS JOIN generate_series(1, 3) position`
 
+// Every application came from a job that reached the person, so the list also looks for the rating of each one.
+const manyApplicationJobs = `
+WITH stored AS (
+    INSERT INTO job (external_id, source, title, company, url)
+    SELECT i::text, 'Gupy', 'Dev', 'Company ' || i, 'https://exemplo.com/' || i FROM generate_series(1, 10000) i
+    RETURNING id, external_id, url
+), linked AS (
+    UPDATE application SET job_id = stored.id, job_url = stored.url FROM stored WHERE stored.external_id = idempotency_key
+    RETURNING account_id, job_id
+)
+INSERT INTO account_job (account_id, job_id, rating) SELECT account_id, job_id, 7 FROM linked`
+
 func TestListAndCountUseIndexesWithManyApplications(t *testing.T) {
 	ctx, pool := t.Context(), databasetest.New(t)
 	// Autovacuum does the same in a running database.
-	for _, statement := range []string{manyApplications, "VACUUM ANALYZE"} {
+	for _, statement := range []string{manyApplications, manyApplicationJobs, "VACUUM ANALYZE"} {
 		if _, err := pool.Exec(ctx, statement); err != nil {
 			t.Fatal(err)
 		}

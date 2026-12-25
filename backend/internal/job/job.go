@@ -35,20 +35,24 @@ const (
 // filters are the names that the queries know.
 var filters = []string{"novas", everyJob, "favoritas", "com_nota"}
 
-// errNotFound is the answer for a job that does not exist and for one that never reached this person.
-var errNotFound = request.Refusal{Status: http.StatusNotFound, Code: problem.NotFound, Detail: "Esta vaga não existe."}
+var (
+	// errNotFound is the answer for a job that does not exist and for one that never reached this person.
+	errNotFound = request.Refusal{Status: http.StatusNotFound, Code: problem.NotFound, Detail: "Esta vaga não existe."}
+	errApplied  = request.Refusal{Status: http.StatusConflict, Code: problem.Conflict, Detail: "Esta vaga já está em Candidaturas."}
+)
 
 // Guard only lets a request through with a live session, and says whose it is.
 type Guard func(next func(w http.ResponseWriter, r *http.Request, accountID string)) http.Handler
 
 type Jobs struct {
+	pool    *pgxpool.Pool
 	queries *queries.Queries
 	guard   Guard
 	log     *slog.Logger
 }
 
 func New(pool *pgxpool.Pool, guard Guard, log *slog.Logger) *Jobs {
-	return &Jobs{queries: queries.New(pool), guard: guard, log: log}
+	return &Jobs{pool: pool, queries: queries.New(pool), guard: guard, log: log}
 }
 
 // Routes has no way to create a job: only the search will bring them.
@@ -63,6 +67,8 @@ func (j *Jobs) Routes() []servidor.Route {
 		{Pattern: "DELETE " + path + "/{id}/discard", Handler: j.mark(j.restore)},
 		{Pattern: "PUT " + path + "/{id}/rating", Handler: j.guard(j.rate)},
 		{Pattern: "DELETE " + path + "/{id}/rating", Handler: j.mark(j.clearRating)},
+		{Pattern: "PUT " + path + "/{id}/application", Handler: j.mark(j.apply)},
+		{Pattern: "DELETE " + path + "/{id}/application", Handler: j.mark(j.unapply)},
 	}
 }
 
@@ -88,6 +94,13 @@ type details struct {
 	Salary      *string            `json:"salario"`
 	PublishedAt pgtype.Timestamptz `json:"publicada_em"`
 	Discarded   bool               `json:"descartada"`
+	Application *link              `json:"candidatura"`
+}
+
+// link is the application that the person has for the job.
+type link struct {
+	ID    string `json:"id"`
+	Stage string `json:"etapa"`
 }
 
 type list struct {
@@ -192,6 +205,10 @@ func (j *Jobs) show(w http.ResponseWriter, r *http.Request, accountID string) {
 		request.Fail(w, r, j.log, err)
 		return
 	}
+	var applied *link
+	if row.ApplicationID != nil {
+		applied = &link{*row.ApplicationID, row.Stage}
+	}
 	request.WriteJSON(w, http.StatusOK, details{
 		item: toItem(queries.ListJobsRow{
 			ID:       row.ID,
@@ -212,6 +229,7 @@ func (j *Jobs) show(w http.ResponseWriter, r *http.Request, accountID string) {
 		Salary:      row.Salary,
 		PublishedAt: row.PublishedAt,
 		Discarded:   row.Discarded,
+		Application: applied,
 	})
 }
 
@@ -254,7 +272,17 @@ func (j *Jobs) favorite(favorite bool) change {
 
 // discard keeps the favorite and the rating, so that restore brings the job back as it was.
 func (j *Jobs) discard(ctx context.Context, accountID, id string) (int64, error) {
-	return j.queries.DiscardJob(ctx, queries.DiscardJobParams{AccountID: accountID, JobID: id})
+	return j.locked(ctx, accountID, id, func(q *queries.Queries, _ queries.LockJobRow) error {
+		applied, err := q.HasJobApplication(ctx, queries.HasJobApplicationParams{AccountID: accountID, JobID: id})
+		if err != nil {
+			return err
+		}
+		if applied {
+			return errApplied
+		}
+		_, err = q.DiscardJob(ctx, queries.DiscardJobParams{AccountID: accountID, JobID: id})
+		return err
+	})
 }
 
 func (j *Jobs) restore(ctx context.Context, accountID, id string) (int64, error) {
