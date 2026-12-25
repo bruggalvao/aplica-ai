@@ -8,6 +8,7 @@ tags:
   - name: Login
   - name: Conta
   - name: Convidados
+  - name: Perfil
   - name: Candidaturas
   - name: Entrevistas
   - name: Serviço
@@ -511,6 +512,85 @@ paths:
           $ref: '#/components/responses/SoDonoOuOrigemRecusada'
         '404':
           $ref: '#/components/responses/ConvitePendenteNaoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/roles:
+    get:
+      tags: [Perfil]
+      operationId: listarCargos
+      summary: Lista os cargos prontos para escolher
+      description: É a mesma lista para todos. O `id` de um cargo nunca muda, e é ele que vai no perfil.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: Todos os cargos, por área.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [cargos]
+                properties:
+                  cargos:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Cargo'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/profile:
+    get:
+      tags: [Perfil]
+      operationId: verPerfil
+      summary: Mostra o que a própria pessoa procura
+      description: Quem nunca salvou recebe as listas vazias, os horários padrão (8 e 18) e `salvo_em` nulo.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: O próprio perfil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    put:
+      tags: [Perfil]
+      operationId: salvarPerfil
+      summary: Troca o próprio perfil inteiro
+      description: |
+        Todos os campos são obrigatórios, e o que foi enviado fica no lugar do que havia. Com dois aparelhos, vale o
+        último. Se algo estiver errado, a resposta 422 traz todos os campos com problema de uma vez, e nada é salvo.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NovoPerfil'
+      responses:
+        '200':
+          description: O perfil como ficou.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/applications:
@@ -1331,6 +1411,146 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Convite'
+    Cargo:
+      type: object
+      additionalProperties: false
+      required: [id, nome, area, nomes]
+      properties:
+        id:
+          type: string
+          description: Código fixo do cargo.
+          example: ml-engineer
+        nome:
+          type: string
+          description: O nome que aparece na tela.
+          example: ML Engineer
+        area:
+          type: string
+          enum: [desenvolvimento, dados, gestao]
+        nomes:
+          type: array
+          description: Os nomes que a busca procura.
+          minItems: 1
+          items:
+            type: string
+          example: [Engenheiro de Machine Learning, ML Engineer, Machine Learning Engineer]
+    NovoPerfil:
+      type: object
+      required: [cargos, cargos_proprios, niveis, modalidades, aceita_exterior, cidade, horarios]
+      properties:
+        cargos:
+          type: array
+          description: Códigos (`id`) de `GET /v1/roles`, sem repetir. Com os escritos à mão, de 1 a 10.
+          maxItems: 10
+          items:
+            type: string
+          example: [ml-engineer, engenheiro-de-dados]
+        cargos_proprios:
+          type: array
+          description: |
+            Cargos escritos à mão, sem repetir e fora da lista pronta. A comparação ignora acento, maiúscula, espaço
+            e pontuação. Espaços sobrando são removidos.
+          maxItems: 5
+          items:
+            type: string
+            minLength: 2
+            maxLength: 60
+          example: [Analista de Fraude]
+        niveis:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            enum: [junior, pleno, senior]
+        modalidades:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            enum: [remoto, hibrido, presencial]
+        aceita_exterior:
+          type: boolean
+          description: Aceita vaga remota de outros países.
+        cidade:
+          type: string
+          description: Obrigatória com `hibrido` ou `presencial`. Nos outros casos, pode ser vazia.
+          maxLength: 80
+          example: São Paulo
+        horarios:
+          type: array
+          description: Horas cheias da busca, no horário de Brasília (`America/Sao_Paulo`).
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 0
+            maximum: 23
+          example: [8, 18]
+    Perfil:
+      type: object
+      additionalProperties: false
+      required: [cargos, cargos_proprios, niveis, modalidades, aceita_exterior, cidade, horarios, salvo_em]
+      properties:
+        cargos:
+          type: array
+          description: Códigos (`id`) de `GET /v1/roles`, sem repetir. Com os escritos à mão, de 1 a 10.
+          maxItems: 10
+          items:
+            type: string
+          example: [ml-engineer, engenheiro-de-dados]
+        cargos_proprios:
+          type: array
+          description: |
+            Cargos escritos à mão, sem repetir e fora da lista pronta. A comparação ignora acento, maiúscula, espaço
+            e pontuação. Espaços sobrando são removidos.
+          maxItems: 5
+          items:
+            type: string
+            minLength: 2
+            maxLength: 60
+          example: [Analista de Fraude]
+        niveis:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            enum: [junior, pleno, senior]
+        modalidades:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: string
+            enum: [remoto, hibrido, presencial]
+        aceita_exterior:
+          type: boolean
+          description: Aceita vaga remota de outros países.
+        cidade:
+          type: string
+          description: Obrigatória com `hibrido` ou `presencial`. Nos outros casos, pode ser vazia.
+          maxLength: 80
+          example: São Paulo
+        horarios:
+          type: array
+          description: Horas cheias da busca, no horário de Brasília (`America/Sao_Paulo`). Em ordem crescente.
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 0
+            maximum: 23
+          example: [8, 18]
+        salvo_em:
+          type: [string, 'null']
+          format: date-time
+          description: Quando foi salvo pela última vez. Nulo para quem nunca salvou.
     Etapa:
       type: string
       enum: [enviada, triagem, tecnica, final, oferta, recusada]
