@@ -4,10 +4,11 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
 import { Topo } from './componentes/Topo'
-import { type Rota, useConvite, useRota } from './estado/rota'
+import { type Rota, useCodigo, useRota } from './estado/rota'
 import { useDono, useSessao } from './estado/sessao'
 import Convite from './telas/Convite'
 import Entrar from './telas/Entrar'
+import NovaSenha from './telas/NovaSenha'
 
 const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
   vagas: lazy(() => import('./telas/Vagas')),
@@ -19,12 +20,14 @@ const TELAS: Record<Rota, ReturnType<typeof lazy>> = {
 export function App() {
   const dentro = useSessao((s) => s.situacao === 'dentro')
   const contaId = useSessao((s) => s.conta?.id)
-  const convite = useConvite()
+  const convite = useCodigo('convite')
+  const novaSenha = useCodigo('nova-senha')
   useEffect(() => {
     void useSessao.getState().carregar()
   }, [])
-  // O link do convite vale mais que a sessão. Outro link na mesma aba recomeça do zero.
+  // O link vale mais que a sessão. Outro link na mesma aba recomeça do zero.
   if (convite !== null) return <Convite key={convite} codigo={convite} />
+  if (novaSenha !== null) return <NovaSenha key={novaSenha} codigo={novaSenha} />
   // Outra conta remonta as telas: rascunho, relógio e janela aberta não passam de uma para a outra.
   if (dentro) return <Portal key={contaId} />
   // O botão de tema é animado: sem o carregador, o ícone não aparece.

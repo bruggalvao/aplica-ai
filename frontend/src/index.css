@@ -20,6 +20,7 @@
   --color-superficie-veu: var(--superficie-veu);
   --color-texto-principal: var(--texto-principal);
   --color-texto-erro: var(--texto-erro);
+  --color-texto-verde: var(--texto-verde);
   --color-texto-ciano: var(--texto-ciano);
   --color-foco: var(--foco);
   --color-texto-apagado: var(--texto-apagado);
@@ -88,6 +89,7 @@
   --texto-principal: light-dark(#111111, #f5f5f5);
   --texto-apagado: light-dark(#5c5c5c, #a6a6a6);
   --texto-erro: light-dark(#b3341a, #ff7a5c);
+  --texto-verde: light-dark(#1b6b43, #58cf93);
   --texto-ciano: light-dark(#066a87, #35c3e8);
   --foco: light-dark(#0a8aaf, #35c3e8);
   --texto-fraco: light-dark(#676767, #969696);
@@ -367,6 +369,7 @@
   pointer-events: none;
 }
 #avisos > * {
+  max-width: 100%;
   pointer-events: auto;
   width: fit-content;
   margin-inline: auto;

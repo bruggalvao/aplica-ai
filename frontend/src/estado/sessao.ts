@@ -11,6 +11,8 @@ export const FALHA_AO_SAIR = 'Não deu para sair. Tente de novo'
 type Sessao = {
   situacao: 'carregando' | 'dentro' | 'fora' | 'erro'
   conta: Conta | null
+  /** A senha acabou de ser trocada por um link. Fica aqui porque as outras lojas zeram com a conta; some ao entrar. */
+  senhaSalva: boolean
   carregar(): Promise<void>
   /** A conta que acabou de entrar ou de ser criada: a API já mandou o cookie. */
   definirConta(conta: Conta): void
@@ -23,9 +25,10 @@ const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChan
 /** Número do último pedido de conta. A resposta de um pedido antigo é descartada. */
 let pedido = 0
 
-export const useSessao = create<Sessao>((set) => ({
+export const useSessao = create<Sessao>((set, get) => ({
   situacao: 'carregando',
   conta: null,
+  senhaSalva: false,
   async carregar() {
     const este = ++pedido
     set({ situacao: 'carregando' })
@@ -33,7 +36,13 @@ export const useSessao = create<Sessao>((set) => ({
       const resposta = await fetch('/v1/account', { signal: AbortSignal.timeout(TEMPO_LIMITE) })
       const conta = resposta.ok ? ((await resposta.json()) as Conta) : null
       if (este !== pedido) return
-      if (conta) return set({ situacao: 'dentro', conta })
+      if (conta) {
+        // A troca encerra as sessões da conta do link: quem continua dentro está em outra.
+        const { senhaSalva } = get()
+        set({ situacao: 'dentro', conta, senhaSalva: false })
+        if (senhaSalva) useLoja.getState().avisar({ texto: 'Senha nova salva. Você continua em outra conta.' })
+        return
+      }
       set(resposta.status === 401 ? { situacao: 'fora', conta: null } : { situacao: 'erro' })
     } catch {
       if (este === pedido) set({ situacao: 'erro' })
@@ -41,7 +50,7 @@ export const useSessao = create<Sessao>((set) => ({
   },
   definirConta(conta) {
     pedido++
-    set({ situacao: 'dentro', conta })
+    set({ situacao: 'dentro', conta, senhaSalva: false })
     canal?.postMessage(conta.id)
   },
   async sair() {
@@ -78,5 +87,7 @@ if (canal)
     const { situacao, conta, carregar } = useSessao.getState()
     if (situacao !== 'carregando' && data === (conta?.id ?? null)) return
     useSessao.setState({ situacao: 'carregando', conta: null })
+    // Entraram por outra aba: não há mais o que avisar aqui.
+    if (data) useSessao.setState({ senhaSalva: false })
     void carregar()
   }

@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas, as entrevistas e o perfil de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova. O portal ainda mostra candidaturas de exemplo.
+Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas, as entrevistas e o perfil de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova.
 
 ## Rodar
 
@@ -73,7 +73,7 @@ A conta do dono não tem link gerado no portal. Ela usa um código de emergênci
    ```
 
 2. Preencha `DONO_CODIGO_SENHA` com ele (no `.env` ou nas variáveis do servidor) e reinicie a API. Na Vercel, faça um novo deploy. A API avisa no log que o código está ligado.
-3. Abra `<endereço do portal>/#nova-senha/<código>` e crie a senha. A tela ainda não existe: até lá, envie `{"link": "<código>", "senha": "<senha nova>"}` para `POST /v1/auth/password`, no Swagger (`/docs`).
+3. Abra `<endereço do portal>/#nova-senha/<código>` e crie a senha. Depois, entre com ela.
 4. Apague `DONO_CODIGO_SENHA` e reinicie a API.
 
 A troca encerra todas as sessões do dono. O código usado não funciona de novo, mesmo depois de reiniciar, mas a API só lembra do último: **nunca coloque um código antigo de volta**, porque ele voltaria a funcionar. Enquanto não for usado, o código não tem prazo. Sem a variável, esse caminho não existe.
@@ -92,7 +92,7 @@ Só o dono convida. No portal, entre com a conta do dono e abra **Convidados** (
 
 Se o link se perder, gere outro para o mesmo e-mail: o anterior para de valer. `GET /v1/guests` mostra quem já entrou e os convites pendentes, e `DELETE /v1/invites/{id}` cancela um. O link aponta para o endereço do `PORTAL_URL`.
 
-Se um convidado esquecer a senha, o dono pega o `id` da pessoa em `GET /v1/guests`, gera o link em `POST /v1/guests/{id}/password-reset` e manda à pessoa: a API não envia e-mail. O link vale 1 hora, uma vez só, aparece só nessa resposta, e um novo acaba com o anterior. A tela que ele abre ainda não existe: até lá, o que vem depois de `#nova-senha/` vai no `link` de `POST /v1/auth/password`, junto com a `senha` nova. A troca encerra todas as sessões da pessoa, que entra de novo com a senha nova. Bloquear a pessoa apaga o link.
+Se um convidado esquecer a senha, o dono gera um link em **Convidados** e manda à pessoa: a API não envia e-mail. Sem o portal, o `id` da pessoa está em `GET /v1/guests`, e o link sai de `POST /v1/guests/{id}/password-reset`. O link vale 1 hora, uma vez só, aparece só na hora, e um novo acaba com o anterior. A troca encerra todas as sessões da pessoa, que entra de novo com a senha nova. Bloquear a pessoa apaga o link.
 
 Para tirar o acesso de alguém, o dono toca em **Bloquear** na linha da pessoa, em **Convidados** (na API, `PUT /v1/guests/{id}/block`). As sessões dela acabam na hora, e a tela **Entrar** passa a dizer que o acesso está bloqueado, só para quem acerta a senha. Os dados ficam guardados. **Desbloquear** (`DELETE` no mesmo endereço) devolve o acesso com a mesma senha. O dono não pode ser bloqueado. A busca automática de vagas ainda não existe: fica só a marca `blocked_at`, que ela vai precisar respeitar.
 

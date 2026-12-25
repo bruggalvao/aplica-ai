@@ -26,6 +26,13 @@
     opacity 180ms ease,
     filter 180ms ease;
 }
+/* Texto maior que a tela do celular quebra em duas linhas, em vez de ser cortado. */
+.island .row {
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  line-height: 1.2;
+  white-space: normal;
+}
 .island[data-open="false"] .row {
   opacity: 0;
   filter: blur(4px);

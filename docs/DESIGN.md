@@ -84,9 +84,9 @@ Campos usam 16, para o iPhone não dar zoom.
 - **Marcar:** "Me candidatei" leva a vaga para Candidaturas; entrevista se marca lá, em "Virou entrevista", e não na vaga aberta; "Descartar" a tira da lista.
 - **Candidaturas:** dois grupos. "Virou entrevista" muda de grupo. Para corrigir uma marca, abrir a vaga.
 - **Convite:** o link aparece uma vez, com "Copiar link". O dono digita o e-mail antes; o cartão do link diz para quem é e que vale 24 horas. Convites pendentes ficam em lista, com "Cancelar convite". E-mail que já tem conta dá erro no campo.
-- **Senha esquecida:** a resposta é a mesma, exista a conta ou não. Depois de salvar a senha nova, volta para Entrar com "Senha nova salva". O link gerado em Convidados usa o mesmo cartão do convite e vale 1 hora.
+- **Senha esquecida:** "Esqueci minha senha" abre um aviso, igual para todos e sem formulário: pedir um link novo a quem convidou. Nenhuma tela promete e-mail. O link gerado em Convidados usa o mesmo cartão do convite, vale 1 hora e só existe para quem pode entrar. Depois de salvar a senha nova, volta para Entrar com "Senha nova salva. Entre com ela."; com outra conta aberta, continua nela, com um aviso rápido.
 - **Entrar com erro:** uma mensagem só, "E-mail ou senha incorretos.". Depois de 10 erros, pede 15 minutos e desativa o botão.
-- **Link que não vale mais:** diz o prazo e o próximo passo: pedir outro a quem convidou ou "Pedir outro link". Não diz se foi usado, cancelado ou venceu.
+- **Link que não vale mais:** diz o prazo e o próximo passo: pedir outro a quem convidou. Não há botão para pedir. Não diz se foi usado, cancelado ou venceu.
 - **Primeira conta, a do dono:** mesma tela do convite, com o e-mail travado.
 - **Convite com outra conta aberta:** mostra as duas contas e oferece "Sair e abrir o convite".
 - **Bloqueio:** pede confirmação e diz o que acontece; desbloquear é direto. O dono não tem o botão na própria linha. Quem está bloqueado vê uma tela que diz com quem falar.

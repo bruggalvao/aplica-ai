@@ -12,6 +12,7 @@ import { textoDaRecusa } from '@/estado/envio'
 import { useLoja } from '@/estado/loja'
 import { useSessao } from '@/estado/sessao'
 import { diasEntre, hora } from '@/lib/datas'
+import { focar } from '@/lib/focar'
 
 const TEXTOS = {
   semInternetAoGerar: 'Sem internet. Nenhum convite foi gerado. Tente de novo quando a conexão voltar.',
@@ -21,10 +22,14 @@ const TEXTOS = {
   semRespostaAoCancelar: 'Não deu para confirmar. Confira a lista.',
   semInternetAoMudarAcesso: 'Sem internet. O acesso não foi mudado.',
   semRespostaAoMudarAcesso: 'Não deu para confirmar. Confira a lista.',
+  semInternetAoGerarLink: 'Sem internet. Nenhum link foi gerado. Tente de novo quando a conexão voltar.',
+  semRespostaAoGerarLink: 'Não deu para confirmar. Gere de novo para receber um link que vale.',
 }
 
-/** Só a tela nova recebe o foco: a função é sempre a mesma, então o React chama uma vez por elemento. */
-const focar = (elemento: HTMLElement | null) => elemento?.focus()
+/** O link na tela. O `id` é o do convite ou o da pessoa. */
+type LinkPronto = { tipo: 'convite' | 'senha'; id: string; email: string; link: string }
+
+const idDoBotaoDeLink = (pessoaId: string) => `link-de-senha-${pessoaId}`
 
 /**
  * Faz um pedido em nome de quem está na tela. `null` quando a conta mudou no meio: a resposta não vale mais.
@@ -77,7 +82,7 @@ export default function Convidados() {
   const pessoas = useConvidados((s) => s.pessoas)
   const convites = useConvidados((s) => s.convites)
   // O link só existe aqui: sair da tela apaga.
-  const [novo, setNovo] = useState<ConviteNovo | null>(null)
+  const [pronto, setPronto] = useState<LinkPronto | null>(null)
   const [outraPessoa, setOutraPessoa] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [cancelados, setCancelados] = useState(0)
@@ -93,13 +98,19 @@ export default function Convidados() {
     if (cancelados) (tituloDosConvites.current ?? tituloDasPessoas.current)?.focus()
   }, [cancelados])
 
+  /** O link que não vale mais sai da tela. */
+  function tirarLink(tipo: LinkPronto['tipo'], id: string) {
+    setPronto((atual) => (atual?.tipo === tipo && atual.id === id ? null : atual))
+    setOutraPessoa(false)
+  }
+
   async function cancelar({ id }: Convite) {
     setAviso(null)
     if (!navigator.onLine) return setAviso(TEXTOS.semInternetAoCancelar)
     const resposta = await comAMesmaConta(() => pedir('DELETE', `/v1/invites/${id}`))
     if (!resposta) return
     const jaNaoValia = resposta.tipo === 'recusa' && resposta.status === 404
-    if (resposta.tipo === 'ok' || jaNaoValia) setNovo((atual) => (atual?.id === id ? null : atual))
+    if (resposta.tipo === 'ok' || jaNaoValia) tirarLink('convite', id)
     if (resposta.tipo === 'sem-resposta') setAviso(TEXTOS.semRespostaAoCancelar)
     if (resposta.tipo === 'recusa') setAviso(jaNaoValia && resposta.detalhe ? resposta.detalhe : textoDaRecusa(resposta))
     if (resposta.tipo === 'ok') useLoja.getState().avisar({ texto: 'Convite cancelado' })
@@ -113,6 +124,8 @@ export default function Convidados() {
     const resposta = await comAMesmaConta(() => pedir(bloquear ? 'PUT' : 'DELETE', `/v1/guests/${id}/block`))
     if (!resposta) return
     const saiuDaLista = resposta.tipo === 'recusa' && resposta.status === 404
+    // Bloquear apaga o link da pessoa. Sem resposta, pode ter apagado.
+    if (bloquear && (resposta.tipo !== 'recusa' || saiuDaLista)) tirarLink('senha', id)
     if (resposta.tipo === 'sem-resposta') setAviso(TEXTOS.semRespostaAoMudarAcesso)
     if (resposta.tipo === 'recusa') setAviso(saiuDaLista && resposta.detalhe ? resposta.detalhe : textoDaRecusa(resposta))
     if (resposta.tipo === 'ok') useLoja.getState().avisar({ texto: bloquear ? 'Acesso bloqueado' : 'Acesso liberado' })
@@ -121,19 +134,54 @@ export default function Convidados() {
     if (resposta.tipo === 'ok' || saiuDaLista) tituloDasPessoas.current?.focus()
   }
 
+  async function gerarLink({ id, email }: Pessoa) {
+    setAviso(null)
+    if (!navigator.onLine) return setAviso(TEXTOS.semInternetAoGerarLink)
+    const resposta = await comAMesmaConta(() => pedir<{ link: string }>('POST', `/v1/guests/${id}/password-reset`))
+    if (!resposta) return
+    if (resposta.tipo === 'ok') return setPronto({ tipo: 'senha', id, email, link: resposta.dados.link })
+    const semLink = resposta.tipo === 'recusa' && (resposta.status === 404 || resposta.status === 409)
+    // O link anterior já não vale, ou pode não valer.
+    if (resposta.tipo === 'sem-resposta' || semLink) tirarLink('senha', id)
+    if (resposta.tipo === 'sem-resposta') return setAviso(TEXTOS.semRespostaAoGerarLink)
+    setAviso(semLink && resposta.detalhe ? resposta.detalhe : textoDaRecusa(resposta))
+    if (!semLink) return
+    await atualizar()
+    tituloDasPessoas.current?.focus()
+  }
+
+  function fecharLinkDeSenha(pessoaId: string) {
+    tirarLink('senha', pessoaId)
+    const botao = document.getElementById(idDoBotaoDeLink(pessoaId)) ?? tituloDasPessoas.current
+    botao?.focus()
+  }
+
   return (
     <div className="flex max-w-[924px] flex-col gap-3 px-4 pb-8 lg:px-8">
-      {novo ? (
-        <ConvitePronto
-          convite={novo}
-          aoVoltar={() => {
-            setNovo(null)
+      {pronto?.tipo === 'convite' && (
+        <CartaoDoLink
+          key={pronto.link}
+          titulo="Convite pronto"
+          texto={`Mande para ${pronto.email}. Vale por 24 horas e uma vez só. O link só aparece agora.`}
+          link={pronto.link}
+          fechar="Convidar outra pessoa"
+          aoFechar={() => {
+            setPronto(null)
             setOutraPessoa(true)
           }}
         />
-      ) : (
-        <Convidar focarNoCampo={outraPessoa} aoGerar={setNovo} />
       )}
+      {pronto?.tipo === 'senha' && (
+        <CartaoDoLink
+          key={pronto.link}
+          titulo="Link de nova senha pronto"
+          texto={`Mande para ${pronto.email}. Vale por 1 hora e uma vez só. O link só aparece agora.`}
+          link={pronto.link}
+          fechar="Fechar"
+          aoFechar={() => fecharLinkDeSenha(pronto.id)}
+        />
+      )}
+      {!pronto && <Convidar focarNoCampo={outraPessoa} aoGerar={({ id, email, link }) => setPronto({ tipo: 'convite', id, email, link })} />}
       {aviso && <Alerta>{aviso}</Alerta>}
 
       {situacao === 'carregando' && <Carregando />}
@@ -180,7 +228,13 @@ export default function Convidados() {
                 pessoa.dono ? (
                   <Linha key={pessoa.id} email={pessoa.email} detalhe="Você, dono do app" />
                 ) : (
-                  <LinhaDePessoa key={pessoa.id} pessoa={pessoa} aoMudar={mudarAcesso} aoConfirmar={() => tituloDasPessoas.current?.focus()} />
+                  <LinhaDePessoa
+                    key={pessoa.id}
+                    pessoa={pessoa}
+                    aoMudar={mudarAcesso}
+                    aoGerarLink={gerarLink}
+                    aoConfirmar={() => tituloDasPessoas.current?.focus()}
+                  />
                 ),
               )}
             </ul>
@@ -244,14 +298,14 @@ function Convidar({ focarNoCampo, aoGerar }: { focarNoCampo: boolean; aoGerar(co
 }
 
 /** O link aparece uma vez: não vai para loja, aparelho, endereço nem aviso. */
-function ConvitePronto({ convite, aoVoltar }: { convite: ConviteNovo; aoVoltar(): void }) {
+function CartaoDoLink({ titulo, texto, link, fechar, aoFechar }: { titulo: string; texto: string; link: string; fechar: string; aoFechar(): void }) {
   const campo = useRef<HTMLInputElement>(null)
   const [copia, setCopia] = useState<'copiado' | 'falhou' | null>(null)
 
   async function copiar() {
     try {
       // Sem área de transferência (endereço sem HTTPS, navegador antigo) isto também cai no catch.
-      await navigator.clipboard.writeText(convite.link)
+      await navigator.clipboard.writeText(link)
       setCopia('copiado')
     } catch {
       campo.current?.focus()
@@ -263,16 +317,14 @@ function ConvitePronto({ convite, aoVoltar }: { convite: ConviteNovo; aoVoltar()
   return (
     <Painel className="flex flex-col gap-3">
       <Titulo tabIndex={-1} ref={focar}>
-        Convite pronto
+        {titulo}
       </Titulo>
-      <p className="text-texto-apagado texto-corpo [overflow-wrap:anywhere]">
-        {`Mande para ${convite.email}. Vale por 24 horas e uma vez só. O link só aparece agora.`}
-      </p>
-      <Campo ref={campo} rotulo="Link" readOnly value={convite.link} onFocus={(e) => e.target.select()} />
+      <p className="text-texto-apagado texto-corpo [overflow-wrap:anywhere]">{texto}</p>
+      <Campo ref={campo} rotulo="Link" readOnly value={link} onFocus={(e) => e.target.select()} />
       <div className="flex flex-wrap items-center gap-1">
         <Botao onClick={() => void copiar()}>Copiar link</Botao>
-        <Botao tipo="fantasma" onClick={aoVoltar}>
-          Convidar outra pessoa
+        <Botao tipo="fantasma" onClick={aoFechar}>
+          {fechar}
         </Botao>
         <p role="status" className="px-2 text-texto-suave texto-detalhe">
           {copia === 'copiado' && 'Copiado'}
@@ -293,7 +345,7 @@ function Linha({ email, detalhe, children }: { email: string; detalhe: string; c
           <span className="block text-texto-apagado texto-detalhe">{detalhe}</span>
         </div>
       </div>
-      {children && <div className="ml-auto">{children}</div>}
+      {children && <div className="ml-auto flex flex-wrap justify-end gap-1">{children}</div>}
     </li>
   )
 }
@@ -309,10 +361,16 @@ function LinhaDeConvite({ convite, aoCancelar }: { convite: Convite; aoCancelar(
   )
 }
 
-type PropsDaLinhaDePessoa = { pessoa: Pessoa; aoMudar(pessoa: Pessoa, bloquear: boolean): Promise<unknown>; aoConfirmar(): void }
+type PropsDaLinhaDePessoa = {
+  pessoa: Pessoa
+  aoMudar(pessoa: Pessoa, bloquear: boolean): Promise<unknown>
+  aoGerarLink(pessoa: Pessoa): Promise<unknown>
+  aoConfirmar(): void
+}
 
 /** Bloquear pergunta antes; desbloquear é direto. */
-function LinhaDePessoa({ pessoa, aoMudar, aoConfirmar }: PropsDaLinhaDePessoa) {
+function LinhaDePessoa({ pessoa, aoMudar, aoGerarLink, aoConfirmar }: PropsDaLinhaDePessoa) {
+  // Os dois botões travam juntos: um link que chegasse depois do bloqueio já não valeria.
   const [mudando, umPorVez] = useUmPorVez()
   // `null`: sem pergunta. `false`: a pergunta está fechando.
   const [pergunta, setPergunta] = useState<boolean | null>(null)
@@ -341,6 +399,17 @@ function LinhaDePessoa({ pessoa, aoMudar, aoConfirmar }: PropsDaLinhaDePessoa) {
 
   return (
     <Linha email={pessoa.email} detalhe={pessoa.bloqueada ? 'Acesso bloqueado' : 'Pode entrar'}>
+      {!pessoa.bloqueada && (
+        <Botao
+          id={idDoBotaoDeLink(pessoa.id)}
+          tipo="fantasma"
+          disabled={mudando}
+          aria-label={`Link de nova senha: ${pessoa.email}`}
+          onClick={() => void umPorVez(() => aoGerarLink(pessoa))}
+        >
+          Link de nova senha
+        </Botao>
+      )}
       <Botao ref={botao} tipo="escuro" disabled={mudando} aria-label={`${acao}: ${pessoa.email}`} onClick={tocar}>
         {acao}
       </Botao>

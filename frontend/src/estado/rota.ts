@@ -13,10 +13,14 @@ const assinar = (avisar: () => void) => {
 
 const lerEndereco = () => location.hash
 
-/** O código de `#convite/<código>`, ou `null` fora de um link de convite. */
-const lerConvite = (): string | null => {
+type Link = 'convite' | 'nova-senha'
+/** Com qualquer outro símbolo, o link nem vai à API. */
+export const CODIGO_VALIDO = /^[A-Za-z0-9_-]+$/
+
+/** O código de `#convite/<código>` ou `#nova-senha/<código>`, ou `null` fora desse link. */
+export const lerCodigo = (link: Link): string | null => {
   const [nome, ...resto] = location.hash.slice(1).split('/')
-  return nome === 'convite' ? resto.join('/') : null
+  return nome === link ? resto.join('/') : null
 }
 
 /** A tela do endereço. Vazio, antigo, desconhecido ou de tela que a pessoa não vê: vira `#vagas`, sem ficar no histórico. */
@@ -28,7 +32,7 @@ export function useRota(dono: boolean): Rota {
   }, [endereco, rota])
   return rota
 }
-export const useConvite = () => useSyncExternalStore(assinar, lerConvite)
+export const useCodigo = (link: Link) => useSyncExternalStore(assinar, () => lerCodigo(link))
 export const irPara = (rota: Rota) => {
   location.hash = rota
 }

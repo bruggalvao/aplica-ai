@@ -46,6 +46,18 @@ O servidor recusa os pedidos da pessoa bloqueada na hora, mas uma tela já abert
 
 A tela fala que a busca de vagas da pessoa para. **A busca automática ainda não existe**: o bloqueio só fica marcado, para ela respeitar quando existir.
 
+## Senha esquecida
+
+O app não envia e-mail. Quem esqueceu a senha pede um link ao dono.
+
+1. O dono abre **Convidados** e toca em **Link de nova senha**, na linha da pessoa.
+2. Toca em **Copiar link** e manda para ela. O link vale **1 hora**, **uma vez**, e **aparece só na hora**. Gerar outro acaba com o anterior.
+3. A pessoa abre o link, cria a senha nova (8 caracteres ou mais) e entra com ela. A conta sai de todos os aparelhos.
+
+Quem está bloqueado não tem o botão: desbloqueie antes. Bloquear a pessoa acaba com o link.
+
+**O dono esqueceu a própria senha?** A tela **Entrar** diz para pedir o link a quem convidou, mas isso não vale para ele. Quem cuida do servidor cria um [código de emergência](../backend/README.md#perdi-a-senha-do-dono), que abre a mesma tela de senha nova.
+
 ## Entrar e sair
 
 - **Entrar:** e-mail e senha, na tela inicial.
@@ -59,11 +71,13 @@ A tela fala que a busca de vagas da pessoa para. **A busca automática ainda nã
 | "Este convite não vale mais" (usado, cancelado, trocado ou vencido) | Peça outro ao dono. Se você já criou a conta, toque em **Já tenho conta** |
 | "Este convite é para outra pessoa" | O navegador está com outra conta aberta. **Sair e abrir o convite**, ou abra o link em uma janela anônima |
 | "Este e-mail já tem conta. Nenhum convite foi gerado." | Se em **Pessoas** ela estiver com **Acesso bloqueado**, toque em **Desbloquear**. Se não, ela já pode entrar com a senha dela |
+| "Este link não vale mais" (usado, trocado ou vencido, ou a conta foi bloqueada) | Peça um link novo ao dono. Se você já salvou a senha nova, entre com ela |
+| "Senha nova salva. Você continua em outra conta." | O navegador está com outra conta aberta. Para usar a da senha nova, saia e entre com ela |
+| "Não deu para confirmar", ao gerar o link de nova senha | Gere de novo: o anterior pode não valer |
 | "Seu acesso está bloqueado", ao entrar | Fale com o dono. Essa tela só aparece para quem acerta a senha |
-| "Não deu para confirmar", ao gerar | Se o convite aparecer na lista, gere de novo para receber o link |
+| "Não deu para confirmar", ao gerar o convite | Se o convite aparecer na lista, gere de novo para receber o link |
 | "Foram muitas tentativas", ao entrar | Dez senhas erradas em 15 minutos travam o e-mail por 15 minutos. Espere |
 
 ## O que ainda não existe
 
-- **Telas de nova senha:** o portal ainda não gera nem abre o link. Até lá, é pela API: [link para um convidado](../backend/README.md#convidar-alguém) ou [senha do dono](../backend/README.md#perdi-a-senha-do-dono). O app não envia e-mail.
 - **Excluir a conta:** a tela **Criar conta** diz "Você pode apagar tudo no Perfil", mas isso ainda não funciona. Só convide gente de fora depois que funcionar ([spec 001](../specs/001-acesso-por-convite.md)).
