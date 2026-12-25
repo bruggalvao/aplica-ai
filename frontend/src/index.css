@@ -123,7 +123,7 @@
   --etapa-oferta: #cbf27a;
   --etapa-recusada: light-dark(#bdbdbd, #4a4a4a);
 
-  /* Nomes antigos (usados em src/dominio/tipos.ts e nos componentes Fluid). */
+  /* Nomes antigos (usados nos componentes Fluid). */
   --fundo: var(--superficie-fundo);
   --cartao: var(--superficie-cartao);
   --suave: var(--superficie-elevada);

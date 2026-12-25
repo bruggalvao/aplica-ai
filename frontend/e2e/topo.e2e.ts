@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, simular, test } from './api'
+import { expect, simular, simularPerfil, test } from './api'
 
 const EMAIL = 'lia@exemplo.com'
 const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
@@ -12,8 +12,9 @@ const passaDaBorda = (page: Page) =>
     Math.max(...[...document.querySelectorAll('header, main')].flatMap((e) => [e.scrollWidth - e.clientWidth, e.getBoundingClientRect().right - innerWidth])),
   )
 
-async function abrir(page: Page, endereco: string) {
-  await simular(page, '/v1/account', { status: 200, json: conta })
+async function abrir(page: Page, endereco: string, quem = conta) {
+  await simular(page, '/v1/account', { status: 200, json: quem })
+  await simularPerfil(page)
   await page.goto(endereco)
   // A tela de entrada também tem um título e aparece antes da conta chegar; a tela do app chega depois do topo.
   await expect(page.locator('header').getByRole('heading', { level: 1 })).toBeVisible()
@@ -100,9 +101,10 @@ test.describe('no celular', () => {
     })
   }
 
-  test('em 360px, o ponto do resumo fica ao lado do começo do texto em /#perfil', async ({ page }) => {
+  test('em 360px, o ponto do resumo fica ao lado do começo do texto em /#convidados', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
-    await abrir(page, '/#perfil')
+    await simular(page, '/v1/guests', { status: 200, json: { pessoas: [{ ...conta, dono: true }], convites: [] } })
+    await abrir(page, '/#convidados', { ...conta, dono: true })
 
     const resumo = titulo(page).locator('+ p')
     const ponto = await caixa(resumo.locator('> span').first())

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, simular, test } from './api'
+import { expect, simular, simularPerfil, test } from './api'
 
 // Comprido de propósito: é o nome de quem entrou, no topo, no menu lateral e no menu da conta.
 const EMAIL = 'um-endereco-de-exemplo-bem-comprido-para-quebrar@exemplo.com'
@@ -25,6 +25,7 @@ const menu = (page: Page) => page.getByRole('navigation', { name: /^(Principal|A
 async function abrir(page: Page, endereco: string) {
   await simular(page, '/v1/account', { status: 200, json: dono })
   await simular(page, '/v1/guests', { status: 200, json: { pessoas: [dono], convites: [] } })
+  await simularPerfil(page)
   await page.goto(endereco)
   await expect(page.locator('main > div > *').first()).toBeVisible()
 }
