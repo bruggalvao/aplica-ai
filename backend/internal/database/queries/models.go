@@ -75,6 +75,18 @@ type PasswordReset struct {
 	ExpiresAt time.Time
 }
 
+type Profile struct {
+	AccountID     string
+	Roles         []string
+	CustomRoles   []string
+	Levels        []string
+	WorkModes     []string
+	AcceptsAbroad bool
+	City          string
+	SearchHours   []int16
+	UpdatedAt     time.Time
+}
+
 type Session struct {
 	ID        string
 	AccountID string

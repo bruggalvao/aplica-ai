@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas e as entrevistas de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova. O portal ainda mostra candidaturas de exemplo.
+Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas, as entrevistas e o perfil de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova. O portal ainda mostra candidaturas de exemplo.
 
 ## Rodar
 
@@ -105,6 +105,16 @@ Duas regras evitam perder dados. Quem chama a API precisa seguir as duas, nas ca
 
 Uma entrevista guarda o `inicio` como instante, em milissegundos, e o `fuso` em que a pessoa marcou, com nome IANA, como `America/Sao_Paulo`. A consulta por período traz as entrevistas que tocam o período, sem as canceladas.
 
+### Usar o perfil e a lista de cargos
+
+`GET /v1/roles` traz os cargos prontos, e `GET` e `PUT /v1/profile` leem e trocam o que a própria pessoa procura. Não existe rota para o perfil de outra pessoa, nem para o dono. A API só guarda: a busca de vagas ainda não existe, e a tela Perfil ainda não usa essas rotas.
+
+Para acrescentar um cargo ou um nome parecido, mude `internal/profile/roles.json` e o teste que conta os cargos:
+
+- O `id` nunca muda de sentido nem é reaproveitado, porque fica guardado nos perfis.
+- Para tirar um cargo da lista, não apague: ponha `"aposentado": true`. Ele some de `GET /v1/roles` e continua valendo para quem já o tinha.
+- O mesmo nome não pode estar em dois cargos. Um teste confere.
+
 ## Configuração
 
 A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvolver, e a variável do ambiente sempre vence. Nunca suba o `.env`.
@@ -150,6 +160,7 @@ Conferir convite e criar conta têm um contador próprio, por IP, somado entre a
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
 | `internal/emailaddress/` | Conferência do e-mail: recusa caracteres invisíveis ou parecidos |
 | `internal/interview/` | Entrevistas: marcar, remarcar, cancelar e consultar por período |
+| `internal/profile/` | O que cada pessoa procura e a lista pronta de cargos |
 | `internal/docs/` | A página do Swagger e o contrato publicado |
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
 | `internal/request/` | O que todo assunto repete: ler o corpo e a consulta, recusar e responder |

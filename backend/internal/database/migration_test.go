@@ -373,3 +373,74 @@ func TestPasswordResetMigrationGoesUpDownAndUpKeepingTheAccounts(t *testing.T) {
 		t.Errorf("%d links outlived their account", links)
 	}
 }
+
+// What each person looks for gets its own table: undoing it deletes the profiles and nothing else.
+func TestProfileMigrationGoesUpDownAndUpKeepingTheAccounts(t *testing.T) {
+	provider, db := migrationsAt(t, 7)
+	accountWithData(t, db, "owner", "email, password_hash, owner", "'ana@x.com', 'hash', true")
+	accountWithData(t, db, "guest", "email, password_hash", "'bia@x.com', 'hash'")
+	before := everyRow(t, db)
+	profiles := func() (total int) {
+		t.Helper()
+		if err := db.QueryRowContext(t.Context(), `SELECT count(*) FROM profile`).Scan(&total); err != nil {
+			t.Fatal(err)
+		}
+		return total
+	}
+	const profile = `INSERT INTO profile SELECT id, '{sre}', '{}', '{pleno}', '{remoto}', false, '', '{8,18}', now() FROM account`
+
+	for range 2 {
+		if _, err := provider.UpTo(t.Context(), 8); err != nil {
+			t.Fatal(err)
+		}
+		if total := profiles(); total != 0 {
+			t.Errorf("%d profiles before anyone saved", total)
+		}
+		run(t, db, profile)
+		if _, err := provider.DownTo(t.Context(), 7); err != nil {
+			t.Fatal(err)
+		}
+		var left bool
+		if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('profile') IS NOT NULL`).Scan(&left); err != nil {
+			t.Fatal(err)
+		}
+		if left {
+			t.Error("the table is still there")
+		}
+		if after := everyRow(t, db); after != before {
+			t.Errorf("the data changed:\n%s\nwant:\n%s", after, before)
+		}
+	}
+
+	if _, err := provider.UpTo(t.Context(), 8); err != nil {
+		t.Fatal(err)
+	}
+	run(t, db, profile)
+	wantViolation(t, db, uniqueViolation, profile)
+	run(t, db, `DELETE FROM account WHERE email = 'bia@x.com'`)
+	if total := profiles(); total != 1 {
+		t.Errorf("%d profiles left, want only the one of the account that stayed", total)
+	}
+}
+
+// The database is the last guard if a rule of the API is ever lost.
+func TestProfileRefusesValuesOutsideTheRules(t *testing.T) {
+	_, db := migrationsAt(t, 8)
+	run(t, db, `INSERT INTO account (email, password_hash) VALUES ('ana@x.com', 'hash')`)
+	run(t, db, `INSERT INTO profile SELECT id, '{sre}', '{}', '{pleno}', '{remoto}', false, '', '{8,18}', now() FROM account`)
+	for _, change := range []string{
+		`roles = '{}'`,
+		`roles = '{a,b,c,d,e,f}', custom_roles = '{g,h,i,j,k}'`,
+		`levels = '{}'`,
+		`levels = '{estagio}'`,
+		`work_modes = '{}'`,
+		`work_modes = '{remoto,lua}'`,
+		`search_hours = '{}'`,
+		`search_hours = '{8,12,18}'`,
+		`search_hours = '{24}'`,
+		`search_hours = '{-1}'`,
+	} {
+		wantViolation(t, db, checkViolation, `UPDATE profile SET `+change)
+	}
+	run(t, db, `UPDATE profile SET roles = '{}', custom_roles = '{g}', search_hours = '{0,23}'`)
+}

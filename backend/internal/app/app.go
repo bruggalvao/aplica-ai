@@ -11,6 +11,7 @@ import (
 	"github.com/lucasmarujo/FastApply/backend/internal/config"
 	"github.com/lucasmarujo/FastApply/backend/internal/docs"
 	"github.com/lucasmarujo/FastApply/backend/internal/interview"
+	"github.com/lucasmarujo/FastApply/backend/internal/profile"
 	"github.com/lucasmarujo/FastApply/backend/internal/servidor"
 )
 
@@ -25,5 +26,6 @@ func Routes(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger) []servidor.
 	}, pool, log)
 	routes := append(login.Routes(), application.New(pool, login.Protect, log).Routes()...)
 	routes = append(routes, interview.New(pool, login.Protect, log).Routes()...)
+	routes = append(routes, profile.New(pool, login.Protect, log).Routes()...)
 	return append(routes, docs.Routes()...)
 }
