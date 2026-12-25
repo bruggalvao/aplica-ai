@@ -71,6 +71,24 @@ type response struct {
 	Salary   *string  `json:"salario"`
 	Keywords []string `json:"palavras"`
 	ByRobot  bool     `json:"peloRobo"`
+
+	// Job is nil in an application created by hand.
+	Job *job `json:"vaga"`
+}
+
+// job is the copy that the application keeps, except for the rating, which is the current one.
+type job struct {
+	// ID is nil after the job leaves the database.
+	ID       *string `json:"id"`
+	URL      string  `json:"url"`
+	WorkMode *string `json:"modalidade"`
+	City     *string `json:"cidade"`
+	Abroad   bool    `json:"exterior"`
+	Level    *string `json:"nivel"`
+	Salary   *string `json:"salario"`
+	Rating   *int16  `json:"nota"`
+	// Description is only filled in when one application is opened.
+	Description *string `json:"descricao,omitempty"`
 }
 
 type stage struct {
@@ -95,6 +113,23 @@ func toResponse(row queries.FindApplicationRow) response {
 		SentAt:    row.SentAt.UnixMilli(),
 		UpdatedAt: row.UpdatedAt.UnixMilli(),
 		Keywords:  []string{},
+		Job:       toJob(row),
+	}
+}
+
+func toJob(row queries.FindApplicationRow) *job {
+	if row.JobUrl == nil {
+		return nil
+	}
+	return &job{
+		ID:       row.JobID,
+		URL:      *row.JobUrl,
+		WorkMode: row.JobWorkMode,
+		City:     row.JobCity,
+		Abroad:   row.JobAbroad != nil && *row.JobAbroad,
+		Level:    row.JobLevel,
+		Salary:   row.JobSalary,
+		Rating:   row.Rating,
 	}
 }
 
@@ -145,7 +180,18 @@ func (a *Applications) show(w http.ResponseWriter, r *http.Request, accountID st
 		a.fail(w, r, err)
 		return
 	}
-	request.WriteJSON(w, http.StatusOK, toResponse(row))
+	opened := toResponse(row)
+	if opened.Job != nil {
+		opened.Job.Description, err = a.queries.FindJobDescription(r.Context(), queries.FindJobDescriptionParams{ID: row.ID, AccountID: accountID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = errNotFound
+		}
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+	}
+	request.WriteJSON(w, http.StatusOK, opened)
 }
 
 // find gives the same answer for an unknown, malformed or someone else's id.
@@ -197,13 +243,13 @@ func (a *Applications) save(ctx context.Context, accountID, key string, input ne
 			Company:        input.company,
 			Role:           input.role,
 			Platform:       input.platform,
-			SearchText:     searchable(input.company + " " + input.role),
+			SearchText:     Searchable(input.company + " " + input.role),
 			SentAt:         sentAt,
 		})
 		switch {
 		case err == nil:
 			created = true
-			err = q.AddStage(ctx, queries.AddStageParams{ApplicationID: id, Position: 1, Stage: firstStage, EnteredAt: sentAt})
+			err = q.AddStage(ctx, queries.AddStageParams{ApplicationID: id, Position: 1, Stage: FirstStage, EnteredAt: sentAt})
 		case errors.Is(err, pgx.ErrNoRows):
 			id, err = q.FindApplicationByKey(ctx, queries.FindApplicationByKeyParams{AccountID: accountID, IdempotencyKey: key})
 		}

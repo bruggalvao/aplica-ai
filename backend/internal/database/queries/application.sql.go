@@ -100,9 +100,11 @@ func (q *Queries) CreateApplication(ctx context.Context, arg CreateApplicationPa
 const findApplication = `-- name: FindApplication :one
 SELECT id, company, role, platform, notes, archived, sent_at, updated_at,
     ARRAY(SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::text[] AS stages,
-    ARRAY(SELECT s.entered_at FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::timestamptz[] AS entered
+    ARRAY(SELECT s.entered_at FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::timestamptz[] AS entered,
+    job_id, job_url, job_level, job_work_mode, job_city, job_abroad, job_salary,
+    (SELECT a.rating FROM account_job a WHERE a.account_id = application.account_id AND a.job_id = application.job_id) AS rating
 FROM application
-WHERE id = $1 AND account_id = $2
+WHERE id = $1 AND application.account_id = $2
 `
 
 type FindApplicationParams struct {
@@ -111,16 +113,24 @@ type FindApplicationParams struct {
 }
 
 type FindApplicationRow struct {
-	ID        string
-	Company   string
-	Role      string
-	Platform  string
-	Notes     string
-	Archived  bool
-	SentAt    time.Time
-	UpdatedAt time.Time
-	Stages    []string
-	Entered   []time.Time
+	ID          string
+	Company     string
+	Role        string
+	Platform    string
+	Notes       string
+	Archived    bool
+	SentAt      time.Time
+	UpdatedAt   time.Time
+	Stages      []string
+	Entered     []time.Time
+	JobID       *string
+	JobUrl      *string
+	JobLevel    *string
+	JobWorkMode *string
+	JobCity     *string
+	JobAbroad   *bool
+	JobSalary   *string
+	Rating      *int16
 }
 
 func (q *Queries) FindApplication(ctx context.Context, arg FindApplicationParams) (FindApplicationRow, error) {
@@ -137,6 +147,14 @@ func (q *Queries) FindApplication(ctx context.Context, arg FindApplicationParams
 		&i.UpdatedAt,
 		&i.Stages,
 		&i.Entered,
+		&i.JobID,
+		&i.JobUrl,
+		&i.JobLevel,
+		&i.JobWorkMode,
+		&i.JobCity,
+		&i.JobAbroad,
+		&i.JobSalary,
+		&i.Rating,
 	)
 	return i, err
 }
@@ -157,12 +175,31 @@ func (q *Queries) FindApplicationByKey(ctx context.Context, arg FindApplicationB
 	return id, err
 }
 
+const findJobDescription = `-- name: FindJobDescription :one
+SELECT job_description FROM application WHERE id = $1 AND account_id = $2
+`
+
+type FindJobDescriptionParams struct {
+	ID        string
+	AccountID string
+}
+
+// Apart from the other columns because it can be long, and only one route shows it.
+func (q *Queries) FindJobDescription(ctx context.Context, arg FindJobDescriptionParams) (*string, error) {
+	row := q.db.QueryRow(ctx, findJobDescription, arg.ID, arg.AccountID)
+	var job_description *string
+	err := row.Scan(&job_description)
+	return job_description, err
+}
+
 const listApplications = `-- name: ListApplications :many
 SELECT id, company, role, platform, notes, archived, sent_at, updated_at,
     ARRAY(SELECT s.stage FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::text[] AS stages,
-    ARRAY(SELECT s.entered_at FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::timestamptz[] AS entered
+    ARRAY(SELECT s.entered_at FROM application_stage s WHERE s.application_id = application.id ORDER BY s.position)::timestamptz[] AS entered,
+    job_id, job_url, job_level, job_work_mode, job_city, job_abroad, job_salary,
+    (SELECT a.rating FROM account_job a WHERE a.account_id = application.account_id AND a.job_id = application.job_id) AS rating
 FROM application
-WHERE account_id = $1
+WHERE application.account_id = $1
     AND ($2::boolean OR NOT archived)
     AND ($3::text = '' OR platform = $3)
     AND ($4::text = '' OR strpos(search_text, $4) > 0)
@@ -182,16 +219,24 @@ type ListApplicationsParams struct {
 }
 
 type ListApplicationsRow struct {
-	ID        string
-	Company   string
-	Role      string
-	Platform  string
-	Notes     string
-	Archived  bool
-	SentAt    time.Time
-	UpdatedAt time.Time
-	Stages    []string
-	Entered   []time.Time
+	ID          string
+	Company     string
+	Role        string
+	Platform    string
+	Notes       string
+	Archived    bool
+	SentAt      time.Time
+	UpdatedAt   time.Time
+	Stages      []string
+	Entered     []time.Time
+	JobID       *string
+	JobUrl      *string
+	JobLevel    *string
+	JobWorkMode *string
+	JobCity     *string
+	JobAbroad   *bool
+	JobSalary   *string
+	Rating      *int16
 }
 
 func (q *Queries) ListApplications(ctx context.Context, arg ListApplicationsParams) ([]ListApplicationsRow, error) {
@@ -222,6 +267,14 @@ func (q *Queries) ListApplications(ctx context.Context, arg ListApplicationsPara
 			&i.UpdatedAt,
 			&i.Stages,
 			&i.Entered,
+			&i.JobID,
+			&i.JobUrl,
+			&i.JobLevel,
+			&i.JobWorkMode,
+			&i.JobCity,
+			&i.JobAbroad,
+			&i.JobSalary,
+			&i.Rating,
 		); err != nil {
 			return nil, err
 		}

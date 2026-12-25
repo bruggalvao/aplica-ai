@@ -27,7 +27,7 @@ func readFilter(query *request.Query) (f filter) {
 	if !ok {
 		query.Wrong = append(query.Wrong, problem.Field{Name: "busca", Message: fmt.Sprintf("Escreva um texto de até %d caracteres, em uma linha.", maxSearch)})
 	}
-	f.search = searchable(search)
+	f.search = Searchable(search)
 	f.stage = query.Choice("etapa", stages)
 	f.platform = query.Choice("plataforma", platforms)
 	f.includeArchived = query.Bool("incluirArquivadas")

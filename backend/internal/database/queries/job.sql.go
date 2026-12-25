@@ -12,10 +12,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const applyToJob = `-- name: ApplyToJob :one
+INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at,
+    job_id, job_url, job_description, job_level, job_work_mode, job_city, job_abroad, job_salary)
+SELECT $1, 'vaga: ' || id, company, title, source, $2, $3, $3,
+    id, url, description, level, work_mode, city, abroad, salary
+FROM job
+WHERE job.id = $4
+ON CONFLICT (account_id, job_id) DO NOTHING
+RETURNING id
+`
+
+type ApplyToJobParams struct {
+	AccountID  string
+	SearchText string
+	SentAt     time.Time
+	JobID      string
+}
+
+// Copies the job. Returns no row when the person already applied to it.
+// The space in the key keeps it apart from the ones that people send, which cannot have it.
+func (q *Queries) ApplyToJob(ctx context.Context, arg ApplyToJobParams) (string, error) {
+	row := q.db.QueryRow(ctx, applyToJob,
+		arg.AccountID,
+		arg.SearchText,
+		arg.SentAt,
+		arg.JobID,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const countJobs = `-- name: CountJobs :one
 SELECT count(*)
 FROM account_job a
 WHERE a.account_id = $1 AND a.discarded_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM application p WHERE p.account_id = a.account_id AND p.job_id = a.job_id)
     AND ($2::text <> 'novas' OR a.seen_at IS NULL)
     AND ($2::text <> 'favoritas' OR a.favorite)
     AND ($2::text <> 'com_nota' OR a.rating IS NOT NULL)
@@ -32,6 +65,21 @@ func (q *Queries) CountJobs(ctx context.Context, arg CountJobsParams) (int64, er
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const deleteJobApplication = `-- name: DeleteJobApplication :exec
+DELETE FROM application WHERE account_id = $1 AND job_id = $2::uuid
+`
+
+type DeleteJobApplicationParams struct {
+	AccountID string
+	JobID     string
+}
+
+// The stages and interviews go with it.
+func (q *Queries) DeleteJobApplication(ctx context.Context, arg DeleteJobApplicationParams) error {
+	_, err := q.db.Exec(ctx, deleteJobApplication, arg.AccountID, arg.JobID)
+	return err
 }
 
 const discardJob = `-- name: DiscardJob :execrows
@@ -54,9 +102,12 @@ func (q *Queries) DiscardJob(ctx context.Context, arg DiscardJobParams) (int64, 
 const findJob = `-- name: FindJob :one
 SELECT job.id, job.title, job.company, job.source, job.work_mode, job.city, job.abroad, job.level, job.url,
     (a.seen_at IS NULL)::boolean AS unseen, a.favorite, a.rating, a.found_at,
-    job.description, job.salary, job.published_at, (a.discarded_at IS NOT NULL)::boolean AS discarded
+    job.description, job.salary, job.published_at, (a.discarded_at IS NOT NULL)::boolean AS discarded,
+    p.id AS application_id,
+    COALESCE((SELECT s.stage FROM application_stage s WHERE s.application_id = p.id ORDER BY s.position DESC LIMIT 1), '')::text AS stage
 FROM account_job a
 JOIN job ON job.id = a.job_id
+LEFT JOIN application p ON p.account_id = a.account_id AND p.job_id = a.job_id
 WHERE a.account_id = $1 AND a.job_id = $2
 `
 
@@ -66,23 +117,25 @@ type FindJobParams struct {
 }
 
 type FindJobRow struct {
-	ID          string
-	Title       string
-	Company     string
-	Source      string
-	WorkMode    *string
-	City        *string
-	Abroad      bool
-	Level       *string
-	Url         string
-	Unseen      bool
-	Favorite    bool
-	Rating      *int16
-	FoundAt     time.Time
-	Description string
-	Salary      *string
-	PublishedAt pgtype.Timestamptz
-	Discarded   bool
+	ID            string
+	Title         string
+	Company       string
+	Source        string
+	WorkMode      *string
+	City          *string
+	Abroad        bool
+	Level         *string
+	Url           string
+	Unseen        bool
+	Favorite      bool
+	Rating        *int16
+	FoundAt       time.Time
+	Description   string
+	Salary        *string
+	PublishedAt   pgtype.Timestamptz
+	Discarded     bool
+	ApplicationID *string
+	Stage         string
 }
 
 func (q *Queries) FindJob(ctx context.Context, arg FindJobParams) (FindJobRow, error) {
@@ -106,6 +159,8 @@ func (q *Queries) FindJob(ctx context.Context, arg FindJobParams) (FindJobRow, e
 		&i.Salary,
 		&i.PublishedAt,
 		&i.Discarded,
+		&i.ApplicationID,
+		&i.Stage,
 	)
 	return i, err
 }
@@ -126,12 +181,29 @@ func (q *Queries) FindJobPosition(ctx context.Context, arg FindJobPositionParams
 	return found_at, err
 }
 
+const hasJobApplication = `-- name: HasJobApplication :one
+SELECT EXISTS (SELECT 1 FROM application WHERE account_id = $1 AND job_id = $2::uuid)
+`
+
+type HasJobApplicationParams struct {
+	AccountID string
+	JobID     string
+}
+
+func (q *Queries) HasJobApplication(ctx context.Context, arg HasJobApplicationParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasJobApplication, arg.AccountID, arg.JobID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listJobs = `-- name: ListJobs :many
 SELECT job.id, job.title, job.company, job.source, job.work_mode, job.city, job.abroad, job.level, job.url,
     (a.seen_at IS NULL)::boolean AS unseen, a.favorite, a.rating, a.found_at
 FROM account_job a
 JOIN job ON job.id = a.job_id
 WHERE a.account_id = $1 AND a.discarded_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM application p WHERE p.account_id = a.account_id AND p.job_id = a.job_id)
     AND (a.found_at, a.job_id) < ($2::timestamptz, $3::uuid)
     AND ($4::text <> 'novas' OR a.seen_at IS NULL)
     AND ($4::text <> 'favoritas' OR a.favorite)
@@ -203,6 +275,32 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]ListJobsR
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockJob = `-- name: LockJob :one
+SELECT job.title, job.company
+FROM account_job a
+JOIN job ON job.id = a.job_id
+WHERE a.account_id = $1 AND a.job_id = $2
+FOR UPDATE OF a FOR SHARE OF job
+`
+
+type LockJobParams struct {
+	AccountID string
+	JobID     string
+}
+
+type LockJobRow struct {
+	Title   string
+	Company string
+}
+
+// Makes other changes to this job by this person wait for this transaction, and keeps the job as it is until the end.
+func (q *Queries) LockJob(ctx context.Context, arg LockJobParams) (LockJobRow, error) {
+	row := q.db.QueryRow(ctx, lockJob, arg.AccountID, arg.JobID)
+	var i LockJobRow
+	err := row.Scan(&i.Title, &i.Company)
+	return i, err
 }
 
 const markJobSeen = `-- name: MarkJobSeen :execrows

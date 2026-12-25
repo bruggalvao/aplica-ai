@@ -12,14 +12,15 @@ import (
 )
 
 const (
-	maxName    = 200
-	maxNotes   = 10_000
-	firstStage = "enviada"
+	maxName  = 200
+	maxNotes = 10_000
+	// FirstStage is where every application starts.
+	FirstStage = "enviada"
 )
 
 var (
 	platforms = []string{"LinkedIn", "Gupy", "Ashby", "Greenhouse", "Lever"}
-	stages    = []string{firstStage, "triagem", "tecnica", "final", "oferta", "recusada"}
+	stages    = []string{FirstStage, "entrevista", "triagem", "tecnica", "final", "oferta", "recusada"}
 )
 
 type newApplication struct{ company, role, platform string }
@@ -39,15 +40,15 @@ func readNew(body request.Fields) (input newApplication, wrong []problem.Field) 
 		wrong = append(wrong, request.OneOf("plataforma", platforms))
 	}
 	if _, sent := body["etapa"]; sent {
-		if first, _ := request.Read[string](body, "etapa"); first != firstStage {
-			wrong = append(wrong, request.OneOf("etapa", []string{firstStage}))
+		if first, _ := request.Read[string](body, "etapa"); first != FirstStage {
+			wrong = append(wrong, request.OneOf("etapa", []string{FirstStage}))
 		}
 	}
 	return input, wrong
 }
 
-// searchable drops accents and case, so a search finds a word written either way.
-func searchable(text string) string {
+// Searchable drops accents and case, so a search finds a word written either way.
+func Searchable(text string) string {
 	return strings.ToLower(strings.Map(func(r rune) rune {
 		if r >= '̀' && r <= 'ͯ' {
 			return -1

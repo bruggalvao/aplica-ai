@@ -107,10 +107,14 @@ Cada convidado exclui só a própria conta, em **Perfil** (na API, `POST /v1/acc
 
 Duas regras evitam perder dados. Quem chama a API precisa seguir as duas, nas candidaturas e nas entrevistas:
 
-- **Ao criar**, mande o cabeçalho `Idempotency-Key` com um código único por envio, como um UUID. Se a resposta não chegar, repita com o mesmo código e os mesmos dados: a API devolve o que já existe, sem criar outro.
+- **Ao criar**, mande o cabeçalho `Idempotency-Key` com um código único por envio, como um UUID. Se a resposta não chegar, repita com o mesmo código e os mesmos dados: a API devolve o que já existe, sem criar outro. Marcar que se candidatou a uma vaga não precisa de código.
 - **Ao mudar**, mande a `atualizadaEm` que está na tela: na candidatura, ao mudar etapa ou notas; na entrevista, ao remarcar ou cancelar. Se a resposta for 409, ela mudou em outro lugar: busque de novo antes de repetir.
 
 Uma entrevista guarda o `inicio` como instante, em milissegundos, e o `fuso` em que a pessoa marcou, com nome IANA, como `America/Sao_Paulo`. A consulta por período traz as entrevistas que tocam o período, sem as canceladas.
+
+Os dois grupos da tela **Candidaturas** saem de `GET /v1/applications?etapa=enviada` e `?etapa=entrevista`. "Virou entrevista" é `PATCH /v1/applications/{id}/stage` com `entrevista`, e para voltar atrás desfaça a última etapa em `DELETE /v1/applications/{id}/stages/{em}`.
+
+A candidatura que veio de uma vaga traz a cópia dela em `vaga`, que não muda se a vaga mudar ou sair do banco. Só a `nota` é a de agora. A descrição vem apenas em `GET /v1/applications/{id}`. Na candidatura criada à mão, `vaga` é nula.
 
 ### Usar o perfil e a lista de cargos
 
@@ -130,6 +134,9 @@ Ainda não existe busca, e nenhuma rota cria vaga: sem ela, a lista de todo mund
 - **Nova** é a vaga que a pessoa ainda não abriu. Ler não muda isso: quem chama a API avisa com `PUT /v1/jobs/{id}/seen`.
 - **Favoritar, descartar e dar nota** ficam em `/v1/jobs/{id}/favorite`, `/discard` e `/rating`: `PUT` marca e `DELETE` desfaz. Repetir dá no mesmo.
 - **Descartada** some de todos os filtros, mas ainda abre pelo `id`. Ao desfazer, ela volta com a favorita e a nota de antes.
+- **Me candidatei** é `PUT /v1/jobs/{id}/application`. Cria a candidatura com uma cópia da vaga, de qualquer site, e tira a vaga de todos os filtros. Vale também para a descartada, que deixa de estar descartada. Repetir não cria outra.
+- **Corrigir a marca** é `DELETE /v1/jobs/{id}/application`. Apaga a candidatura com as etapas, as notas e as entrevistas dela, **sem volta**, e a vaga retorna à lista com a favorita e a nota.
+- **Vaga com candidatura** não pode ser descartada: a API responde 409. O `candidatura` de `GET /v1/jobs/{id}` diz qual é e em que etapa está.
 
 A descrição, o link e o nome do site vêm de fora. Mostre sempre como texto, nunca como código da página.
 
@@ -178,7 +185,7 @@ Conferir convite e criar conta têm um contador próprio, por IP, somado entre a
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
 | `internal/emailaddress/` | Conferência do e-mail: recusa caracteres invisíveis ou parecidos |
 | `internal/interview/` | Entrevistas: marcar, remarcar, cancelar e consultar por período |
-| `internal/job/` | Vagas que chegaram para cada pessoa, com as marcas e a nota dela |
+| `internal/job/` | Vagas que chegaram para cada pessoa, com as marcas, a nota e a candidatura dela |
 | `internal/profile/` | O que cada pessoa procura e a lista pronta de cargos |
 | `internal/docs/` | A página do Swagger e o contrato publicado |
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
