@@ -20,7 +20,7 @@ A busca precisa saber o que cada pessoa procura, e hoje o Perfil fica só no apa
 7. Horários: até 2 por dia, em hora cheia (padrão 08h e 18h), com "A busca começa perto do horário escolhido." Enquanto a busca não existir, a tela diz que ela ainda não está ligada.
 8. O Perfil não pede currículo, CPF ou telefone, e o que estava guardado só no aparelho é apagado.
 9. Conta: mostra o e-mail e tem Sair, Aparência (padrão: igual ao aparelho) e a entrada para instalar (spec 002).
-10. "Excluir minha conta" pede confirmação dizendo o que some. Confirmada, apaga conta, perfil, marcações, notas, candidaturas, sessões, convites e pedidos de senha, e volta para Entrar. O e-mail só entra de novo com convite novo.
+10. "Excluir minha conta" pede confirmação dizendo o que some **e a senha atual** (decisão do usuário em 25/12/2026, para uma sessão esquecida aberta não apagar a conta). Senha errada não apaga nada, mostra o erro no campo e não sai da conta. Depois de 10 erros, somados aos de Entrar, espera 15 minutos. Confirmada, apaga conta, perfil, vagas recebidas, marcações, notas, candidaturas, entrevistas, sessões, convites, pedidos de senha e erros de login, e volta para Entrar. O e-mail só entra de novo com convite novo.
 11. O dono não consegue se excluir, nem direto pela API: a tela explica o motivo.
 
 ## Edge cases
@@ -43,4 +43,5 @@ A busca em si, trocar e-mail ou senha com a sessão aberta, passar o papel de do
 
 ## Risks and open questions
 - Decidido pelo usuário em 24/12/2026: campos obrigatórios (itens 4 e 5), o dono não poder se excluir (item 11) e a lista de cargos (item 1).
+- Decidido pelo usuário em 25/12/2026: pedir a senha atual para excluir a conta (item 10).
 - Mais nomes por cargo significam mais buscas, e o LinkedIn limita quem busca demais: a spec da busca precisa de um limite.

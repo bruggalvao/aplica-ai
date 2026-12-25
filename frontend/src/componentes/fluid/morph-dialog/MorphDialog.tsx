@@ -11,6 +11,7 @@ type Props = {
   onClosed?(): void;
   from?: HTMLElement | DOMRect | null;
   labelledBy?: string;
+  describedBy?: string;
   className?: string;
   style?: CSSProperties;
   contained?: boolean;
@@ -67,7 +68,7 @@ function boxOf(from: Props["from"], fallback: DOMRect): { edges: Edges; radius: 
   };
 }
 
-export function MorphDialog({ open, onClose, onClosed, from, labelledBy, className, style, contained = false, children }: Props) {
+export function MorphDialog({ open, onClose, onClosed, from, labelledBy, describedBy, className, style, contained = false, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -235,9 +236,14 @@ export function MorphDialog({ open, onClose, onClosed, from, labelledBy, classNa
       className={styles.dialog}
       data-contained={contained ? "" : undefined}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       onCancel={(e) => {
         e.preventDefault();
         closeRef.current();
+      }}
+      // No segundo Esc ou "voltar" seguido, o navegador fecha sem perguntar: quem decide é o `open`.
+      onClose={() => {
+        if (open && !contained) dialog.current?.showModal();
       }}
     >
       <div ref={scrim} className={styles.scrim} onClick={() => closeRef.current()} aria-hidden />

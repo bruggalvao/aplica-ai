@@ -98,6 +98,26 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 	return err
 }
 
+const deleteAccount = `-- name: DeleteAccount :execrows
+DELETE FROM account
+WHERE id = $1 AND password_hash = $2 AND NOT owner AND blocked_at IS NULL
+`
+
+type DeleteAccountParams struct {
+	ID           string
+	PasswordHash string
+}
+
+// One command checks and deletes: a block or a new password that is being saved is waited for and seen.
+// The owner is never deleted.
+func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAccount, arg.ID, arg.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteAccountSessions = `-- name: DeleteAccountSessions :exec
 DELETE FROM session WHERE account_id = $1
 `
@@ -136,6 +156,15 @@ func (q *Queries) DeleteInvite(ctx context.Context, id string) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteInvitesOf = `-- name: DeleteInvitesOf :exec
+DELETE FROM invite WHERE email = $1
+`
+
+func (q *Queries) DeleteInvitesOf(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, deleteInvitesOf, email)
+	return err
 }
 
 const deleteLoginFailures = `-- name: DeleteLoginFailures :exec

@@ -167,6 +167,8 @@ paths:
 
         Uma conta bloqueada só fica sabendo do bloqueio com a senha certa (`acesso_bloqueado`). Nenhuma sessão é
         aberta, e a que este navegador já tinha continua como estava.
+
+        As senhas erradas daqui somam com as de `POST /v1/account/delete` no mesmo limite.
       requestBody:
         required: true
         content:
@@ -334,6 +336,55 @@ paths:
                 $ref: '#/components/schemas/Conta'
         '401':
           $ref: '#/components/responses/SemSessao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/account/delete:
+    post:
+      tags: [Conta]
+      operationId: excluirConta
+      summary: Exclui a própria conta e tudo que é dela
+      description: |
+        Pede a senha atual. Apaga na hora, sem volta: conta, perfil, vagas recebidas com as marcas e notas,
+        candidaturas, entrevistas, sessões em todos os aparelhos, convite, link de nova senha e erros de senha. A vaga
+        em si fica, porque é de todos. O mesmo e-mail só volta com um convite novo, e começa do zero.
+
+        É `POST` porque um servidor no caminho pode descartar o corpo de um `DELETE`, e a senha não pode ir no endereço.
+
+        Senha errada responde 422, e não 401: a sessão continua valendo. O 401 diz que a sessão acabou, e também vem
+        quando a senha foi trocada, a pessoa foi bloqueada ou a conta já foi excluída durante o pedido.
+
+        As senhas erradas daqui somam com as de `POST /v1/auth/login` no mesmo limite.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [senha]
+              properties:
+                senha:
+                  type: string
+                  format: password
+                  description: A senha atual, usada como foi digitada, com os espaços.
+      responses:
+        '204':
+          description: Conta excluída e cookie apagado.
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '409':
+          $ref: '#/components/responses/DonoNaoPodeSerExcluido'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '429':
+          $ref: '#/components/responses/LimiteDoLogin'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/guests:
@@ -2330,8 +2381,9 @@ components:
       description: |
         O `Retry-After` separa os dois casos:
 
-        - Até 900: dez senhas erradas em 15 minutos para este e-mail, com ou sem conta. Novas tentativas ficam
-          bloqueadas por 15 minutos a partir da décima, mesmo com a senha certa. Vale em todas as instâncias da API.
+        - Até 900: dez senhas erradas em 15 minutos para este e-mail, com ou sem conta, somando os erros de
+          entrar e de excluir a conta. Novas tentativas ficam bloqueadas por 15 minutos a partir da décima, mesmo com a
+          senha certa. Vale em todas as instâncias da API.
         - 1: 4 senhas já estão sendo calculadas na API. Nada foi contado. Repita o pedido.
       headers:
         Retry-After:
@@ -2410,6 +2462,18 @@ components:
             status: 404
             detail: Esta pessoa não está na lista.
             codigo: nao_encontrado
+    DonoNaoPodeSerExcluido:
+      description: Quem pede é o dono do app. A senha nem é conferida.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: A conta do dono não pode ser excluída.
+            codigo: conflito
     DonoNaoPodeSerBloqueado:
       description: O `id` é o do dono do app.
       content:

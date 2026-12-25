@@ -85,6 +85,8 @@ func (a *Auth) Routes() []servidor.Route {
 		// Not useSession: a renewed cookie in the same answer could give back the one that leaving erases.
 		{Pattern: "POST /v1/auth/logout", Handler: a.sameSite(a.requireSession(a.logout))},
 		{Pattern: "GET /v1/account", Handler: a.useSession(a.account)},
+		// POST, because a proxy may drop the body of a DELETE. Not useSession, for the same reason as leaving.
+		{Pattern: "POST /v1/account/delete", Handler: noStore(a.sameSite(a.requireSession(a.deleteAccount)))},
 		{Pattern: "GET /v1/sessions", Handler: a.useSession(a.listSessions)},
 		{Pattern: "DELETE /v1/sessions/{id}", Handler: a.sameSite(a.useSession(a.endSession))},
 		{Pattern: "GET /v1/guests", Handler: a.ownerOnly(a.listGuests)},

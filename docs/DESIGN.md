@@ -90,7 +90,7 @@ Campos usam 16, para o iPhone não dar zoom.
 - **Primeira conta, a do dono:** mesma tela do convite, com o e-mail travado.
 - **Convite com outra conta aberta:** mostra as duas contas e oferece "Sair e abrir o convite".
 - **Bloqueio:** pede confirmação e diz o que acontece; desbloquear é direto. O dono não tem o botão na própria linha. Quem está bloqueado vê uma tela que diz com quem falar.
-- **Excluir minha conta:** confirmação que diz o que some. O dono precisa passar o papel antes.
+- **Excluir minha conta:** confirmação que diz o que some e pede a senha atual. O dono não pode se excluir: no lugar do botão, a tela explica.
 - **Vazio:** diz quando é a próxima busca e leva ao Perfil. em Favoritas, ensina a arrastar para a direita (celular) ou a abrir a vaga e clicar em Favoritar (computador).
 - **Carregando:** blocos no formato da lista.
 - **Falha na busca:** diz o que houve e quando tenta de novo; as vagas antigas continuam.

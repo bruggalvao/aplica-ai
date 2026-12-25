@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Alerta } from '@/componentes/Acesso'
+import { ExcluirConta } from '@/componentes/ExcluirConta'
 import { usePessoa } from '@/componentes/MenuConta'
 import { PainelDeCargos, Xis } from '@/componentes/PainelDeCargos'
 import { Painel } from '@/componentes/ui/Bloco'
@@ -15,7 +16,7 @@ import { type Tema, useAparencia } from '@/estado/aparencia'
 import { textoDaRecusa } from '@/estado/envio'
 import { useLoja } from '@/estado/loja'
 import { type DadosDoPerfil, type ErrosDoPerfil, oQueFalta, type Perfil as PerfilSalvo, precisaDeCidade, usePerfil } from '@/estado/perfil'
-import { comAMesmaConta, sairOuAvisar } from '@/estado/sessao'
+import { comAMesmaConta, sairOuAvisar, useDono } from '@/estado/sessao'
 import { cn } from '@/lib/cn'
 import { useUmPorVez } from '@/lib/um-por-vez'
 
@@ -39,6 +40,7 @@ const HORAS = [...Array(24).keys()].map((hora) => (
   </option>
 ))
 
+const BOTAO_DE_EXCLUIR = 'excluir-conta'
 const TITULO_DOS_CARGOS = 'titulo-dos-cargos'
 /** Os campos que mostram erro, na ordem da tela, e quem recebe o foco em cada um. */
 const FOCO = [
@@ -62,6 +64,10 @@ const Titulo = ({ children, id }: { children: ReactNode; id?: string }) => (
 export default function Perfil() {
   const situacao = usePerfil((s) => s.situacao)
   const perfil = usePerfil((s) => s.perfil)
+  // Fica aqui, e não em "Sua conta", que é outra quando o perfil chega: o diálogo fecharia sozinho.
+  // `null`: sem diálogo. `false`: o diálogo está fechando.
+  const [excluindo, setExcluindo] = useState<boolean | null>(null)
+  const suaConta = <SuaConta aoExcluir={() => setExcluindo(true)} />
 
   // Antes de desenhar: o que a loja guardou da última visita pode estar velho.
   useLayoutEffect(() => {
@@ -71,7 +77,7 @@ export default function Perfil() {
   return (
     <div className="grid gap-3 px-4 pb-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start lg:px-8 [&_:focus-visible]:outline-foco [&_:is(input,select):focus-visible]:shadow-[0_0_0_2px_var(--foco)]">
       {situacao === 'pronta' && perfil ? (
-        <Formulario perfil={perfil} />
+        <Formulario perfil={perfil} suaConta={suaConta} />
       ) : (
         <>
           {situacao === 'erro' ? (
@@ -84,14 +90,25 @@ export default function Perfil() {
           ) : (
             <Carregando />
           )}
-          <SuaConta />
+          {suaConta}
         </>
+      )}
+      {excluindo !== null && (
+        <ExcluirConta
+          aberto={excluindo}
+          origem={document.getElementById(BOTAO_DE_EXCLUIR)}
+          aoFechar={() => setExcluindo(false)}
+          aoFechado={() => {
+            setExcluindo(null)
+            document.getElementById(BOTAO_DE_EXCLUIR)?.focus()
+          }}
+        />
       )}
     </div>
   )
 }
 
-function Formulario({ perfil }: { perfil: PerfilSalvo }) {
+function Formulario({ perfil, suaConta }: { perfil: PerfilSalvo; suaConta: ReactNode }) {
   const [rascunho, setRascunho] = useState(() => semData(perfil))
   const [erros, setErros] = useState<ErrosDoPerfil>({})
   const [aviso, setAviso] = useState<string | null>(null)
@@ -207,7 +224,7 @@ function Formulario({ perfil }: { perfil: PerfilSalvo }) {
             A busca ainda não está ligada. Seu horário fica guardado.
           </p>
         </Painel>
-        <SuaConta />
+        {suaConta}
       </div>
     </>
   )
@@ -324,8 +341,9 @@ const TEMAS = [
 ] as const satisfies { valor: Tema | ''; nome: string }[]
 
 /** Uma linha para cada coisa da conta: as próximas entram aqui. */
-function SuaConta() {
+function SuaConta({ aoExcluir }: { aoExcluir(): void }) {
   const { nome } = usePessoa()
+  const dono = useDono()
   const tema = useAparencia((s) => s.tema)
   const mudarTema = useAparencia((s) => s.mudarTema)
   return (
@@ -352,12 +370,21 @@ function SuaConta() {
             ))}
           </Seletor>
         </LinhaDaConta>
+        {dono ? (
+          <LinhaDaConta nome="Você é o dono do app. A conta do dono não pode ser excluída." />
+        ) : (
+          <LinhaDaConta nome="Apaga tudo na hora, sem volta">
+            <Botao id={BOTAO_DE_EXCLUIR} tipo="fantasma" aria-haspopup="dialog" className="text-texto-erro" onClick={aoExcluir}>
+              Excluir minha conta
+            </Botao>
+          </LinhaDaConta>
+        )}
       </ul>
     </Painel>
   )
 }
 
-const LinhaDaConta = ({ nome, children }: { nome: string; children: ReactNode }) => (
+const LinhaDaConta = ({ nome, children }: { nome: string; children?: ReactNode }) => (
   <li className="flex min-h-14 items-center gap-3 py-1.5 last:pb-0">
     <span className="min-w-0 flex-1 text-texto-principal texto-corpo [overflow-wrap:anywhere]">{nome}</span>
     {children}

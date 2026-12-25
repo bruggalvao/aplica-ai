@@ -64,6 +64,19 @@ Quem está bloqueado não tem o botão: desbloqueie antes. Bloquear a pessoa aca
 - **Quanto dura:** a sessão acaba depois de 30 dias sem uso. Cada uso renova o prazo.
 - **Sair:** abra o menu da conta (no computador, seu e-mail na lateral; no celular, o círculo no topo) e toque em **Sair**.
 
+## Excluir a conta
+
+Cada convidado exclui a própria conta, em **Perfil**, no cartão **Sua conta**.
+
+1. Toque em **Excluir minha conta**.
+2. Escreva a sua senha atual e confirme.
+
+Some tudo na hora: perfil, vagas marcadas, notas, candidaturas e entrevistas. **Não dá para desfazer**, e a conta sai de todos os aparelhos. Para voltar, a pessoa precisa de um convite novo e começa do zero.
+
+O dono não pode excluir a própria conta: a tela explica no lugar do botão. Ele também não exclui a de outra pessoa, só bloqueia.
+
+As cópias de segurança do banco podem guardar os dados por mais algumas horas.
+
 ## Se der errado
 
 | O que aparece | O que fazer |
@@ -76,8 +89,5 @@ Quem está bloqueado não tem o botão: desbloqueie antes. Bloquear a pessoa aca
 | "Não deu para confirmar", ao gerar o link de nova senha | Gere de novo: o anterior pode não valer |
 | "Seu acesso está bloqueado", ao entrar | Fale com o dono. Essa tela só aparece para quem acerta a senha |
 | "Não deu para confirmar", ao gerar o convite | Se o convite aparecer na lista, gere de novo para receber o link |
-| "Foram muitas tentativas", ao entrar | Dez senhas erradas em 15 minutos travam o e-mail por 15 minutos. Espere |
-
-## O que ainda não existe
-
-- **Excluir a conta:** a tela **Criar conta** diz "Você pode apagar tudo no Perfil", mas isso ainda não funciona. Só convide gente de fora depois que funcionar ([spec 001](../specs/001-acesso-por-convite.md)).
+| "Foram muitas tentativas", ao entrar ou excluir a conta | Dez senhas erradas em 15 minutos, somando os dois lugares, travam o e-mail por 15 minutos. Espere |
+| "Não deu para confirmar", ao excluir a conta | A conta ainda pode existir. Tente de novo |

@@ -28,7 +28,7 @@ export default function NovaSenha({ codigo }: { codigo: string }) {
     if (resposta?.tipo !== 'ok') return
     // O código sai do endereço antes de tudo. Se a pessoa já abriu outro link nesta aba, o endereço é dele.
     if (lerCodigo('nova-senha') === codigo) location.replace('#vagas')
-    useSessao.setState({ senhaSalva: true })
+    useSessao.setState({ senhaSalva: true, contaExcluida: false })
     void useSessao.getState().carregar()
   }
 

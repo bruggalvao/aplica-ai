@@ -101,6 +101,15 @@ UPDATE account SET blocked_at = COALESCE(blocked_at, now()) WHERE id = @id AND N
 -- name: UnblockAccount :execrows
 UPDATE account SET blocked_at = NULL WHERE id = @id;
 
+-- One command checks and deletes: a block or a new password that is being saved is waited for and seen.
+-- The owner is never deleted.
+-- name: DeleteAccount :execrows
+DELETE FROM account
+WHERE id = @id AND password_hash = @password_hash AND NOT owner AND blocked_at IS NULL;
+
+-- name: DeleteInvitesOf :exec
+DELETE FROM invite WHERE email = @email;
+
 -- A command of its own, after the block: in the same one it would miss a session saved while the block waited.
 -- name: DeleteAccountSessions :exec
 DELETE FROM session WHERE account_id = $1;
