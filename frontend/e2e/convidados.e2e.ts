@@ -39,7 +39,7 @@ async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>)
   await page.getByRole('button', { name: 'Gerar convite' }).dblclick()
 
   await expect(titulo(page, 'Convite pronto')).toBeVisible()
-  await expect(page.getByLabel('Link')).toHaveValue(LINK)
+  await expect(page.getByLabel('Link', { exact: true })).toHaveValue(LINK)
   await page.getByRole('button', { name: 'Copiar link' }).click()
   await expect(page.getByText('Copiado')).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK)
@@ -49,7 +49,7 @@ async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>)
   await page.getByRole('button', { name: `Cancelar convite: ${convite.email}` }).click()
 
   await expect(titulo(page, 'Convites pendentes')).toHaveCount(0)
-  await expect(page.getByLabel('Link')).toHaveCount(0)
+  await expect(page.getByLabel('Link', { exact: true })).toHaveCount(0)
   expect(cancelados).toEqual(['DELETE'])
 }
 
@@ -194,3 +194,39 @@ test('o dono desiste, bloqueia e desbloqueia uma pessoa', async ({ page }) => {
   await expect(titulo(page, 'Pessoas')).toBeFocused()
   expect(pedidos).toEqual(['PUT', 'DELETE'])
 })
+
+for (const largura of [null, 320, 360]) {
+  test(`o dono gera, copia e fecha o link de nova senha${largura ? `, em ${largura}px` : ''}`, async ({ page }) => {
+    if (largura) await page.setViewportSize({ width: largura, height: 740 })
+    const linkDeSenha = 'http://localhost:4180/#nova-senha/codigo-de-exemplo'
+    const soChromium = page.context().browser()?.browserType().name() === 'chromium' ? ['clipboard-write'] : []
+    await page.context().grantPermissions(['clipboard-read', ...soChromium])
+    await simular(page, '/v1/account', { status: 200, json: dono })
+    await simular(page, '/v1/guests', SEM_CONVITES)
+    const gerados = await simular(page, '/v1/guests/2/password-reset', { status: 201, json: { link: linkDeSenha, expira_em: '2026-12-22T18:10:00Z' } })
+
+    await page.goto('/#convidados')
+    const gerar = botaoDaLinha(page, 'Link de nova senha')
+    await expect(gerar).toBeVisible()
+    await cabeNaTela(page)
+    for (const botao of [gerar, botaoDaLinha(page, 'Bloquear')]) {
+      await alturaDeToque(botao)
+      const caixa = (await botao.boundingBox()) as { x: number; width: number }
+      expect(caixa.x).toBeGreaterThanOrEqual(0)
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(page.viewportSize()?.width as number)
+    }
+    await gerar.dblclick()
+
+    await expect(titulo(page, 'Link de nova senha pronto')).toBeFocused()
+    await expect(page.getByLabel('Link', { exact: true })).toHaveValue(linkDeSenha)
+    await page.getByRole('button', { name: 'Copiar link' }).click()
+    await expect(page.getByText('Copiado')).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(linkDeSenha)
+    await cabeNaTela(page)
+    expect(gerados).toHaveLength(1)
+
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    await expect(titulo(page, 'Convidar alguém')).toBeVisible()
+    await expect(gerar).toBeFocused()
+  })
+}

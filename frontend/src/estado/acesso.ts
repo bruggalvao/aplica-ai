@@ -9,8 +9,13 @@ export type DadosDoConvite = { email: string; primeiro_acesso: boolean }
 
 type Problema = { detail?: string; codigo?: string; campos?: CampoRecusado[] }
 
-/** O código do convite e a senha vão sempre no corpo, nunca no endereço. */
-export async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', endereco: string, corpo?: object): Promise<Resposta<T>> {
+/** O código do link e a senha vão sempre no corpo, nunca no endereço. */
+export async function pedir<T>(
+  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  endereco: string,
+  corpo?: object,
+  aceita204 = metodo === 'PUT' || metodo === 'DELETE',
+): Promise<Resposta<T>> {
   try {
     const resposta = await fetch(endereco, {
       method: metodo,
@@ -18,8 +23,8 @@ export async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', endere
       signal: AbortSignal.timeout(TEMPO_LIMITE),
     })
     const dados: unknown = await resposta.json().catch(() => null)
-    // Só o PUT e o DELETE respondem sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
-    const semCorpo = (metodo === 'PUT' || metodo === 'DELETE') && resposta.status === 204
+    // Só o PUT, o DELETE e a troca de senha respondem sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
+    const semCorpo = aceita204 && resposta.status === 204
     if (resposta.ok) return dados || semCorpo ? { tipo: 'ok', dados: dados as T } : { tipo: 'sem-resposta' }
     const problema = (dados ?? {}) as Problema
     const espera = Number(resposta.headers.get('Retry-After'))
@@ -39,3 +44,4 @@ export async function pedir<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', endere
 export const conferirConvite = (convite: string) => pedir<DadosDoConvite>('POST', '/v1/invites/check', { convite })
 export const criarConta = (convite: string, senha: string) => pedir<Conta>('POST', '/v1/accounts', { convite, senha })
 export const entrar = (email: string, senha: string) => pedir<Conta>('POST', '/v1/auth/login', { email, senha })
+export const trocarSenha = (link: string, senha: string) => pedir<null>('POST', '/v1/auth/password', { link, senha }, true)

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MotionGlobalConfig } from 'motion/react'
 import { App } from '@/App'
-import { conferirConvite, criarConta, entrar } from '@/estado/acesso'
+import { conferirConvite, criarConta, entrar, trocarSenha } from '@/estado/acesso'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
 
@@ -115,6 +115,18 @@ describe('pedidos de acesso', () => {
     simular('/v1/accounts', resposta)
     await expect(criarConta(CODIGO, SENHA)).resolves.toEqual({ tipo: 'sem-resposta' })
   })
+  it('trocar a senha dá certo sem corpo na resposta, e só com 204', async () => {
+    simular('/v1/auth/password', json(204), json(200))
+    await expect(trocarSenha(CODIGO, SENHA)).resolves.toEqual({ tipo: 'ok', dados: null })
+    expect(corpo('/v1/auth/password')).toEqual({ link: CODIGO, senha: SENHA })
+    await expect(trocarSenha(CODIGO, SENHA)).resolves.toEqual({ tipo: 'sem-resposta' })
+  })
+  it('os outros pedidos com senha não aceitam 204', async () => {
+    simular('/v1/accounts', json(204))
+    simular('/v1/auth/login', json(204))
+    await expect(criarConta(CODIGO, SENHA)).resolves.toEqual({ tipo: 'sem-resposta' })
+    await expect(entrar(EMAIL, SENHA)).resolves.toEqual({ tipo: 'sem-resposta' })
+  })
 })
 
 const preencherEntrar = async (email = EMAIL, senha = SENHA) => {
@@ -137,7 +149,8 @@ describe('entrar', () => {
     expect(screen.getByLabelText('Senha')).toHaveAttribute('autocomplete', 'current-password')
     expect(screen.getByText('A entrada é só por convite.')).toBeInTheDocument()
     expect(screen.getByText('AplicaAi')).toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/discord|esqueci/i)
+    expect(screen.getByRole('button', { name: 'Esqueci minha senha' })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/discord/i)
   })
   it('entra com e-mail e senha, sem tirar espaços da senha', async () => {
     simular('/v1/auth/login', json(200, conta))
@@ -204,6 +217,19 @@ describe('entrar', () => {
     expect(screen.getByLabelText('E-mail')).toHaveValue('')
     expect(screen.getByLabelText('Senha')).toHaveValue('')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+  it('"Esqueci minha senha" diz a quem pedir o link, sem formulário nem pedido, e volta', async () => {
+    abrir()
+    await preencherEntrar()
+    await userEvent.click(screen.getByRole('button', { name: 'Esqueci minha senha' }))
+    expect(screen.getByRole('heading', { name: 'Esqueceu a senha?' })).toHaveFocus()
+    expect(screen.getByText('Peça um link novo para quem te convidou. Ele vale por 1 hora e uma vez só.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/e-?mail/i)
+    expect(buscar.mock.calls.map(([url]) => url)).toEqual(['/v1/account'])
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para Entrar' }))
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Senha')).toHaveValue('')
   })
   it('avisa quando o servidor não responde', async () => {
     simular('/v1/auth/login', semRede)
@@ -491,6 +517,212 @@ describe('convite com outra conta aberta', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sair e abrir o convite' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para sair. Tente de novo')
     expect(screen.getByRole('heading', { name: OUTRA })).toBeInTheDocument()
+  })
+})
+
+describe('nova senha pelo link', () => {
+  const ROTA = '/v1/auth/password'
+  const LINK_MORTO = 'Este link não vale mais'
+  const SALVA = 'Senha nova salva. Entre com ela.'
+  const CONTINUA = 'Senha nova salva. Você continua em outra conta.'
+  const abrirLink = (codigo = CODIGO) => abrir(`/#nova-senha/${codigo}`)
+  const campo = () => screen.getByLabelText('Nova senha')
+  const botaoSalvar = () => screen.getByRole('button', { name: 'Salvar senha' })
+  const salvar = async (senha = SENHA) => {
+    await userEvent.type(await screen.findByLabelText('Nova senha'), senha)
+    await userEvent.click(botaoSalvar())
+  }
+  const semCodigo = () => {
+    const guardado = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href, history.state, useSessao.getState(), useLoja.getState()])
+    expect(guardado).not.toContain(CODIGO)
+    expect(guardado).not.toContain(SENHA.trim())
+  }
+
+  beforeEach(() => {
+    simular('/v1/account', json(401))
+    simular(ROTA, json(204))
+  })
+
+  it('mostra o formulário sem conferir o link, com ou sem conta aberta', async () => {
+    simular('/v1/account', json(200, outra))
+    abrirLink()
+    await act(async () => {})
+    expect(await titulo('Crie uma nova senha')).toBeInTheDocument()
+    expect(screen.getByText('Ao salvar, sua conta sai de todos os aparelhos. Depois é só entrar com a senha nova.')).toBeInTheDocument()
+    expect(campo()).toHaveAttribute('autocomplete', 'new-password')
+    expect(campo()).toHaveAccessibleDescription('8 caracteres ou mais.')
+    expect(pedidos(ROTA)).toHaveLength(0)
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
+  it('salva, tira o código do endereço e pede para entrar com a senha nova', async () => {
+    const entradas = history.length
+    abrirLink()
+    await salvar()
+    expect(await screen.findByText(SALVA)).toHaveAttribute('role', 'status')
+    expect(await titulo('Entrar')).toBeInTheDocument()
+    expect(corpo(ROTA)).toEqual({ link: CODIGO, senha: SENHA })
+    expect(buscar.mock.calls.every(([url]) => !String(url).includes(CODIGO))).toBe(true)
+    expect(location.hash).toBe('#vagas')
+    expect(history.length).toBe(entradas)
+    semCodigo()
+  })
+  it('tira o código do endereço antes de recarregar a sessão', async () => {
+    const enderecos: string[] = []
+    const conferir = () => {
+      enderecos.push(location.hash)
+      return json(401)()
+    }
+    simular('/v1/account', conferir)
+    abrirLink()
+    await salvar()
+    await screen.findByText(SALVA)
+    expect(enderecos).toEqual([`#nova-senha/${CODIGO}`, '#vagas'])
+  })
+  it('a conta que estava aberta caiu: vai para Entrar com o aviso, que some ao entrar', async () => {
+    simular('/v1/account', json(200, conta), json(401))
+    simular('/v1/auth/login', json(200, conta))
+    simular('/v1/auth/logout', json(204))
+    abrirLink()
+    await salvar()
+    expect(await screen.findByText(SALVA)).toBeInTheDocument()
+    await enviarEntrar()
+    expect(await screen.findByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
+    expect(useLoja.getState().aviso).toBeNull()
+    await act(() => useSessao.getState().sair())
+    expect(await titulo('Entrar')).toBeInTheDocument()
+    expect(screen.queryByText(SALVA)).not.toBeInTheDocument()
+  })
+  it('com outra conta aberta, continua nela com um aviso curto', async () => {
+    simular('/v1/account', json(200, outra))
+    simular('/v1/auth/logout', json(204))
+    abrirLink()
+    await salvar()
+    expect(await screen.findByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
+    expect(useLoja.getState().aviso?.texto).toBe(CONTINUA)
+    semCodigo()
+    await act(() => useSessao.getState().sair())
+    expect(await titulo('Entrar')).toBeInTheDocument()
+    expect(screen.queryByText(SALVA)).not.toBeInTheDocument()
+  })
+  it('sem servidor depois de salvar, o aviso espera Entrar abrir', async () => {
+    simular('/v1/account', json(401), semRede, json(401))
+    abrirLink()
+    await salvar()
+    expect(await screen.findByText('Não deu para falar com o servidor.')).toBeInTheDocument()
+    expect(screen.queryByText(SALVA)).not.toBeInTheDocument()
+    semCodigo()
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText(SALVA)).toBeInTheDocument()
+  })
+  it('quem entra por outra aba depois de salvar não ouve que continua em outra conta', async () => {
+    abrirLink()
+    await salvar()
+    await screen.findByText(SALVA)
+    simular('/v1/account', json(200, conta))
+    const canal = new BroadcastChannel('aplicaai:conta')
+    canal.postMessage(conta.id)
+    expect(await screen.findByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
+    canal.close()
+    expect(useLoja.getState().aviso).toBeNull()
+    expect(useSessao.getState().senhaSalva).toBe(false)
+  })
+  it('a senha errada depois de salvar mostra só o erro', async () => {
+    simular('/v1/auth/login', problema(401, 'E-mail ou senha incorretos.'))
+    abrirLink()
+    await salvar()
+    await screen.findByText(SALVA)
+    await enviarEntrar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha incorretos.')
+    expect(screen.queryByText(SALVA)).not.toBeInTheDocument()
+  })
+  it('senha curta avisa no campo, contando emoji como um, sem enviar', async () => {
+    abrirLink()
+    await salvar('🔒🔒🔒🔒')
+    expect(campo()).toHaveAccessibleDescription('Use 8 caracteres ou mais.')
+    expect(campo()).toHaveAttribute('aria-invalid', 'true')
+    expect(pedidos(ROTA)).toHaveLength(0)
+  })
+  it('mostra no campo a senha que a API recusou', async () => {
+    simular(ROTA, problema(422, 'Confira os campos.', { campos: [{ campo: 'senha', mensagem: 'Use no máximo 256 caracteres.' }] }))
+    abrirLink()
+    await salvar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Use no máximo 256 caracteres.')
+    expect(campo()).toHaveAttribute('aria-invalid', 'true')
+  })
+  it('link morto mostra a tela própria, sem outro pedido de link, e volta para Entrar', async () => {
+    simular(ROTA, problema(410, 'Este link não vale mais.', { codigo: 'link_invalido' }))
+    abrirLink()
+    await salvar()
+    expect(await titulo(LINK_MORTO)).toHaveFocus()
+    expect(screen.getByText('Cada link de nova senha vale por 1 hora e uma vez só. Peça um link novo para quem te convidou.')).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Voltar para Entrar'])
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para Entrar' }))
+    expect(await titulo('Entrar')).toBeInTheDocument()
+    expect(location.hash).toBe('#vagas')
+    expect(screen.queryByText(SALVA)).not.toBeInTheDocument()
+  })
+  it.each(['', '/', '/a.b', '/a%20b', '/ção', '/a/b'])('o endereço "#nova-senha%s" abre o link morto, sem chamar a API', async (resto) => {
+    abrir(`/#nova-senha${resto}`)
+    expect(await titulo(LINK_MORTO)).toBeInTheDocument()
+    expect(pedidos(ROTA)).toHaveLength(0)
+  })
+  it('sem internet avisa que a senha não foi trocada, sem enviar', async () => {
+    abrirLink()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await salvar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem internet. A senha não foi trocada. Tente de novo quando a conexão voltar.')
+    expect(campo()).toHaveValue(SENHA)
+    expect(pedidos(ROTA)).toHaveLength(0)
+  })
+  it('sem resposta, não afirma que a senha não foi trocada', async () => {
+    simular(ROTA, semRede)
+    abrirLink()
+    await salvar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para confirmar. Tente de novo; se o link não valer mais, entre com a senha nova.')
+    expect(botaoSalvar()).toBeEnabled()
+    expect(location.hash).toBe(`#nova-senha/${CODIGO}`)
+  })
+  it('na espera mostra o texto da API e trava o botão', async () => {
+    simular(ROTA, problema(429, 'Muitas tentativas. Espere alguns minutos e tente de novo.', {}, { 'Retry-After': '900' }))
+    abrirLink()
+    await salvar()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas. Espere alguns minutos e tente de novo.')
+    expect(botaoSalvar()).toBeDisabled()
+  })
+  it('faz um pedido só com dois toques', async () => {
+    simular(ROTA, nuncaResponde)
+    abrirLink()
+    await userEvent.type(await screen.findByLabelText('Nova senha'), SENHA)
+    await userEvent.dblClick(botaoSalvar())
+    expect(pedidos(ROTA)).toHaveLength(1)
+    expect(botaoSalvar()).toBeDisabled()
+  })
+  it('outro link na mesma aba começa do zero', async () => {
+    simular(ROTA, problema(410, 'Este link não vale mais.'), json(204))
+    abrirLink()
+    await salvar()
+    await titulo(LINK_MORTO)
+    await trocarEndereco('/#nova-senha/outro-codigo')
+    expect(await screen.findByLabelText('Nova senha')).toHaveValue('')
+    await salvar()
+    await screen.findByText(SALVA)
+    expect(JSON.parse(String(pedidos(ROTA)[1]?.[1]?.body))).toEqual({ link: 'outro-codigo', senha: SENHA })
+  })
+  it('a resposta do link anterior não tira da tela o link que a pessoa abriu depois', async () => {
+    let responder = (_: Response) => {}
+    simular(
+      ROTA,
+      () =>
+        new Promise<Response>((resolver) => {
+          responder = resolver
+        }),
+    )
+    abrirLink()
+    await salvar()
+    await trocarEndereco('/#nova-senha/outro-codigo')
+    await act(async () => responder(new Response(null, { status: 204 })))
+    expect(location.hash).toBe('#nova-senha/outro-codigo')
+    expect(await titulo('Crie uma nova senha')).toBeInTheDocument()
   })
 })
 

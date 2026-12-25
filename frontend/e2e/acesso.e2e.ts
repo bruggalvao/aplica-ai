@@ -264,3 +264,98 @@ test('a conta bloqueada vê com quem falar e volta para o formulário limpo', as
   await expect(page.getByLabel('E-mail')).toHaveValue('')
   await expect(page.getByLabel('Senha', { exact: true })).toHaveValue('')
 })
+
+const TEXTO_DO_ESQUECI = 'Peça um link novo para quem te convidou. Ele vale por 1 hora e uma vez só.'
+const NOVA_SENHA = `/#nova-senha/${CODIGO}`
+const semCodigoNoAparelho = async (page: Page) =>
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]))).not.toContain(CODIGO)
+
+test('"Esqueci minha senha" diz a quem pedir o link e volta para Entrar', async ({ page }) => {
+  await simular(page, '/v1/account', SEM_SESSAO)
+
+  await page.goto('/')
+  const esqueci = page.getByRole('button', { name: 'Esqueci minha senha' })
+  expect((await esqueci.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await esqueci.click()
+
+  await expect(titulo(page, 'Esqueceu a senha?')).toBeFocused()
+  await expect(page.getByText(TEXTO_DO_ESQUECI)).toBeVisible()
+  await expect(page.locator('input')).toHaveCount(0)
+  await cabeNaTela(page)
+  await page.getByRole('button', { name: 'Voltar para Entrar' }).click()
+  await expect(titulo(page, 'Entrar')).toBeVisible()
+})
+
+test('cria a senha nova pelo link e entra com ela', async ({ page }) => {
+  await simular(page, '/v1/account', SEM_SESSAO)
+  const trocas = await simular(page, '/v1/auth/password', { status: 204 })
+  const entradas = await simular(page, '/v1/auth/login', { status: 200, json: conta })
+
+  await page.goto(NOVA_SENHA)
+  await expect(titulo(page, 'Crie uma nova senha')).toBeVisible()
+  await expect(page.getByLabel('Nova senha')).toHaveCSS('font-size', '16px')
+  await cabeNaTela(page)
+  await page.getByLabel('Nova senha').fill('curta')
+  await page.getByRole('button', { name: 'Salvar senha' }).click()
+  await expect(page.getByRole('alert')).toContainText('Use 8 caracteres ou mais.')
+  expect(trocas).toEqual([])
+  await page.getByLabel('Nova senha').fill(SENHA)
+  await page.getByRole('button', { name: 'Salvar senha' }).dblclick()
+
+  await expect(page.getByText('Senha nova salva. Entre com ela.')).toBeVisible()
+  await expect(page).toHaveURL(/#vagas$/)
+  await semCodigoNoAparelho(page)
+  await cabeNaTela(page)
+  expect(trocas).toEqual([{ link: CODIGO, senha: SENHA }])
+  await page.getByLabel('E-mail').fill(EMAIL)
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(portal(page)).toBeVisible()
+  expect(entradas).toEqual([{ email: EMAIL, senha: SENHA }])
+
+  // O Voltar do navegador não pode trazer o código de novo.
+  await page.goBack()
+  await expect(page).not.toHaveURL(/nova-senha/)
+})
+
+test('o link de senha morto explica e leva para Entrar', async ({ page }) => {
+  await simular(page, '/v1/account', SEM_SESSAO)
+  await simular(page, '/v1/auth/password', problema(410, 'Este link não vale mais.', 'link_invalido'))
+
+  await page.goto(NOVA_SENHA)
+  await page.getByLabel('Nova senha').fill(SENHA)
+  await page.getByRole('button', { name: 'Salvar senha' }).click()
+
+  await expect(titulo(page, 'Este link não vale mais')).toBeFocused()
+  await expect(page.getByRole('button')).toHaveText(['Voltar para Entrar'])
+  await cabeNaTela(page)
+  await page.getByRole('button', { name: 'Voltar para Entrar' }).click()
+  await expect(titulo(page, 'Entrar')).toBeVisible()
+  await expect(page).toHaveURL(/#vagas$/)
+})
+
+for (const largura of [320, 360]) {
+  test(`com outra conta aberta, a senha é salva e o aviso inteiro cabe em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 740 })
+    await simular(page, '/v1/account', { status: 200, json: outraConta })
+    await simular(page, '/v1/auth/password', { status: 204 })
+
+    await page.goto(NOVA_SENHA)
+    await page.getByLabel('Nova senha').fill(SENHA)
+    await page.getByRole('button', { name: 'Salvar senha' }).click()
+
+    await expect(portal(page)).toBeVisible()
+    const aviso = page.locator('#avisos').getByRole('status')
+    await expect(aviso).toHaveText('Senha nova salva. Você continua em outra conta.')
+    // Medido depois da animação: a caixa que corta o texto tem que conter o aviso inteiro.
+    await expect(async () => {
+      const [texto, caixa] = await Promise.all([aviso.boundingBox(), aviso.locator('..').boundingBox()])
+      if (!texto || !caixa) throw new Error('sem aviso')
+      expect(texto.x).toBeGreaterThanOrEqual(caixa.x - 1)
+      expect(texto.x + texto.width).toBeLessThanOrEqual(caixa.x + caixa.width + 1)
+      expect(texto.height).toBeLessThanOrEqual(caixa.height)
+      expect(caixa.x).toBeGreaterThanOrEqual(0)
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura)
+    }).toPass({ timeout: 4000 })
+  })
+}

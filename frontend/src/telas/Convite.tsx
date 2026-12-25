@@ -4,9 +4,9 @@ import { Botao } from '@/componentes/ui/Botao'
 import { Campo, CampoSenha } from '@/componentes/ui/Campo'
 import { conferirConvite, criarConta, type DadosDoConvite, type Recusa, type Resposta } from '@/estado/acesso'
 import { textoDaRecusa, useEnvio, useEspera } from '@/estado/envio'
+import { CODIGO_VALIDO } from '@/estado/rota'
 import { type Conta, FALHA_AO_SAIR, useSessao } from '@/estado/sessao'
 
-const CODIGO_VALIDO = /^[A-Za-z0-9_-]+$/
 const MORTO: Recusa = { tipo: 'recusa', status: 410, detalhe: null, codigo: null, campos: [], espera: 0 }
 const SEM_SERVIDOR = 'Não deu para falar com o servidor.'
 
