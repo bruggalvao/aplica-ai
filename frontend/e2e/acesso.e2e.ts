@@ -158,20 +158,17 @@ test('a conta criada pelo convite não vê o que a anterior deixou na memória',
   await simular(page, '/v1/invites/check', CONVITE)
   await simular(page, '/v1/auth/logout', { status: 204 })
   await simular(page, '/v1/accounts', { status: 201, json: conta })
-  const nota = 'nota que só a outra pessoa anotou'
+  const nome = 'Nome que só a outra pessoa salvou'
   const rascunho = 'rascunho que só a outra pessoa digitou'
   const curriculo = page.getByLabel('Currículo em LaTeX')
   const irPara = (rota: string) =>
     page.evaluate((r) => {
       location.hash = r
     }, rota)
-  const primeiroCartao = page.locator('main').getByRole('button', { name: /, / }).first()
 
-  await page.goto('/#candidaturas')
-  await primeiroCartao.click()
-  await page.getByLabel('Suas notas').fill(nota)
-  await page.getByRole('button', { name: 'Fechar' }).click()
-  await irPara('perfil')
+  await page.goto('/#perfil')
+  await page.getByLabel('Nome').fill(nome)
+  await page.getByRole('button', { name: 'Salvar' }).click()
   await curriculo.fill(rascunho)
 
   // Na mesma aba, sem recarregar: só muda o que vem depois do #.
@@ -182,11 +179,7 @@ test('a conta criada pelo convite não vê o que a anterior deixou na memória',
   await expect(page).toHaveURL(/#perfil$/)
   await expect(curriculo).toBeVisible()
   await expect(curriculo).not.toHaveValue(rascunho)
-
-  await irPara('candidaturas')
-  await primeiroCartao.click()
-  await expect(page.getByLabel('Suas notas')).toBeVisible()
-  await expect(page.getByLabel('Suas notas')).not.toHaveValue(nota)
+  await expect(page.getByLabel('Nome')).not.toHaveValue(nome)
 })
 
 test('sair volta para Entrar', async ({ page }) => {

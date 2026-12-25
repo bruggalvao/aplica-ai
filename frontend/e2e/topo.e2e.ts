@@ -100,25 +100,23 @@ test.describe('no celular', () => {
     })
   }
 
-  for (const endereco of ['/#perfil', '/#candidaturas']) {
-    test(`em 360px, o ponto do resumo fica ao lado do começo do texto em ${endereco}`, async ({ page }) => {
-      await page.setViewportSize({ width: 360, height: 740 })
-      await abrir(page, endereco)
+  test('em 360px, o ponto do resumo fica ao lado do começo do texto em /#perfil', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await abrir(page, '/#perfil')
 
-      const resumo = titulo(page).locator('+ p')
-      const ponto = await caixa(resumo.locator('> span').first())
-      const primeiraLinha = await resumo.evaluate((p) => {
-        const trecho = document.createRange()
-        trecho.selectNodeContents(document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode() as Node)
-        const { left, top, bottom } = trecho.getClientRects()[0]
-        return { left, top, bottom }
-      })
-
-      expect(ponto.direita).toBeLessThanOrEqual(primeiraLinha.left)
-      expect(ponto.meio).toBeGreaterThan(primeiraLinha.top)
-      expect(ponto.meio).toBeLessThan(primeiraLinha.bottom)
+    const resumo = titulo(page).locator('+ p')
+    const ponto = await caixa(resumo.locator('> span').first())
+    const primeiraLinha = await resumo.evaluate((p) => {
+      const trecho = document.createRange()
+      trecho.selectNodeContents(document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode() as Node)
+      const { left, top, bottom } = trecho.getClientRects()[0]
+      return { left, top, bottom }
     })
-  }
+
+    expect(ponto.direita).toBeLessThanOrEqual(primeiraLinha.left)
+    expect(ponto.meio).toBeGreaterThan(primeiraLinha.top)
+    expect(ponto.meio).toBeLessThan(primeiraLinha.bottom)
+  })
 })
 
 // Entre o menu lateral e a tela larga, a busca cobria o fim deste título.

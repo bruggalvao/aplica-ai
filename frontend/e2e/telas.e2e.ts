@@ -59,6 +59,29 @@ test('Vagas diz que ainda não há vagas e leva ao Perfil', async ({ page }) => 
   await expect(page).toHaveURL(/#perfil$/)
 })
 
+for (const esquema of ['light', 'dark'] as const) {
+  test(`Candidaturas diz que ainda não há nenhuma, no tema ${esquema}, também em 360px`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema })
+    await abrir(page, '/#candidaturas')
+
+    const vazio = page.getByRole('heading', { level: 2, name: 'Nenhuma candidatura ainda.' })
+    const explicacao = page.getByText('As vagas em que você se candidatar vão aparecer aqui.')
+    await expect(vazio).toBeVisible()
+    await expect(explicacao).toBeVisible()
+    // Nada inventado: sem quadro, busca, filtro ou número, nem resumo no topo.
+    for (const papel of ['button', 'searchbox', 'combobox', 'radio', 'listitem'] as const) {
+      await expect(page.getByRole('main').getByRole(papel), papel).toHaveCount(0)
+    }
+    await expect(page.getByRole('main')).not.toContainText(/\d/)
+    await expect(titulo(page).locator('+ p')).toHaveCount(0)
+
+    await page.setViewportSize({ width: 360, height: 740 })
+    await expect(vazio).toBeInViewport({ ratio: 1 })
+    await expect(explicacao).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => passaDaBorda(page)).toBeLessThanOrEqual(0)
+  })
+}
+
 test('os endereços antigos mostram Vagas, e o Voltar não cai neles de novo', async ({ page }) => {
   await abrir(page, '/#perfil')
 

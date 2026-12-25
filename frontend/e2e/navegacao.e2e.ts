@@ -110,8 +110,8 @@ test.describe('no celular', () => {
     ] as const) {
       await abrirTela(page, abas.getByRole('link', { name: nome }))
       await chegou(page, rota, nome)
-      // Vagas não tem resumo no topo, então não tem ponto.
-      if (rota !== 'vagas') await pontoAoLadoDoTexto(page, rota)
+      // Vagas e Candidaturas não têm resumo no topo, então não têm ponto.
+      if (rota !== 'vagas' && rota !== 'candidaturas') await pontoAoLadoDoTexto(page, rota)
       await contaNaDireita(page, rota)
     }
   })

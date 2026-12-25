@@ -5,7 +5,6 @@ import { App } from '@/App'
 import { conferirConvite, criarConta, entrar } from '@/estado/acesso'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
-import { useTela } from '@/estado/tela'
 
 const CODIGO = 'Ab3_cod-igo'
 const SENHA = ' segredo comprido '
@@ -522,7 +521,7 @@ const VALOR_ANTIGO = '{ "nome": "Dona Antiga",  "cargo": "Dev", "tex": "antigo",
 const abrirConta = (c: Conta) => act(() => useSessao.getState().definirConta(c))
 const fecharConta = () => act(() => useSessao.setState({ situacao: 'fora', conta: null }))
 const nomeNaLoja = () => useLoja.getState().perfil.nome
-const anotar = (nota: string) => useLoja.getState().anotar(useLoja.getState().candidaturas[0]?.id ?? '', nota)
+const anotar = (nota: string) => useLoja.getState().salvarPerfil({ cargo: nota })
 const salvarNome = (nome: string) => act(() => useLoja.getState().salvarPerfil({ nome, tex: CURRICULO }))
 
 describe('o que uma conta deixa na memória não passa para a seguinte', () => {
@@ -533,10 +532,7 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
   /** Mexe nos dados e deixa um rascunho na tela Perfil, como quem usa o portal. */
   const usarOPortal = async () => {
     fireEvent.change(await campo(), { target: { value: RASCUNHO } })
-    act(() => {
-      anotar(NOTA)
-      useTela.getState().filtrarEtapa('tecnica')
-    })
+    act(() => anotar(NOTA))
     expect(await campo()).toHaveValue(RASCUNHO)
   }
   const sairPeloMenu = async () => {
@@ -555,7 +551,6 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
   const lojasZeradas = () => {
     const guardado = JSON.stringify(useLoja.getState())
     for (const texto of [RASCUNHO, NOTA]) expect(guardado).not.toContain(texto)
-    expect(useTela.getState().etapa).toBe('todas')
   }
 
   it('sair e entrar com outra conta, sem apagar o perfil salvo no aparelho', async () => {
@@ -620,7 +615,6 @@ describe('o que uma conta deixa na memória não passa para a seguinte', () => {
     await screen.findAllByText('Não deu para sair. Tente de novo')
     expect(await campo()).toHaveValue(RASCUNHO)
     expect(JSON.stringify(useLoja.getState())).toContain(NOTA)
-    expect(useTela.getState().etapa).toBe('tecnica')
   })
 })
 
@@ -720,13 +714,12 @@ describe('o perfil de cada conta', () => {
     abrirConta(conta)
     salvarNome('Lia Souza')
     act(() => anotar('nota'))
-    const { candidaturas, perfil } = useLoja.getState()
+    const { perfil } = useLoja.getState()
     simular('/v1/account', json(200, conta))
 
     abrirConta({ ...conta })
     await act(() => useSessao.getState().carregar())
 
-    expect(useLoja.getState().candidaturas).toBe(candidaturas)
     expect(useLoja.getState().perfil).toBe(perfil)
   })
 })

@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domMax, LazyMotion } from 'motion/react'
 import { useLoja } from '@/estado/loja'
-import { Lista } from '@/componentes/Lista'
 import Perfil from '@/telas/Perfil'
 
 const inicial = useLoja.getState()
@@ -19,16 +18,6 @@ beforeAll(() => {
 beforeEach(() => {
   localStorage.clear()
   useLoja.setState(inicial, true)
-})
-
-describe('loja', () => {
-  it('move de etapa e desfaz', () => {
-    const { id, etapa, historico } = inicial.candidaturas[0]
-    inicial.mover(id, 'oferta')
-    expect(useLoja.getState().candidaturas[0]).toMatchObject({ etapa: 'oferta' })
-    useLoja.getState().aviso?.desfazer?.()
-    expect(useLoja.getState().candidaturas[0]).toMatchObject({ etapa, historico })
-  })
 })
 
 describe('telas', () => {
@@ -49,9 +38,5 @@ describe('telas', () => {
     montar(<Perfil />)
     await userEvent.upload(screen.getByLabelText('Arquivo .tex'), new File(['x'], 'cv.pdf'), { applyAccept: false })
     await waitFor(() => expect(useLoja.getState().aviso?.texto).toBe('Só aceito arquivo .tex'))
-  })
-  it('a lista não desenha tudo de uma vez', () => {
-    montar(<Lista candidaturas={inicial.candidaturas} />)
-    expect(screen.queryAllByRole('listitem').length).toBeLessThan(60)
   })
 })

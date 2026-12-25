@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { expect, problema, simular, test } from './api'
 
 const EMAIL = 'lia@exemplo.com'
@@ -7,13 +7,6 @@ const SEM_SESSAO = problema(401, 'Entre para continuar.')
 
 async function temTamanho(tamanho: string, ...campos: Locator[]) {
   for (const campo of campos) await expect(campo).toHaveCSS('font-size', tamanho)
-}
-
-async function abrirFiltros(page: Page) {
-  await page.goto('/#candidaturas')
-  // O filtro de etapa só existe na visão em lista.
-  await page.getByRole('radio', { name: 'Lista' }).click()
-  return [page.getByRole('searchbox'), page.getByRole('combobox', { name: 'Etapa' }), page.getByRole('combobox', { name: 'Plataforma' })]
 }
 
 test.describe('no celular', () => {
@@ -29,8 +22,6 @@ test.describe('no celular', () => {
     ]) {
       await page.setViewportSize(tela)
 
-      await temTamanho('16px', ...(await abrirFiltros(page)))
-
       await page.goto('/#perfil')
       // Os números das linhas acompanham o texto, senão desalinham.
       await temTamanho(
@@ -41,27 +32,6 @@ test.describe('no celular', () => {
         page.locator('#curriculo-tex').locator('xpath=preceding-sibling::pre'),
       )
     }
-  })
-
-  test('em 360px, os filtros de candidaturas cabem sem cortar o texto nem criar rolagem para o lado', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 740 })
-    await simular(page, '/v1/account', { status: 200, json: conta })
-
-    const filtros = await abrirFiltros(page)
-
-    // O maior texto de cada campo (opção do filtro ou exemplo da busca) cabe entre os recuos.
-    for (const filtro of filtros) {
-      const sobra = await filtro.evaluate((campo: HTMLInputElement | HTMLSelectElement) => {
-        const estilo = getComputedStyle(campo)
-        const tela = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
-        tela.font = `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`
-        const textos = 'options' in campo ? [...campo.options].map((o) => o.text) : [campo.placeholder]
-        const maior = Math.max(...textos.map((texto) => tela.measureText(texto).width))
-        return campo.clientWidth - Number.parseFloat(estilo.paddingLeft) - Number.parseFloat(estilo.paddingRight) - maior
-      })
-      expect(sobra, await filtro.evaluate((campo) => campo.id)).toBeGreaterThanOrEqual(0)
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
 })
 
