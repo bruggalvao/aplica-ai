@@ -651,9 +651,9 @@ paths:
       operationId: listarVagas
       summary: Lista as vagas que chegaram para a pessoa
       description: |
-        Da encontrada mais nova para a mais antiga, sem as descartadas. Para ver o resto, repita o pedido com o mesmo
-        filtro e, em `depois`, o `id` da última vaga que veio. Marcar vagas no meio do caminho não pula nem repete
-        nenhuma. A descrição não vem aqui: ela sai em `GET /v1/jobs/{id}`.
+        Da encontrada mais nova para a mais antiga, sem as descartadas e sem as que já têm candidatura. Para ver o
+        resto, repita o pedido com o mesmo filtro e, em `depois`, o `id` da última vaga que veio. Marcar vagas no
+        meio do caminho não pula nem repete nenhuma. A descrição não vem aqui: ela sai em `GET /v1/jobs/{id}`.
       security:
         - sessao: []
       parameters:
@@ -803,6 +803,18 @@ paths:
           $ref: '#/components/responses/OrigemRecusada'
         '404':
           $ref: '#/components/responses/VagaNaoEncontrada'
+        '409':
+          description: A vaga já tem candidatura. Nada mudou.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Esta vaga já está em Candidaturas.
+                codigo: conflito
         '500':
           $ref: '#/components/responses/ErroInterno'
     delete:
@@ -873,6 +885,49 @@ paths:
       responses:
         '204':
           description: A vaga está sem nota.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs/{id}/application:
+    parameters:
+      - $ref: '#/components/parameters/Vaga'
+    put:
+      tags: [Vagas]
+      operationId: marcarCandidatura
+      summary: Marca que a pessoa se candidatou à vaga
+      description: |
+        Cria uma candidatura na etapa `enviada`, com uma cópia da vaga, de qualquer fonte. A vaga sai de todos os
+        filtros da lista e, se estava descartada, deixa de estar. Repetir dá a mesma resposta e não cria outra.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga está em Candidaturas.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    delete:
+      tags: [Vagas]
+      operationId: corrigirCandidatura
+      summary: Corrige a marca de candidatura
+      description: |
+        Apaga a candidatura desta vaga com as etapas, as notas e as entrevistas dela, e não dá para desfazer. A vaga
+        volta ao mesmo lugar da lista, com a favorita e a nota de antes. Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga não tem candidatura.
         '401':
           $ref: '#/components/responses/SemSessao'
         '403':
@@ -1907,7 +1962,7 @@ components:
       additionalProperties: false
       required:
         [id, cargo, empresa, fonte, modalidade, cidade, exterior, nivel, url,
-         nova, favorita, nota, encontrada_em, descricao, salario, publicada_em, descartada]
+         nova, favorita, nota, encontrada_em, descricao, salario, publicada_em, descartada, candidatura]
       properties:
         id:
           type: string
@@ -1970,6 +2025,19 @@ components:
           description: Quando a vaga foi publicada na fonte. Nula quando ela não informou.
         descartada:
           type: boolean
+        candidatura:
+          description: A candidatura da pessoa a esta vaga. Nula enquanto ela não marcou que se candidatou.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [id, etapa]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                etapa:
+                  $ref: '#/components/schemas/Etapa'
+            - type: 'null'
     ListaVagas:
       type: object
       additionalProperties: false
@@ -1988,7 +2056,7 @@ components:
           description: Há mais vagas depois da última desta resposta.
     Etapa:
       type: string
-      enum: [enviada, triagem, tecnica, final, oferta, recusada]
+      enum: [enviada, entrevista, triagem, tecnica, final, oferta, recusada]
     Plataforma:
       type: string
       enum: [LinkedIn, Gupy, Ashby, Greenhouse, Lever]
@@ -2117,6 +2185,7 @@ components:
         - peloRobo
         - arquivada
         - notas
+        - vaga
       properties:
         id:
           type: string
@@ -2128,7 +2197,11 @@ components:
           type: string
           example: Desenvolvedor Backend
         plataforma:
-          $ref: '#/components/schemas/Plataforma'
+          type: string
+          description: |
+            Uma de `Plataforma` quando a candidatura foi criada à mão. Quando veio de uma vaga, é a fonte dela, e pode
+            aparecer um site novo a qualquer momento.
+          example: LinkedIn
         etapa:
           $ref: '#/components/schemas/Etapa'
         aderencia:
@@ -2163,6 +2236,54 @@ components:
           type: boolean
         notas:
           type: string
+        vaga:
+          description: A cópia da vaga, como ela estava quando a pessoa se candidatou. Nula na candidatura criada à mão.
+          oneOf:
+            - $ref: '#/components/schemas/VagaDaCandidatura'
+            - type: 'null'
+    VagaDaCandidatura:
+      type: object
+      additionalProperties: false
+      required: [id, url, modalidade, cidade, exterior, nivel, salario, nota]
+      properties:
+        id:
+          type: [string, 'null']
+          format: uuid
+          description: O `id` em `/v1/jobs`. Nulo quando a vaga já saiu do banco.
+        url:
+          type: string
+          description: O endereço da vaga no site de origem, sempre `http` ou `https`.
+          example: https://exemplo.com/vagas/1
+        modalidade:
+          type: [string, 'null']
+          enum: [remoto, hibrido, presencial, null]
+          description: Nula quando a fonte não informou.
+        cidade:
+          type: [string, 'null']
+          description: Nula quando a fonte não informou.
+          example: São Paulo
+        exterior:
+          type: boolean
+          description: A vaga é de outro país.
+        nivel:
+          type: [string, 'null']
+          enum: [junior, pleno, senior, null]
+          description: Nulo quando a fonte não informou.
+        salario:
+          type: [string, 'null']
+          description: Como a fonte escreveu. Nulo quando ela não informou.
+          example: R$ 12.000
+        nota:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10
+          description: |
+            A nota que a pessoa dá à vaga agora, não uma cópia. Nula sem nota, ou quando a vaga já saiu do banco.
+        descricao:
+          type: string
+          description: |
+            O texto inteiro que veio da fonte, só em `GET /v1/applications/{id}`. Vazio quando ela não informou. Mostre
+            sempre como texto, nunca como código da página.
     ListaCandidaturas:
       type: object
       additionalProperties: false

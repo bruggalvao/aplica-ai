@@ -180,6 +180,10 @@ type opened struct {
 	Salary      *string `json:"salario"`
 	PublishedAt *string `json:"publicada_em"`
 	Discarded   bool    `json:"descartada"`
+	Application *struct {
+		ID    string `json:"id"`
+		Stage string `json:"etapa"`
+	} `json:"candidatura"`
 }
 
 type list struct {

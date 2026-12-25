@@ -364,6 +364,8 @@ var everyRoute = []struct{ method, mark, body string }{
 	{http.MethodDelete, "/discard", ""},
 	{http.MethodPut, "/rating", `{"nota": 8}`},
 	{http.MethodDelete, "/rating", ""},
+	{http.MethodPut, "/application", ""},
+	{http.MethodDelete, "/application", ""},
 }
 
 // marks writes down every mark in the database, with whose it is.

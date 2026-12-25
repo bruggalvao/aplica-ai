@@ -518,3 +518,80 @@ func TestJobRefusesValuesOutsideTheRules(t *testing.T) {
 	run(t, db, `UPDATE job SET url = 'HTTP://x.com', level = 'pleno', work_mode = 'remoto'`)
 	run(t, db, `UPDATE account_job SET rating = 10`)
 }
+
+// An application gains the copy of a job, and the ones that already exist stay as they are, going and coming.
+func TestApplicationJobMigrationGoesUpDownAndUpKeepingEverything(t *testing.T) {
+	provider, db := migrationsAt(t, 9)
+	accountWithData(t, db, "owner", "email, password_hash, owner", "'ana@x.com', 'hash', true")
+	accountWithData(t, db, "guest", "email, password_hash", "'bia@x.com', 'hash'")
+	run(t, db, `INSERT INTO job (external_id, source, title, company, url) VALUES ('w:1', 'Workable', 'Dev', 'Acme', 'https://x.com')`)
+	// What migration 9 already had, whatever columns come later.
+	old := func(where string) string {
+		t.Helper()
+		var all string
+		err := db.QueryRowContext(t.Context(), `SELECT
+			(SELECT string_agg(r::text, ';' ORDER BY r::text) FROM (SELECT id, account_id, idempotency_key, company, role, platform, notes,
+				archived, search_text, sent_at, updated_at FROM application `+where+`) r)
+			|| (SELECT string_agg(r::text, ';' ORDER BY r::text) FROM application_stage r WHERE application_id IN (SELECT id FROM application `+where+`))
+			|| (SELECT string_agg(r::text, ';' ORDER BY r::text) FROM interview r)
+			|| (SELECT string_agg(r::text, ';' ORDER BY r::text) FROM job r)`).Scan(&all)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	const byHand = `WHERE idempotency_key = 'k'`
+	before := old(byHand)
+	const apply = `WITH applied AS (
+			INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at, job_id, job_url)
+			SELECT account.id, 'vaga: ' || job.id, 'Acme', 'Dev', 'Workable', '', now(), now(), job.id, 'https://x.com'
+			FROM account CROSS JOIN job RETURNING id
+		) INSERT INTO application_stage SELECT id, 1, 'entrevista', now() FROM applied`
+
+	for round := range 2 {
+		if _, err := provider.UpTo(t.Context(), 10); err != nil {
+			t.Fatal(err)
+		}
+		if after := old(byHand); after != before {
+			t.Errorf("the data changed going up:\n%s\nwant:\n%s", after, before)
+		}
+		// Works in the second round too: undoing frees the jobs that were already applied to.
+		run(t, db, apply)
+		wantViolation(t, db, uniqueViolation, `INSERT INTO application (account_id, idempotency_key, company, role, platform, search_text, sent_at, updated_at, job_id)
+			SELECT account.id, 'other', 'Acme', 'Dev', 'Workable', '', now(), now(), job.id FROM account CROSS JOIN job`)
+		wantViolation(t, db, checkViolation, `UPDATE application_stage SET stage = 'outra'`)
+
+		if _, err := provider.DownTo(t.Context(), 9); err != nil {
+			t.Fatal(err)
+		}
+		if after := old(byHand); after != before {
+			t.Errorf("the data changed going down:\n%s\nwant:\n%s", after, before)
+		}
+		var kept, columns int
+		err := db.QueryRowContext(t.Context(), `SELECT (SELECT count(*) FROM application JOIN application_stage ON application_id = id
+				WHERE platform = 'Workable' AND stage = 'entrevista'),
+			(SELECT count(*) FROM information_schema.columns WHERE table_name = 'application' AND column_name LIKE 'job%')`).Scan(&kept, &columns)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := 2 * (round + 1); kept != want || columns != 0 {
+			t.Errorf("%d applications to jobs and %d new columns left, want %d and 0", kept, columns, want)
+		}
+		// The rules of before are back for whatever is written now.
+		wantViolation(t, db, checkViolation, `UPDATE application SET platform = 'Outra' `+byHand)
+		wantViolation(t, db, checkViolation, `UPDATE application_stage SET stage = 'entrevista' WHERE stage = 'enviada'`)
+	}
+
+	if _, err := provider.UpTo(t.Context(), 10); err != nil {
+		t.Fatal(err)
+	}
+	run(t, db, apply)
+	run(t, db, `DELETE FROM job`)
+	var total, linked int
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*), count(job_id) FROM application`).Scan(&total, &linked); err != nil {
+		t.Fatal(err)
+	}
+	if total != 8 || linked != 0 {
+		t.Errorf("%d applications and %d still linked after the job left, want 8 and 0", total, linked)
+	}
+}
