@@ -37,6 +37,7 @@ type Recado = keyof typeof RECADOS
 
 function Formulario({ aoAvisar }: { aoAvisar(recado: Recado): void }) {
   const senhaSalva = useSessao((s) => s.senhaSalva)
+  const contaExcluida = useSessao((s) => s.contaExcluida)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const { enviar, aviso, erros, travado, destravar } = useEnvio(TEXTOS)
@@ -58,9 +59,15 @@ function Formulario({ aoAvisar }: { aoAvisar(recado: Recado): void }) {
       {aviso ? (
         <Alerta>{aviso}</Alerta>
       ) : (
-        senhaSalva && (
-          <p role="status" className="rounded-bloco bg-status-verde-fundo p-4 text-[14px] font-medium text-texto-verde">
-            Senha nova salva. Entre com ela.
+        (senhaSalva || contaExcluida) && (
+          <p
+            role="status"
+            // Quem excluiu a conta estava num diálogo que sumiu com a tela: o foco vem para cá.
+            tabIndex={contaExcluida ? -1 : undefined}
+            ref={contaExcluida ? focar : undefined}
+            className="rounded-bloco bg-status-verde-fundo p-4 text-[14px] font-medium text-texto-verde"
+          >
+            {contaExcluida ? 'Sua conta foi excluída.' : 'Senha nova salva. Entre com ela.'}
           </p>
         )
       )}

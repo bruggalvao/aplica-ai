@@ -23,7 +23,7 @@ export async function pedir<T>(
       signal: AbortSignal.timeout(TEMPO_LIMITE),
     })
     const dados: unknown = await resposta.json().catch(() => null)
-    // Só o PUT, o DELETE e a troca de senha respondem sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
+    // Só o PUT, o DELETE, a troca de senha e a exclusão da conta respondem sem corpo. Nos outros, um sucesso que não dá para ler não vale como sucesso.
     const semCorpo = aceita204 && resposta.status === 204
     if (resposta.ok) return dados || semCorpo ? { tipo: 'ok', dados: dados as T } : { tipo: 'sem-resposta' }
     const problema = (dados ?? {}) as Problema
@@ -44,4 +44,5 @@ export async function pedir<T>(
 export const conferirConvite = (convite: string) => pedir<DadosDoConvite>('POST', '/v1/invites/check', { convite })
 export const criarConta = (convite: string, senha: string) => pedir<Conta>('POST', '/v1/accounts', { convite, senha })
 export const entrar = (email: string, senha: string) => pedir<Conta>('POST', '/v1/auth/login', { email, senha })
+export const excluirConta = (senha: string) => pedir<null>('POST', '/v1/account/delete', { senha }, true)
 export const trocarSenha = (link: string, senha: string) => pedir<null>('POST', '/v1/auth/password', { link, senha }, true)

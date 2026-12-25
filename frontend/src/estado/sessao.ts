@@ -13,11 +13,15 @@ type Sessao = {
   conta: Conta | null
   /** A senha acabou de ser trocada por um link. Fica aqui porque as outras lojas zeram com a conta; some ao entrar. */
   senhaSalva: boolean
+  /** A conta acabou de ser excluída nesta aba. Segue a regra de `senhaSalva`. */
+  contaExcluida: boolean
   carregar(): Promise<void>
   /** A conta que acabou de entrar ou de ser criada: a API já mandou o cookie. */
   definirConta(conta: Conta): void
   /** `false` quando a API não confirmou a saída. */
   sair(): Promise<boolean>
+  /** A API confirmou a exclusão, e a sessão acabou junto. */
+  sairExcluida(): void
 }
 
 // As abas do mesmo navegador dividem o cookie: quem entra ou sai avisa as outras. Navegador antigo pode não ter o canal.
@@ -29,6 +33,7 @@ export const useSessao = create<Sessao>((set, get) => ({
   situacao: 'carregando',
   conta: null,
   senhaSalva: false,
+  contaExcluida: false,
   async carregar() {
     const este = ++pedido
     set({ situacao: 'carregando' })
@@ -39,7 +44,7 @@ export const useSessao = create<Sessao>((set, get) => ({
       if (conta) {
         // A troca encerra as sessões da conta do link: quem continua dentro está em outra.
         const { senhaSalva } = get()
-        set({ situacao: 'dentro', conta, senhaSalva: false })
+        set({ situacao: 'dentro', conta, senhaSalva: false, contaExcluida: false })
         if (senhaSalva) useLoja.getState().avisar({ texto: 'Senha nova salva. Você continua em outra conta.' })
         return
       }
@@ -50,7 +55,7 @@ export const useSessao = create<Sessao>((set, get) => ({
   },
   definirConta(conta) {
     pedido++
-    set({ situacao: 'dentro', conta, senhaSalva: false })
+    set({ situacao: 'dentro', conta, senhaSalva: false, contaExcluida: false })
     canal?.postMessage(conta.id)
   },
   async sair() {
@@ -62,6 +67,12 @@ export const useSessao = create<Sessao>((set, get) => ({
       canal?.postMessage(null)
     }
     return saiu
+  },
+  sairExcluida() {
+    pedido++
+    set({ situacao: 'fora', conta: null, senhaSalva: false, contaExcluida: true })
+    apagarPerfilDoAparelho()
+    canal?.postMessage(null)
   },
 }))
 
@@ -106,6 +117,6 @@ if (canal)
     if (situacao !== 'carregando' && data === (conta?.id ?? null)) return
     useSessao.setState({ situacao: 'carregando', conta: null })
     // Entraram por outra aba: não há mais o que avisar aqui.
-    if (data) useSessao.setState({ senhaSalva: false })
+    if (data) useSessao.setState({ senhaSalva: false, contaExcluida: false })
     void carregar()
   }

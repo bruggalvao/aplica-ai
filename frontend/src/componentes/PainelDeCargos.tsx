@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { AREAS, achar, arrumarCargo, type Cargo, MAXIMO_DE_CARGOS, MAXIMO_DE_ESCRITOS, serveComoCargo, TAMANHO_DO_CARGO, type Trecho } from '@/dominio/cargos'
 import { cn } from '@/lib/cn'
+import { useTeclado } from '@/lib/teclado'
 import { MorphDialog } from './fluid/morph-dialog/MorphDialog'
 import { Botao } from './ui/Botao'
 import { Campo } from './ui/Campo'
@@ -21,28 +22,6 @@ type Props = {
   aoMudar(escolhidos: string[], escritos: string[]): void
   aoFechar(): void
   aoFechado(): void
-}
-
-/** Quanto o teclado do celular cobre da página. Ele não muda o tamanho dela, só o da área visível. */
-function useTeclado() {
-  const [altura, setAltura] = useState(0)
-  useEffect(() => {
-    const visivel = window.visualViewport
-    if (!visivel) return
-    const medir = () => {
-      // Com zoom de pinça a área visível também encolhe, e não há teclado.
-      const coberto = visivel.scale > 1 ? 0 : document.documentElement.clientHeight - visivel.height - visivel.offsetTop
-      setAltura(Math.max(0, Math.round(coberto)))
-    }
-    medir()
-    visivel.addEventListener('resize', medir)
-    visivel.addEventListener('scroll', medir)
-    return () => {
-      visivel.removeEventListener('resize', medir)
-      visivel.removeEventListener('scroll', medir)
-    }
-  }, [])
-  return altura
 }
 
 /** Escolhe cargos da lista ou escreve outro. Nada é gravado aqui: "Pronto" só fecha. */

@@ -96,6 +96,13 @@ Se um convidado esquecer a senha, o dono gera um link em **Convidados** e manda 
 
 Para tirar o acesso de alguém, o dono toca em **Bloquear** na linha da pessoa, em **Convidados** (na API, `PUT /v1/guests/{id}/block`). As sessões dela acabam na hora, e a tela **Entrar** passa a dizer que o acesso está bloqueado, só para quem acerta a senha. Os dados ficam guardados. **Desbloquear** (`DELETE` no mesmo endereço) devolve o acesso com a mesma senha. O dono não pode ser bloqueado. A busca automática de vagas ainda não existe: fica só a marca `blocked_at`, que ela vai precisar respeitar.
 
+### Excluir a conta
+
+Cada convidado exclui só a própria conta, em **Perfil** (na API, `POST /v1/account/delete`, com a senha atual em `senha`). Tudo some na hora, em uma transação: ou apaga tudo, ou não apaga nada. A vaga em si fica, porque é de todos. O mesmo e-mail só volta com um convite novo. O dono recebe 409.
+
+- **Tabela nova com dado de pessoa:** ligue à conta com `ON DELETE CASCADE` e ponha uma linha dela no teste de exclusão (`fill`, em `internal/auth/delete_account_test.go`). Sem isso, o teste falha.
+- **Cópias de segurança:** as do banco podem guardar os dados por mais algumas horas depois da exclusão. A API não apaga cópias.
+
 ### Usar as candidaturas e as entrevistas
 
 Duas regras evitam perder dados. Quem chama a API precisa seguir as duas, nas candidaturas e nas entrevistas:
@@ -149,9 +156,9 @@ Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
 ### Bloqueio por tentativas
 
-Entrar com e-mail e senha conta por e-mail, e não por IP: dez senhas erradas em 15 minutos bloqueiam aquele e-mail por 15 minutos, tenha ele conta ou não, mesmo com a senha certa. A senha certa, antes do bloqueio, zera a contagem. Essa contagem fica no banco: reiniciar a API não zera, e vale em todas as instâncias. O banco guarda um resumo (hash) do e-mail, nunca o e-mail. Ainda não há limite por IP nessa rota.
+Entrar com e-mail e senha conta por e-mail, e não por IP: dez senhas erradas em 15 minutos bloqueiam aquele e-mail por 15 minutos, tenha ele conta ou não, mesmo com a senha certa. A senha certa, antes do bloqueio, zera a contagem. Essa contagem fica no banco: reiniciar a API não zera, e vale em todas as instâncias. O banco guarda um resumo (hash) do e-mail, nunca o e-mail. Ainda não há limite por IP nessa rota. A senha pedida para excluir a conta soma na mesma contagem.
 
-Conferir convite e criar conta têm um contador próprio, por IP, somado entre as duas rotas: dez links recusados em 15 minutos bloqueiam o IP nas duas por 15 minutos, mesmo com um link que vale. Usar um link válido não zera a contagem, e quem já está logado continua usando. Essa contagem fica na memória de cada instância: reiniciar a API zera e, com mais de uma cópia rodando, cada uma conta a sua. Trocar a senha pelo link (`POST /v1/auth/password`) tem outro contador, igual e separado. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta, entrar e trocar a senha; quem passa dele recebe 429 e pode repetir o pedido em seguida.
+Conferir convite e criar conta têm um contador próprio, por IP, somado entre as duas rotas: dez links recusados em 15 minutos bloqueiam o IP nas duas por 15 minutos, mesmo com um link que vale. Usar um link válido não zera a contagem, e quem já está logado continua usando. Essa contagem fica na memória de cada instância: reiniciar a API zera e, com mais de uma cópia rodando, cada uma conta a sua. Trocar a senha pelo link (`POST /v1/auth/password`) tem outro contador, igual e separado. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta, entrar, trocar a senha e excluir a conta; quem passa dele recebe 429 e pode repetir o pedido em seguida.
 
 **Antes de publicar**, confira duas coisas:
 

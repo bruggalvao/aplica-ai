@@ -17,6 +17,8 @@ import (
 
 const emailField = "email"
 
+var missingCurrentPassword = problem.Field{Name: passwordField, Message: "Escreva a sua senha."}
+
 // The same answer for a wrong password and for an email without account, so nobody learns which emails have one.
 var errWrongCredentials = request.Refusal{
 	Status: http.StatusUnauthorized,
@@ -72,6 +74,10 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		account, err := q.LockLoginAccount(ctx, found.ID)
+		// The account was deleted after the password was checked.
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errWrongCredentials
+		}
 		if err != nil {
 			return err
 		}
@@ -118,7 +124,7 @@ func readCredentials(body request.Fields) (email, password string, wrong []probl
 	}
 	password, _ = request.Read[string](body, passwordField)
 	if password == "" {
-		wrong = append(wrong, problem.Field{Name: passwordField, Message: "Escreva a sua senha."})
+		wrong = append(wrong, missingCurrentPassword)
 	}
 	return email, password, wrong
 }
