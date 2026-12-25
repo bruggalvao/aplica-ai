@@ -2,7 +2,7 @@
 
 API em Go que guarda os dados e vai ligar o portal e o robô.
 
-Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas, as entrevistas e o perfil de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova.
+Hoje ela cria contas com e-mail e senha a partir de um convite, entra com essa senha e guarda as candidaturas, as entrevistas, o perfil e as marcas nas vagas de cada pessoa. O dono também gera, lista e cancela os convites, e gera o link para um convidado criar uma senha nova.
 
 ## Rodar
 
@@ -115,6 +115,17 @@ Para acrescentar um cargo ou um nome parecido, mude `internal/profile/roles.json
 - Para tirar um cargo da lista, não apague: ponha `"aposentado": true`. Ele some de `GET /v1/roles` e continua valendo para quem já o tinha.
 - O mesmo nome não pode estar em dois cargos. Um teste confere.
 
+### Usar as vagas e as marcas
+
+Ainda não existe busca, e nenhuma rota cria vaga: sem ela, a lista de todo mundo vem vazia. Uma vaga é guardada uma vez só, e cada pessoa vê apenas as que chegaram para ela ([ADR 0012](../adrs/0012-vaga-unica-entregue-por-pessoa.md)). Para as outras, a API responde 404, como se a vaga não existisse, e isso vale também para o dono.
+
+- **Listar:** `GET /v1/jobs?filtro=novas` traz as mais novas primeiro. Os filtros são `novas`, `todas`, `favoritas` e `com_nota`. Se `tem_mais` vier `true`, repita com `depois` e o `id` da última vaga recebida.
+- **Nova** é a vaga que a pessoa ainda não abriu. Ler não muda isso: quem chama a API avisa com `PUT /v1/jobs/{id}/seen`.
+- **Favoritar, descartar e dar nota** ficam em `/v1/jobs/{id}/favorite`, `/discard` e `/rating`: `PUT` marca e `DELETE` desfaz. Repetir dá no mesmo.
+- **Descartada** some de todos os filtros, mas ainda abre pelo `id`. Ao desfazer, ela volta com a favorita e a nota de antes.
+
+A descrição, o link e o nome do site vêm de fora. Mostre sempre como texto, nunca como código da página.
+
 ## Configuração
 
 A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvolver, e a variável do ambiente sempre vence. Nunca suba o `.env`.
@@ -160,6 +171,7 @@ Conferir convite e criar conta têm um contador próprio, por IP, somado entre a
 | `internal/database/` | Conexão, migrações e consultas do PostgreSQL |
 | `internal/emailaddress/` | Conferência do e-mail: recusa caracteres invisíveis ou parecidos |
 | `internal/interview/` | Entrevistas: marcar, remarcar, cancelar e consultar por período |
+| `internal/job/` | Vagas que chegaram para cada pessoa, com as marcas e a nota dela |
 | `internal/profile/` | O que cada pessoa procura e a lista pronta de cargos |
 | `internal/docs/` | A página do Swagger e o contrato publicado |
 | `internal/problem/` | Formato único de erro, o da RFC 9457 |
@@ -197,7 +209,7 @@ Instale o [golangci-lint v2.16.0](https://github.com/golangci/golangci-lint/rele
 | `go test -race -cover ./...` | Detecta corridas de dados e mostra a cobertura por pacote |
 | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` | Procura vulnerabilidades conhecidas |
 
-Dois testes guardam o desempenho das consultas de candidaturas e de entrevistas com 40.000 linhas: `go test -v -run 'Indexes|PeriodReads' ./internal/database/queries`. Eles falham se uma consulta voltar a ler a tabela inteira.
+Três testes guardam o desempenho das consultas de candidaturas, entrevistas e vagas com 40.000 linhas: `go test -v -run 'Indexes|PeriodReads' ./internal/database/queries`. Eles falham se uma consulta voltar a ler a tabela inteira.
 
 O GitHub roda as verificações sem alterar arquivos em todo push na `main` e em todo PR.
 

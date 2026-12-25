@@ -444,3 +444,77 @@ func TestProfileRefusesValuesOutsideTheRules(t *testing.T) {
 	}
 	run(t, db, `UPDATE profile SET roles = '{}', custom_roles = '{g}', search_hours = '{0,23}'`)
 }
+
+// Jobs get their own tables: undoing them deletes the jobs with their marks, and nothing else.
+func TestJobMigrationGoesUpDownAndUpKeepingTheAccounts(t *testing.T) {
+	provider, db := migrationsAt(t, 8)
+	accountWithData(t, db, "owner", "email, password_hash, owner", "'ana@x.com', 'hash', true")
+	accountWithData(t, db, "guest", "email, password_hash", "'bia@x.com', 'hash'")
+	before := everyRow(t, db)
+	const job = `INSERT INTO job (external_id, source, title, company, url) VALUES ('gupy:1', 'Gupy', 'Dev', 'Acme', 'https://x.com')`
+	const delivery = `INSERT INTO account_job (account_id, job_id) SELECT account.id, job.id FROM account CROSS JOIN job`
+
+	for range 2 {
+		if _, err := provider.UpTo(t.Context(), 9); err != nil {
+			t.Fatal(err)
+		}
+		run(t, db, job)
+		run(t, db, delivery)
+		if _, err := provider.DownTo(t.Context(), 8); err != nil {
+			t.Fatal(err)
+		}
+		var left bool
+		err := db.QueryRowContext(t.Context(), `SELECT to_regclass('job') IS NOT NULL OR to_regclass('account_job') IS NOT NULL`).Scan(&left)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if left {
+			t.Error("a table is still there")
+		}
+		if after := everyRow(t, db); after != before {
+			t.Errorf("the data changed:\n%s\nwant:\n%s", after, before)
+		}
+	}
+
+	if _, err := provider.UpTo(t.Context(), 9); err != nil {
+		t.Fatal(err)
+	}
+	run(t, db, job)
+	run(t, db, delivery)
+	wantViolation(t, db, uniqueViolation, job)
+	wantViolation(t, db, uniqueViolation, delivery)
+	run(t, db, `DELETE FROM account WHERE email = 'bia@x.com'`)
+	var jobs, others, total int
+	err := db.QueryRowContext(t.Context(), `SELECT (SELECT count(*) FROM job), count(*) FILTER (WHERE email = 'ana@x.com'), count(*)
+		FROM account_job JOIN account ON account.id = account_id`).Scan(&jobs, &others, &total)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if jobs != 1 || others != 1 || total != 1 {
+		t.Errorf("%d jobs, %d marks of who stayed and %d in all, want 1 of each", jobs, others, total)
+	}
+}
+
+// Jobs come from outside, and the database is the last guard on what the portal will show and open.
+func TestJobRefusesValuesOutsideTheRules(t *testing.T) {
+	_, db := migrationsAt(t, 9)
+	run(t, db, `INSERT INTO account (email, password_hash) VALUES ('ana@x.com', 'hash')`)
+	run(t, db, `INSERT INTO job (external_id, source, title, company, url) VALUES ('gupy:1', 'Gupy', 'Dev', 'Acme', 'https://x.com')`)
+	run(t, db, `INSERT INTO account_job (account_id, job_id) SELECT account.id, job.id FROM account CROSS JOIN job`)
+	for _, change := range []string{
+		`job SET url = 'javascript:alert(1)'`,
+		`job SET url = 'data:text/html,https://x.com'`,
+		`job SET url = ' https://x.com'`,
+		`job SET url = '//x.com'`,
+		`job SET url = ''`,
+		`job SET level = 'estagio'`,
+		`job SET level = ''`,
+		`job SET work_mode = 'lua'`,
+		`account_job SET rating = 0`,
+		`account_job SET rating = 11`,
+	} {
+		wantViolation(t, db, checkViolation, `UPDATE `+change)
+	}
+	run(t, db, `UPDATE job SET url = 'HTTP://x.com', level = 'pleno', work_mode = 'remoto'`)
+	run(t, db, `UPDATE account_job SET rating = 10`)
+}
