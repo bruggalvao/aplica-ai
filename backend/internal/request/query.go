@@ -36,6 +36,8 @@ func ParseQuery(w http.ResponseWriter, r *http.Request) (*Query, bool) {
 
 func (q *Query) Get(name string) string { return q.values.Get(name) }
 
+func (q *Query) Has(name string) bool { return q.values.Has(name) }
+
 // Choice is empty when the filter is absent, and wrong when it is not one of the values.
 func (q *Query) Choice(name string, values []string) string {
 	value := q.values.Get(name)

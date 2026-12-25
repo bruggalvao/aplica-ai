@@ -20,6 +20,16 @@ type Account struct {
 	EmergencyCodeUsed []byte
 }
 
+type AccountJob struct {
+	AccountID   string
+	JobID       string
+	FoundAt     time.Time
+	SeenAt      pgtype.Timestamptz
+	Favorite    bool
+	DiscardedAt pgtype.Timestamptz
+	Rating      *int16
+}
+
 type Application struct {
 	ID             string
 	AccountID      string
@@ -61,6 +71,23 @@ type Invite struct {
 	TokenHash []byte
 	CreatedAt time.Time
 	ExpiresAt time.Time
+}
+
+type Job struct {
+	ID          string
+	ExternalID  string
+	Source      string
+	Title       string
+	Company     string
+	Url         string
+	Description string
+	Level       *string
+	WorkMode    *string
+	City        *string
+	Abroad      bool
+	Salary      *string
+	PublishedAt pgtype.Timestamptz
+	CreatedAt   time.Time
 }
 
 type LoginFailure struct {

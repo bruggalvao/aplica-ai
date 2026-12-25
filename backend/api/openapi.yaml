@@ -9,6 +9,7 @@ tags:
   - name: Conta
   - name: Convidados
   - name: Perfil
+  - name: Vagas
   - name: Candidaturas
   - name: Entrevistas
   - name: Serviço
@@ -591,6 +592,242 @@ paths:
           $ref: '#/components/responses/PedidoGrande'
         '422':
           $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs:
+    get:
+      tags: [Vagas]
+      operationId: listarVagas
+      summary: Lista as vagas que chegaram para a pessoa
+      description: |
+        Da encontrada mais nova para a mais antiga, sem as descartadas. Para ver o resto, repita o pedido com o mesmo
+        filtro e, em `depois`, o `id` da última vaga que veio. Marcar vagas no meio do caminho não pula nem repete
+        nenhuma. A descrição não vem aqui: ela sai em `GET /v1/jobs/{id}`.
+      security:
+        - sessao: []
+      parameters:
+        - name: filtro
+          in: query
+          description: |
+            `novas` são as que a pessoa ainda não abriu, e `com_nota`, as que têm nota dela.
+          schema:
+            type: string
+            enum: [novas, todas, favoritas, com_nota]
+            default: todas
+        - name: limite
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: depois
+          in: query
+          description: |
+            O `id` da última vaga recebida. Continua valendo se ela foi aberta ou descartada depois. Sem ele, a lista
+            começa do início.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Uma parte da lista.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListaVagas'
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Vaga'
+    get:
+      tags: [Vagas]
+      operationId: verVaga
+      summary: Mostra uma vaga com a descrição inteira
+      description: |
+        Ler não muda nada: a vaga só deixa de ser nova com `PUT /v1/jobs/{id}/seen`. A descartada também abre, para
+        dar para desfazer.
+      security:
+        - sessao: []
+      responses:
+        '200':
+          description: A vaga e as marcas da pessoa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VagaAberta'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs/{id}/seen:
+    parameters:
+      - $ref: '#/components/parameters/Vaga'
+    put:
+      tags: [Vagas]
+      operationId: marcarVagaVista
+      summary: Marca que a pessoa abriu a vaga
+      description: |
+        A vaga deixa de ser nova, e não volta a ser. Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: Marcada como vista.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs/{id}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/Vaga'
+    put:
+      tags: [Vagas]
+      operationId: favoritarVaga
+      summary: Favorita a vaga
+      description: |
+        Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga é favorita.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    delete:
+      tags: [Vagas]
+      operationId: desfavoritarVaga
+      summary: Tira a vaga das favoritas
+      description: |
+        Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga não é favorita.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs/{id}/discard:
+    parameters:
+      - $ref: '#/components/parameters/Vaga'
+    put:
+      tags: [Vagas]
+      operationId: descartarVaga
+      summary: Descarta a vaga
+      description: |
+        Ela some de todos os filtros. A favorita e a nota ficam guardadas. Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga está descartada.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    delete:
+      tags: [Vagas]
+      operationId: desfazerDescarte
+      summary: Desfaz o descarte
+      description: |
+        A vaga volta ao mesmo lugar da lista, com a favorita e a nota de antes. Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga está na lista.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+  /v1/jobs/{id}/rating:
+    parameters:
+      - $ref: '#/components/parameters/Vaga'
+    put:
+      tags: [Vagas]
+      operationId: darNota
+      summary: Dá uma nota à vaga
+      description: |
+        Troca a nota que houver.
+      security:
+        - sessao: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nota]
+              properties:
+                nota:
+                  $ref: '#/components/schemas/Nota'
+      responses:
+        '204':
+          description: Nota guardada.
+        '400':
+          $ref: '#/components/responses/DadosInvalidos'
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
+        '413':
+          $ref: '#/components/responses/PedidoGrande'
+        '422':
+          $ref: '#/components/responses/ValidacaoFalhou'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+    delete:
+      tags: [Vagas]
+      operationId: limparNota
+      summary: Limpa a nota da vaga
+      description: |
+        Repetir dá a mesma resposta.
+      security:
+        - sessao: []
+      responses:
+        '204':
+          description: A vaga está sem nota.
+        '401':
+          $ref: '#/components/responses/SemSessao'
+        '403':
+          $ref: '#/components/responses/OrigemRecusada'
+        '404':
+          $ref: '#/components/responses/VagaNaoEncontrada'
         '500':
           $ref: '#/components/responses/ErroInterno'
   /v1/applications:
@@ -1230,6 +1467,13 @@ components:
       description: O `id` da candidatura.
       schema:
         type: string
+    Vaga:
+      name: id
+      in: path
+      required: true
+      description: O `id` da vaga.
+      schema:
+        type: string
   securitySchemes:
     sessao:
       type: apiKey
@@ -1551,6 +1795,146 @@ components:
           type: [string, 'null']
           format: date-time
           description: Quando foi salvo pela última vez. Nulo para quem nunca salvou.
+    Nota:
+      type: integer
+      minimum: 1
+      maximum: 10
+      example: 8
+    Vaga:
+      type: object
+      additionalProperties: false
+      required: [id, cargo, empresa, fonte, modalidade, cidade, exterior, nivel, url, nova, favorita, nota, encontrada_em]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cargo:
+          type: string
+          example: ML Engineer
+        empresa:
+          type: string
+          example: Acme
+        fonte:
+          type: string
+          description: O nome do site de onde a vaga veio. Pode aparecer um site novo a qualquer momento.
+          example: LinkedIn
+        modalidade:
+          type: [string, 'null']
+          enum: [remoto, hibrido, presencial, null]
+          description: Nula quando a fonte não informou.
+        cidade:
+          type: [string, 'null']
+          description: Nula quando a fonte não informou.
+          example: São Paulo
+        exterior:
+          type: boolean
+          description: A vaga é de outro país.
+        nivel:
+          type: [string, 'null']
+          enum: [junior, pleno, senior, null]
+          description: Nulo quando a fonte não informou.
+        url:
+          type: string
+          description: O endereço da vaga no site de origem, sempre `http` ou `https`.
+          example: https://exemplo.com/vagas/1
+        nova:
+          type: boolean
+          description: A pessoa ainda não abriu esta vaga. Muda com `PUT /v1/jobs/{id}/seen`.
+        favorita:
+          type: boolean
+        nota:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10
+          description: A nota que a pessoa deu. Nula sem nota.
+        encontrada_em:
+          type: string
+          format: date-time
+          description: Quando a vaga chegou para a pessoa.
+    VagaAberta:
+      type: object
+      additionalProperties: false
+      required:
+        [id, cargo, empresa, fonte, modalidade, cidade, exterior, nivel, url,
+         nova, favorita, nota, encontrada_em, descricao, salario, publicada_em, descartada]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cargo:
+          type: string
+          example: ML Engineer
+        empresa:
+          type: string
+          example: Acme
+        fonte:
+          type: string
+          description: O nome do site de onde a vaga veio. Pode aparecer um site novo a qualquer momento.
+          example: LinkedIn
+        modalidade:
+          type: [string, 'null']
+          enum: [remoto, hibrido, presencial, null]
+          description: Nula quando a fonte não informou.
+        cidade:
+          type: [string, 'null']
+          description: Nula quando a fonte não informou.
+          example: São Paulo
+        exterior:
+          type: boolean
+          description: A vaga é de outro país.
+        nivel:
+          type: [string, 'null']
+          enum: [junior, pleno, senior, null]
+          description: Nulo quando a fonte não informou.
+        url:
+          type: string
+          description: O endereço da vaga no site de origem, sempre `http` ou `https`.
+          example: https://exemplo.com/vagas/1
+        nova:
+          type: boolean
+          description: A pessoa ainda não abriu esta vaga. Muda com `PUT /v1/jobs/{id}/seen`.
+        favorita:
+          type: boolean
+        nota:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 10
+          description: A nota que a pessoa deu. Nula sem nota.
+        encontrada_em:
+          type: string
+          format: date-time
+          description: Quando a vaga chegou para a pessoa.
+        descricao:
+          type: string
+          description: |
+            O texto inteiro que veio da fonte, sem corte. Vazio quando ela não informou. Mostre sempre como texto,
+            nunca como código da página.
+        salario:
+          type: [string, 'null']
+          description: Como a fonte escreveu. Nulo quando ela não informou.
+          example: R$ 12.000
+        publicada_em:
+          type: [string, 'null']
+          format: date-time
+          description: Quando a vaga foi publicada na fonte. Nula quando ela não informou.
+        descartada:
+          type: boolean
+    ListaVagas:
+      type: object
+      additionalProperties: false
+      required: [itens, total, tem_mais]
+      properties:
+        itens:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vaga'
+        total:
+          type: integer
+          format: int64
+          description: Quantas vagas o filtro tem agora, contando as que já vieram.
+        tem_mais:
+          type: boolean
+          description: Há mais vagas depois da última desta resposta.
     Etapa:
       type: string
       enum: [enviada, triagem, tecnica, final, oferta, recusada]
@@ -1793,6 +2177,20 @@ components:
             status: 413
             detail: O pedido passa de 128 KiB.
             codigo: pedido_grande
+    VagaNaoEncontrada:
+      description: |
+        Não existe, ou não chegou para esta pessoa. A resposta é a mesma nos dois casos, e também para um `id` mal
+        escrito.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            detail: Esta vaga não existe.
+            codigo: nao_encontrado
     CandidaturaNaoEncontrada:
       description: Não existe, ou é de outra conta.
       content:
