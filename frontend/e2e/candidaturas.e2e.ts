@@ -114,7 +114,9 @@ test('"Mostrar mais" depois de mover um cartão traz todas, sem pular nem repeti
   await expect(cartoes(page, 'Me candidatei')).toHaveCount(19)
   await page.getByRole('button', { name: 'Mostrar mais' }).click()
   const certos = Array.from({ length: 25 }, (_, i) => `Cargo ${i + 1}`).filter((nome) => nome !== 'Cargo 5')
-  while ((await cartoes(page, 'Me candidatei').count()) < 24) await page.getByRole('button', { name: 'Mostrar mais' }).click()
+  // Sem a 5, a 21 subiu para a primeira página: ela vem antes das outras.
+  await expect(cartoes(page, 'Me candidatei')).toHaveText(certos.slice(0, 20))
+  await page.getByRole('button', { name: 'Mostrar mais' }).click()
   await expect(cartoes(page, 'Me candidatei')).toHaveText(certos)
   await expect(page.getByRole('button', { name: 'Mostrar mais' })).toHaveCount(0)
 })
