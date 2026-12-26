@@ -23,16 +23,22 @@ export const lerCodigo = (link: Link): string | null => {
   return nome === link ? resto.join('/') : null
 }
 
+const VAGA_ABERTA = /^#vagas\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
+
+/** O `id` de `#vagas/<id>`, ou `null` fora desse endereço. */
+const lerVagaAberta = () => VAGA_ABERTA.exec(location.hash)?.[1] ?? null
+
 /** A tela do endereço. Vazio, antigo, desconhecido ou de tela que a pessoa não vê: vira `#vagas`, sem ficar no histórico. */
 export function useRota(dono: boolean): Rota {
   const endereco = useSyncExternalStore(assinar, lerEndereco)
   const rota = ROTAS.find((r) => r === endereco.slice(1) && podeVer(r, dono)) ?? 'vagas'
   useEffect(() => {
-    if (endereco !== `#${rota}`) location.replace(`#${rota}`)
+    if (endereco !== `#${rota}` && !VAGA_ABERTA.test(endereco)) location.replace(`#${rota}`)
   }, [endereco, rota])
   return rota
 }
 export const useCodigo = (link: Link) => useSyncExternalStore(assinar, () => lerCodigo(link))
+export const useVagaAberta = () => useSyncExternalStore(assinar, lerVagaAberta)
 export const irPara = (rota: Rota) => {
   location.hash = rota
 }
