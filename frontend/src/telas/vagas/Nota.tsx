@@ -28,7 +28,7 @@ export function Nota({ vaga: { id, nota }, className }: { vaga: Pick<Vaga, 'id' 
   return (
     <fieldset className={cn('@container min-w-0', className)}>
       <legend className="text-texto-apagado texto-legenda">Sua nota, se quiser dar uma</legend>
-      <div className="mt-2.5 grid grid-cols-5 gap-1.5 @[252px]:gap-2 @[494px]:grid-cols-10 @[494px]:gap-1.5">
+      <div className="mt-2.5 grid grid-cols-5 gap-1 @[252px]:gap-2 @[494px]:grid-cols-10 @[494px]:gap-1.5">
         {NOTAS.map((n) => (
           <Numero key={n} n={n} id={id} escolhida={n === nota} />
         ))}

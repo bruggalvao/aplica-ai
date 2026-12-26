@@ -165,15 +165,25 @@ for (const largura of [360, 390]) {
 }
 
 for (const largura of [1024, 1280]) {
-  test(`em ${largura}px a nota cabe no painel, com 44px em cada número`, async ({ page }) => {
+  test(`em ${largura}px a nota e os botões cabem no painel, com 44px em cada número`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 800 })
-    await abrir(page)
+    const guardado = await abrir(page)
     for (const n of ['1', '10']) {
       const medida = await botao(page, n).boundingBox()
       expect(medida?.width).toBeGreaterThanOrEqual(44)
       expect(medida?.height).toBeGreaterThanOrEqual(44)
     }
-    expect(await aberta(page).evaluate((painel) => painel.scrollWidth - painel.clientWidth)).toBe(0)
+    const passaDaBorda = () => aberta(page).evaluate((painel) => painel.scrollWidth - painel.clientWidth)
+    expect(await passaDaBorda()).toBe(0)
+    // O botão mais comprido, e a largura que sobra com a barra de rolagem de quem usa mouse.
+    guardado.vagas.splice(1, 1, vaga(2, { descartada: true }))
+    await page.goto(`/#vagas/${idDaVaga(2)}`)
+    await expect(botao(page, 'Desfazer descarte')).toBeVisible()
+    await aberta(page).evaluate((painel) => {
+      painel.style.paddingRight = `${Number.parseFloat(getComputedStyle(painel).paddingRight) + 11}px`
+    })
+    expect(await passaDaBorda()).toBe(0)
+    expect((await botao(page, '1').boundingBox())?.width).toBeGreaterThanOrEqual(44)
   })
 }
 

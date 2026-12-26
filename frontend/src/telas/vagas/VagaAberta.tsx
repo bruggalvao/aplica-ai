@@ -38,7 +38,7 @@ function Acoes({ vaga, aoDescartar }: { vaga: VagaCompleta; aoDescartar: (clique
   const [, rodar] = useUmPorVez()
   const naLargura = 'max-lg:flex-1'
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {!vaga.candidatura &&
         (vaga.descartada ? (
           <Botao tipo="escuro" className={naLargura} onClick={() => devolver(vaga.id)}>
