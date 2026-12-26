@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { MotionGlobalConfig } from 'motion/react'
 import { App } from '@/App'
+import { useLoja } from '@/estado/loja'
 import { usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
 import { type Filtro, useVagas, type Vaga, type VagaCompleta } from '@/estado/vagas'
@@ -72,6 +73,7 @@ beforeEach(() => {
   useSessao.setState(sessaoInicial, true)
   useVagas.getState().esquecer()
   usePerfil.getState().esquecer()
+  useLoja.setState(useLoja.getInitialState(), true)
   localStorage.clear()
   sessionStorage.clear()
   api.clear()
@@ -310,6 +312,150 @@ describe('a vaga aberta', () => {
     await cartao('Cargo 1')
     expect(screen.getByText('Escolha uma vaga para ler.')).toBeInTheDocument()
     expect(pedidos('/seen')).toEqual([])
+  })
+})
+
+describe('marcar a vaga aberta', () => {
+  const botao = (nome: string) => within(aberta()).getByRole('button', { name: nome })
+  /** Cada toque em um lugar: o app ignora por meio segundo o segundo toque no mesmo ponto, e o próximo teste não pode pegar esse resto. */
+  let lugar = 0
+  const tocarEmDescartar = () => {
+    lugar += 100
+    fireEvent.click(botao('Descartar'), { detail: 1, clientX: lugar })
+  }
+  const avisado = () => useLoja.getState().aviso?.texto
+  const gravacoes = () =>
+    buscar.mock.calls
+      .filter(([, o]) => o?.method !== 'GET' && o?.method)
+      .map(([url, o]) => `${o?.method} ${String(url).split('/').at(-1)} ${o?.body ?? ''}`.trim())
+  const naLista = () => [...document.querySelectorAll('[data-vaga]')].map((a) => a.textContent)
+  /** Três vagas, com a de número `n` aberta por um clique no cartão. */
+  async function comAberta(n: number, mais: Partial<VagaCompleta> = {}) {
+    simularVagas(...[1, 2, 3].map((i) => (i === n ? vaga(i, mais) : vaga(i))))
+    for (const i of [1, 2, 3]) {
+      simularAberta(i, i === n ? mais : {})
+      for (const metodo of ['PUT', 'DELETE']) for (const rota of ['favorite', 'discard', 'rating']) simular(`${metodo} /v1/jobs/${idDe(i)}/${rota}`, json(204))
+    }
+    abrir()
+    await userEvent.click(await screen.findByRole('link', { name: `Cargo ${n}` }))
+    await screen.findByText(`Descrição ${n}`)
+  }
+  /** A largura do celular. */
+  const noCelular = () =>
+    vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((media) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
+
+  it('a marca aparece no botão e na nota, e a etiqueta só no cartão', async () => {
+    await comAberta(1, { favorita: true, nota: 8 })
+    expect(botao('Favoritar')).toHaveAttribute('aria-pressed', 'true')
+    expect(botao('8')).toHaveAttribute('aria-pressed', 'true')
+    expect(within(aberta()).getAllByRole('button', { pressed: true })).toHaveLength(2)
+    expect(within(aberta()).getByText('Sua nota é 8. Toque de novo no 8 para limpar.')).toBeInTheDocument()
+    expect(within(aberta()).queryByText('Favorita')).toBeNull()
+    expect(within(aberta()).queryByText('Sua nota 8')).toBeNull()
+    const doCartao = await cartao('Cargo 1')
+    expect(etiquetas(doCartao)).toEqual(expect.arrayContaining(['Favorita', 'Sua nota 8']))
+    expect(within(doCartao).queryByRole('button')).toBeNull()
+  })
+  it('toque duplo em Favoritar ou no mesmo número é um só; trocar rápido de número vale', async () => {
+    await comAberta(1)
+    fireEvent.click(botao('Favoritar'))
+    fireEvent.click(botao('Favoritar'))
+    fireEvent.click(botao('7'))
+    fireEvent.click(botao('8'))
+    fireEvent.click(botao('8'))
+    await waitFor(() => expect(gravacoes()).toEqual(['PUT favorite', 'PUT rating {"nota":7}', 'PUT rating {"nota":8}']))
+    expect(botao('Favoritar')).toHaveAttribute('aria-pressed', 'true')
+    expect(botao('8')).toHaveAttribute('aria-pressed', 'true')
+  })
+  it('tocar de novo na nota limpa', async () => {
+    await comAberta(1, { nota: 8 })
+    await userEvent.click(botao('8'))
+    expect(within(aberta()).queryByText(/^Sua nota é/)).toBeNull()
+    expect(within(aberta()).getByRole('group', { name: 'Sua nota, se quiser dar uma' })).toBeInTheDocument()
+    await waitFor(() => expect(gravacoes()).toEqual(['DELETE rating']))
+  })
+  it('no computador, descartar abre a próxima sem criar histórico, e o toque duplo não descarta as duas', async () => {
+    await comAberta(1)
+    const antes = history.length
+    fireEvent.click(botao('Descartar'), { detail: 1, clientX: 300, clientY: 500 })
+    await screen.findByText('Descrição 2')
+    fireEvent.click(botao('Descartar'), { detail: 2, clientX: 302, clientY: 500 })
+    await waitFor(() => expect(avisado()).toBe('Vaga descartada'))
+    expect(location.hash).toBe(`#vagas/${idDe(2)}`)
+    expect(history.length).toBe(antes)
+    expect(naLista()).toEqual(['Cargo 2', 'Cargo 3'])
+    expect(gravacoes()).toEqual(['PUT discard'])
+    expect(within(aberta()).getByRole('heading', { name: 'Cargo 2' })).toHaveFocus()
+  })
+  it('desfazer devolve o cartão ao lugar, com o foco nele, e não troca a vaga aberta', async () => {
+    await comAberta(1)
+    tocarEmDescartar()
+    await screen.findByText('Descrição 2')
+    // O popover do aviso fica escondido no jsdom.
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer', hidden: true }))
+    expect(naLista()).toEqual(['Cargo 1', 'Cargo 2', 'Cargo 3'])
+    expect(screen.getByRole('link', { name: 'Cargo 1' })).toHaveFocus()
+    expect(location.hash).toBe(`#vagas/${idDe(2)}`)
+    await waitFor(() => expect(gravacoes()).toEqual(['PUT discard', 'DELETE discard']))
+  })
+  it('no computador, descartar a última fecha a vaga e põe o foco no último cartão', async () => {
+    await comAberta(3)
+    tocarEmDescartar()
+    await waitFor(() => expect(location.hash).toBe('#vagas'))
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Cargo 2' })).toHaveFocus())
+    await waitFor(() => expect(avisado()).toBe('Vaga descartada'))
+  })
+  it('no celular, descartar volta à lista, com o foco no cartão seguinte', async () => {
+    noCelular()
+    const voltar = vi.spyOn(history, 'back')
+    await comAberta(1)
+    tocarEmDescartar()
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Cargo 2' })).toHaveFocus())
+    expect(voltar).toHaveBeenCalledTimes(1)
+    expect(location.hash).toBe('#vagas')
+    await waitFor(() => expect(avisado()).toBe('Vaga descartada'))
+  })
+  it('sem internet, descartar não sai da vaga', async () => {
+    await comAberta(1)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    tocarEmDescartar()
+    expect(avisado()).toBe('Você está sem internet. Nada mudou.')
+    expect(location.hash).toBe(`#vagas/${idDe(1)}`)
+    expect(naLista()).toHaveLength(3)
+    expect(gravacoes()).toEqual([])
+  })
+  it('descartar a única vaga mostra a lista vazia', async () => {
+    simularVagas(vaga(1))
+    simularAberta(1)
+    simular(`PUT /v1/jobs/${idDe(1)}/discard`, json(204))
+    abrir()
+    await userEvent.click(await screen.findByRole('link', { name: 'Cargo 1' }))
+    await screen.findByText('Descrição 1')
+    tocarEmDescartar()
+    expect(await screen.findByRole('heading', { name: 'Ainda não há vagas.' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rever meu perfil' })).toHaveFocus())
+  })
+  it('a descartada aberta pelo endereço oferece desfazer o descarte', async () => {
+    simularVagas(vaga(1))
+    simularAberta(9, { descartada: true })
+    simular(`DELETE /v1/jobs/${idDe(9)}/discard`, json(204))
+    abrir(`/#vagas/${idDe(9)}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer descarte' }))
+    expect(botao('Descartar')).toBeInTheDocument()
+    await waitFor(() => expect(pedidos('/discard')).toEqual([`DELETE /v1/jobs/${idDe(9)}/discard`]))
+  })
+  it('a que já é candidatura não se descarta', async () => {
+    await comAberta(1, { candidatura: {} })
+    expect(botao('Favoritar')).toBeInTheDocument()
+    expect(within(aberta()).queryByRole('button', { name: /[Dd]escart/ })).toBeNull()
+  })
+  it('Favoritas vazia ensina a favoritar', async () => {
+    simularVagas(vaga(1))
+    abrir()
+    await userEvent.click(await screen.findByRole('radio', { name: /^Favoritas/ }))
+    expect((await screen.findByText(/^Abra uma vaga e/)).textContent).toBe('Abra uma vaga e toqueclique em Favoritar.')
   })
 })
 

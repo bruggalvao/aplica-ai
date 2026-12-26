@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 /** Dois toques com menos que isto entre eles, em milissegundos, são um toque duplo. */
-const TOQUE_DUPLO = 500
+export const TOQUE_DUPLO = 500
 
 /** Um pedido por vez. O segundo toque de um toque duplo é ignorado, mesmo que a resposta chegue antes dele. */
 export function useUmPorVez() {
