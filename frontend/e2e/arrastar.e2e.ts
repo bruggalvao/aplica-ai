@@ -238,6 +238,18 @@ test.describe('no celular', () => {
     await expect(oCartao(page, 3).locator('article')).toContainText('Favorita')
   })
 
+  test('o cartão que está saindo não aceita mais toque nem foco', async ({ page }) => {
+    await abrirLista(page)
+    const travou = oCartao(page, 2).evaluate(
+      (li) =>
+        new Promise<boolean>((pronto) => {
+          new MutationObserver(() => pronto((li as HTMLElement).inert && li.isConnected)).observe(li, { attributeFilter: ['inert'] })
+        }),
+    )
+    await arrastar(page, 2, { dx: -150 })
+    expect(await travou).toBe(true)
+  })
+
   test('se a API recusar, mesmo com o cartão ainda saindo, ele volta inteiro e a pessoa é avisada', async ({ page }) => {
     await abrirLista(page)
     const antes = await oCartao(page, 2).boundingBox()
@@ -258,6 +270,10 @@ test.describe('no celular', () => {
   test('sem internet o cartão volta, e a pessoa é avisada', async ({ page, context }) => {
     const guardado = await abrirLista(page)
     await context.setOffline(true)
+    // Já é favorita: não havia nada a salvar, e não há o que avisar.
+    await arrastar(page, 3, { dx: 150 })
+    await noLugar(page, 3)
+    await expect(aviso(page)).not.toContainText('sem internet')
     for (const dx of [-150, 150]) {
       await arrastar(page, 2, { dx })
       await expect(aviso(page)).toContainText('Você está sem internet. Nada mudou.')
@@ -395,6 +411,8 @@ test.describe('tutorial', () => {
       })
 
     test('toque duplo em "Entendi" não abre a vaga que está embaixo', async ({ page }) => {
+      // Sem animação a janela some na hora, e o segundo toque chega à lista.
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await abrir(page)
       await expect(entendi(page)).toBeVisible()
       await passarDoToqueDuplo(page)

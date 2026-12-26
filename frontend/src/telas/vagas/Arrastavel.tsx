@@ -8,8 +8,6 @@ import { ARRASTOU, decidirGesto, longeDaBorda } from '@/lib/gesto'
 import { useTelaLarga } from '@/lib/tela'
 import { Coracao } from './Marcas'
 
-/** O dedo que ficou parado este tempo antes de soltar, em milissegundos, já não está num gesto rápido. */
-const PAROU = 100
 const FAIXA = 'absolute inset-0 flex items-center px-[26px] text-[13px] font-semibold'
 const ROTULO = 'grid justify-items-center gap-1.5'
 
@@ -34,7 +32,7 @@ export function Arrastavel({ vaga, aoDevolver, children }: Props) {
   const esquerda = useTransform(x, (valor) => (valor < 0 ? 'visible' : 'hidden'))
 
   /** O dedo que está no cartão. */
-  const dedo = useRef({ id: -1, inicio: 0, mexeuEm: 0 })
+  const dedo = useRef({ id: -1, inicio: 0 })
   const eixo = useRef<'x' | 'y'>(undefined)
   const barrarClique = useRef(false)
   /** Quem saiu pelo gesto desliza; os outros somem na hora. */
@@ -57,13 +55,12 @@ export function Arrastavel({ vaga, aoDevolver, children }: Props) {
     barrarClique.current = false
     dedo.current.id = -1
     if (!celular || evento.pointerType !== 'touch' || !longeDaBorda(evento.clientX, innerWidth)) return
-    dedo.current = { id: evento.pointerId, inicio: evento.clientX, mexeuEm: evento.timeStamp }
+    dedo.current = { id: evento.pointerId, inicio: evento.clientX }
     eixo.current = undefined
     controles.start(evento)
   }
-  function aoMexer({ pointerId, clientX, timeStamp }: PointerEvent) {
+  function aoMexer({ pointerId, clientX }: PointerEvent) {
     if (pointerId !== dedo.current.id) return
-    dedo.current.mexeuEm = timeStamp
     // Antes disso é um toque de quem tem a mão trêmula, e ele abre a vaga.
     if (Math.abs(clientX - dedo.current.inicio) >= ARRASTOU) barrarClique.current = true
   }
@@ -75,13 +72,13 @@ export function Arrastavel({ vaga, aoDevolver, children }: Props) {
     clique.stopPropagation()
   }
   /** Grava agora, e não depois da animação: até lá a tela ou a conta podem ter mudado. */
-  function aoSoltar(evento: Event, deslocamento: number, velocidade: number) {
+  function aoSoltar({ type }: Event, deslocamento: number, velocidade: number) {
     if (!naTela.current) return
     const gesto = decidirGesto({
       deslocamento,
-      velocidade: evento.timeStamp - dedo.current.mexeuEm > PAROU ? 0 : velocidade,
+      velocidade,
       // `pointercancel` é o navegador rolando a tela, e na vertical o cartão nem saiu do lugar.
-      cancelado: evento.type !== 'pointerup' || eixo.current !== 'x',
+      cancelado: type !== 'pointerup' || eixo.current !== 'x',
     })
     if (gesto === 'favoritar' && !vaga.favorita) favoritar(vaga.id, true)
     if (gesto === 'descartar') saiuPeloGesto.current = descartar(vaga.id, { aoDesfazer: () => aoDevolver(vaga.id) })
@@ -98,7 +95,6 @@ export function Arrastavel({ vaga, aoDevolver, children }: Props) {
         // O espaço entre os cartões, de 8 px, fecha junto.
         fora: () => (saiuPeloGesto.current ? { height: 0, marginBottom: -8, transition: saida } : {}),
       }}
-      inert={!naLista}
       className="relative overflow-hidden rounded-bloco"
       onPointerDownCapture={aoEncostar}
       onPointerMoveCapture={aoMexer}
