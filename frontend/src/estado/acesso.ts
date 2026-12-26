@@ -11,7 +11,7 @@ type Problema = { detail?: string; codigo?: string; campos?: CampoRecusado[] }
 
 /** O código do link e a senha vão sempre no corpo, nunca no endereço. */
 export async function pedir<T>(
-  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   endereco: string,
   corpo?: object,
   aceita204 = metodo === 'PUT' || metodo === 'DELETE',

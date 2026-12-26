@@ -23,22 +23,28 @@ export const lerCodigo = (link: Link): string | null => {
   return nome === link ? resto.join('/') : null
 }
 
-const VAGA_ABERTA = /^#vagas\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
+/** As telas em que se abre uma vaga: `#vagas/<id da vaga>` e `#candidaturas/<id da candidatura>`. */
+type ComVaga = 'vagas' | 'candidaturas'
+const VAGA_ABERTA = /^#(vagas|candidaturas)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/
 
-/** O `id` de `#vagas/<id>`, ou `null` fora desse endereço. */
-const lerVagaAberta = () => VAGA_ABERTA.exec(location.hash)?.[1] ?? null
+/** O `id` do endereço de uma vaga aberta, ou `null` fora dele. Com `tela`, só vale o dela. */
+const lerVagaAberta = (tela?: ComVaga) => {
+  const [, de, id] = VAGA_ABERTA.exec(location.hash) ?? []
+  return id && (!tela || tela === de) ? id : null
+}
 
-/** A tela do endereço. Vazio, antigo, desconhecido ou de tela que a pessoa não vê: vira `#vagas`, sem ficar no histórico. */
+/** A tela do endereço. Vazio, antigo, desconhecido ou de tela que a pessoa não vê: vira `#vagas` (ou `#candidaturas`, se for de lá), sem ficar no histórico. */
 export function useRota(dono: boolean): Rota {
   const endereco = useSyncExternalStore(assinar, lerEndereco)
-  const rota = ROTAS.find((r) => r === endereco.slice(1) && podeVer(r, dono)) ?? 'vagas'
+  const nome = endereco.startsWith('#candidaturas/') ? 'candidaturas' : endereco.slice(1)
+  const rota = ROTAS.find((r) => r === nome && podeVer(r, dono)) ?? 'vagas'
   useEffect(() => {
     if (endereco !== `#${rota}` && !VAGA_ABERTA.test(endereco)) location.replace(`#${rota}`)
   }, [endereco, rota])
   return rota
 }
 export const useCodigo = (link: Link) => useSyncExternalStore(assinar, () => lerCodigo(link))
-export const useVagaAberta = () => useSyncExternalStore(assinar, lerVagaAberta)
+export const useVagaAberta = (tela?: ComVaga) => useSyncExternalStore(assinar, () => lerVagaAberta(tela))
 export const irPara = (rota: Rota) => {
   location.hash = rota
 }

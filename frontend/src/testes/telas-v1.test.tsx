@@ -1,11 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '@/App'
+import { useCandidaturas } from '@/estado/candidaturas'
 import { useConvidados } from '@/estado/convidados'
 import { usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
 import { useVagas } from '@/estado/vagas'
 import { CARGOS, NUNCA_SALVO } from './dados-de-perfil'
+import { SEM_CANDIDATURAS } from './dados-de-candidaturas'
 import { SEM_VAGAS } from './dados-de-vagas'
 
 // As telas da v1 (specs/002-app-instalavel.md, critérios 1 a 4): o app só mostra o que já faz.
@@ -69,7 +71,8 @@ beforeEach(() => {
   api.clear()
   api.set('/v1/roles', json(200, { cargos: CARGOS }))
   api.set('/v1/profile', json(200, NUNCA_SALVO))
-  for (const [endereco, vazia] of SEM_VAGAS) api.set(endereco, json(200, vazia))
+  useCandidaturas.getState().esquecer()
+  for (const [endereco, vazia] of [...SEM_VAGAS, ...SEM_CANDIDATURAS]) api.set(endereco, json(200, vazia))
   semSimulacao.length = 0
   localStorage.clear()
   buscar.mockReset()

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, simular, simularPerfil, simularVagas, test } from './api'
+import { expect, simular, simularCandidaturas, simularPerfil, simularVagas, test } from './api'
 
 // Dono: é quem vê todas as telas, inclusive Convidados.
 const dono = {
@@ -19,6 +19,7 @@ async function entrar(page: Page) {
   })
   await simularPerfil(page)
   await simularVagas(page)
+  await simularCandidaturas(page)
   await page.goto('/')
   // A tela de entrada aparece antes da conta chegar: só o app tem o topo.
   await expect(page.locator('header')).toBeVisible()

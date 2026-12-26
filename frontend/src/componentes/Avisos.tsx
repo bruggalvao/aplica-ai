@@ -11,7 +11,8 @@ export function Avisos() {
   const aviso = useLoja((s) => s.aviso)
   const numero = useLoja((s) => s.numero)
   const avisar = useLoja((s) => s.avisar)
-  const vagaAberta = useVagaAberta() !== null
+  // Só em Vagas há botões fixos embaixo.
+  const vagaAberta = useVagaAberta('vagas') !== null
   const camada = useRef<HTMLDivElement>(null)
   const comDesfazer = aviso?.desfazer ? aviso : null
 

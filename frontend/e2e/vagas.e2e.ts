@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, idDaVaga, simular, simularVagas, test, vaga } from './api'
+import { expect, idDaVaga, simular, simularCandidaturas, simularVagas, test, vaga } from './api'
 
 const conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026-12-22T00:00:00Z' }
 const COMPRIDA = 'Desenvolvimento'.repeat(20)
@@ -37,6 +37,7 @@ const invadido = (page: Page) => page.evaluate(() => 'invadido' in window)
 async function abrir(page: Page, endereco = '/#vagas', vagas = VAGAS) {
   await simular(page, '/v1/account', { status: 200, json: conta })
   const guardado = await simularVagas(page, vagas)
+  await simularCandidaturas(page)
   await page.goto(endereco)
   return guardado
 }
