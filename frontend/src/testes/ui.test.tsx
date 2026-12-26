@@ -75,11 +75,13 @@ describe('componentes do Design System', () => {
       ['{ArrowLeft}', 'Semana'],
       ['{ArrowUp}', 'Dia'],
       ['{ArrowDown}', 'Semana'],
+      ['{ArrowRight}', 'Dia'],
     ] as const) {
       await userEvent.keyboard(tecla)
       expect(screen.getByRole('radio', { name: nome })).toHaveFocus()
       expect(screen.getByRole('radio', { name: nome })).toBeChecked()
     }
+    // A outra opção fica depois desta, e o Tab passa por cima dela.
     await userEvent.tab()
     expect(document.body).toHaveFocus()
   })

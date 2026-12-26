@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MotionGlobalConfig } from 'motion/react'
 import { App } from '@/App'
@@ -332,10 +332,24 @@ describe('endereço da vaga', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Cargo 2' }))
     await screen.findByText('Descrição 2')
     // Toque duplo: o endereço demora a mudar, e o segundo não pode sair do app.
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Voltar para Vagas' }))
+    const botao = screen.getByRole('button', { name: 'Voltar para Vagas' })
+    fireEvent.click(botao)
+    fireEvent.click(botao)
     await waitFor(() => expect(location.hash).toBe('#vagas'))
     expect(voltar).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.getByRole('link', { name: 'Cargo 2' })).toHaveFocus())
+  })
+  it('depois de passar de uma vaga para outra, Voltar leva à lista, e não à vaga anterior', async () => {
+    simularVagas(vaga(1), vaga(2))
+    simularAberta(1)
+    simularAberta(2)
+    abrir()
+    await userEvent.click(await screen.findByRole('link', { name: 'Cargo 1' }))
+    await screen.findByText('Descrição 1')
+    await userEvent.click(screen.getByRole('link', { name: 'Cargo 2' }))
+    await screen.findByText('Descrição 2')
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para Vagas' }))
+    await waitFor(() => expect(location.hash).toBe('#vagas'))
   })
   it('Voltar de quem entrou direto pelo endereço não mexe no histórico', async () => {
     simularVagas(vaga(1))
