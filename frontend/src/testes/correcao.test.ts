@@ -114,6 +114,13 @@ describe('marcar que se candidatou', () => {
     expect(await marcando).toBe(texto)
     expect(naTela()).toHaveLength(ficam)
   })
+  it('a sessão acabou: quem avisa é a sessão', async () => {
+    await comLista()
+    const marcando = marcarCandidatura(idDe(1))
+    await responder(MARCAR, 401, {})
+    expect(await marcando).toBeUndefined()
+    expect(naTela()).toHaveLength(3)
+  })
   it('sem internet, nenhum pedido sai', async () => {
     await comLista()
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
@@ -173,6 +180,16 @@ describe('corrigir a marca, pela candidatura aberta', () => {
     return { corrigindo, aoApagar }
   }
 
+  /** Toca em "Apagar candidatura": a janela pode ter ficado aberta por minutos, então lê de novo antes de apagar. */
+  async function confirmar(lida: Candidatura, entrevistas: object[] = []) {
+    const apagando = pergunta()?.apagar()
+    expect(apagou()).toEqual([])
+    await responder(VER, 200, lida)
+    expect(apagou()).toEqual([])
+    await responder(ENTREVISTAS, 200, entrevistas)
+    return apagando && { espera: apagando }
+  }
+
   it('sem nada a perder, apaga direto: a vaga volta para Vagas e a candidatura sai', async () => {
     await comGrupos([recem(), candidatura(2)])
     const { corrigindo, aoApagar } = await conferir(recem())
@@ -216,10 +233,10 @@ describe('corrigir a marca, pela candidatura aberta', () => {
       expect(aoApagar).not.toHaveBeenCalled()
       expect(aviso()).toBeNull()
 
-      const apagando = pergunta()?.apagar()
+      const apagando = await confirmar(lida, entrevistas)
       expect(apagou()).toEqual([APAGAR])
       await responder(APAGAR, 204)
-      expect(await apagando).toBeNull()
+      expect(await apagando?.espera).toBeNull()
       // Quem conclui é a janela, depois de fechar: antes disso o foco não sai dela.
       expect(aoApagar).not.toHaveBeenCalled()
       pergunta()?.concluir()
@@ -305,6 +322,69 @@ describe('corrigir a marca, pela candidatura aberta', () => {
     }
     expect(pergunta()).toBeNull()
     expect(apagou()).toEqual([])
+  })
+  it('mudou com a janela aberta: mostra o que some agora, e só apaga se a pessoa confirmar de novo', async () => {
+    await conferir(emEntrevista(1, daVaga1))
+    const mudou = emEntrevista(1, { ...daVaga1, notas: 'Escrita no outro aparelho' })
+    const primeira = await confirmar(mudou)
+    expect(await primeira?.espera).toBe('Esta candidatura mudou. Confira a lista de novo.')
+    expect(pergunta()?.itens).toEqual(['A marca de entrevista', 'Suas anotações'])
+    expect(apagou()).toEqual([])
+    const segunda = await confirmar(mudou)
+    expect(apagou()).toEqual([APAGAR])
+    await responder(APAGAR, 204)
+    expect(await segunda?.espera).toBeNull()
+  })
+  it.each([
+    ['falha', () => responder(ENTREVISTAS, 500, {})],
+    ['não responde', () => semResposta(ENTREVISTAS)],
+  ])('se a leitura da confirmação %s, nada é apagado', async (_, ler) => {
+    await conferir(emEntrevista(1, daVaga1))
+    const apagando = pergunta()?.apagar()
+    await responder(VER, 200, emEntrevista(1, daVaga1))
+    await ler()
+    expect(await apagando).toBe('Não deu para conferir esta candidatura. Nada mudou.')
+    expect(apagou()).toEqual([])
+  })
+  it.each([
+    ['204', () => responder(APAGAR, 204)],
+    ['sem resposta', () => semResposta(APAGAR)],
+  ])('a conta trocou com o DELETE no ar (%s): quem entrou não vê nada disso', async (_, chegar) => {
+    await comGrupos([], [emEntrevista(1, daVaga1)])
+    const { aoApagar } = await conferir(emEntrevista(1, daVaga1))
+    const apagando = await confirmar(emEntrevista(1, daVaga1))
+    useSessao.setState({ conta: { ...modelo, id: 'bia' } })
+    feitos.length = 0
+    await chegar()
+    expect(await apagando?.espera).toBeUndefined()
+    expect(feitos).toEqual([])
+    expect(aviso()).toBeNull()
+    expect(pergunta()).toBeNull()
+    expect(aoApagar).not.toHaveBeenCalled()
+  })
+  it('com a vaga ainda na memória de Vagas, os números também são pedidos de novo', async () => {
+    await comLista()
+    await conferir(recem())
+    await responder(APAGAR, 204)
+    expect(feitos.filter((p) => p.startsWith(LISTA))).toHaveLength(4)
+  })
+  it.each([
+    ['ao conferir', () => responder(VER, 401, {})],
+    [
+      'ao apagar',
+      async () => {
+        await responder(VER, 200, recem())
+        await responder(ENTREVISTAS, 200, [])
+        await responder(APAGAR, 401, {})
+      },
+    ],
+  ])('a sessão acabou %s: quem avisa é a sessão', async (quando, chegar) => {
+    const corrigindo = corrigirMarca({ candidatura: idCand(1) })
+    await chegar()
+    if (quando === 'ao conferir') await responder(ENTREVISTAS, 401, {})
+    expect(await corrigindo).toBeUndefined()
+    expect(pergunta()).toBeNull()
+    expect(aviso()).toBeNull()
   })
   it('a que avançou em outro aparelho também fica certa na tela', async () => {
     await comGrupos([recem()])

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MotionGlobalConfig } from 'motion/react'
 import { App } from '@/App'
+import { Pergunta } from '@/componentes/Pergunta'
 import { type Candidatura, useCandidaturas } from '@/estado/candidaturas'
 import { useLoja } from '@/estado/loja'
 import { usePergunta } from '@/estado/pergunta'
@@ -20,6 +21,7 @@ let gravacoes: string[] = []
 /** Pedidos que falham com este status (0 é sem resposta), ou que esperam o teste soltar. */
 const falhas = new Map<string, number>()
 let segurar: Promise<void> | null = null
+let segurarEntrevistas: Promise<void> | null = null
 
 const numero = (id = '') => Number(id.slice(-12))
 const responder = (status: number, corpo?: unknown) => new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -31,6 +33,7 @@ const buscar = vi.fn(async (url: string, opcoes?: RequestInit) => {
     gravacoes.push(`${metodo} ${resto} ${numero(id)}`)
     if (segurar) await segurar
   }
+  if (resto === 'interviews' && segurarEntrevistas) await segurarEntrevistas
   const falha = falhas.get(`${metodo} ${resto ?? grupo}`)
   if (falha === 0) throw new TypeError('rede')
   if (falha) return responder(falha, {})
@@ -124,6 +127,7 @@ beforeEach(() => {
   gravacoes = []
   falhas.clear()
   segurar = null
+  segurarEntrevistas = null
   vi.stubGlobal('fetch', buscar)
 })
 afterEach(() => {
@@ -255,6 +259,20 @@ describe('a pergunta "Você se candidatou?"', () => {
     act(() => useSessao.setState({ conta: { ...ana, id: '2' } }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+})
+
+it('a janela que já está fechando não aceita mais resposta', async () => {
+  // Sem "reduzir movimento", ela leva um tempo para sair da tela.
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList)
+  const aoConfirmar = vi.fn(async () => null)
+  render(
+    <Pergunta titulo="Certeza?" texto="" sim={{ nome: 'Sim', fazendo: '...', tipo: 'primario' }} nao="Não" aoConfirmar={aoConfirmar} aoFechar={() => {}} />,
+  )
+  await passarDoToqueDuplo()
+  clicar(screen.getByRole('button', { name: 'Não' }))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  clicar(screen.getByRole('button', { name: 'Sim' }))
+  expect(aoConfirmar).not.toHaveBeenCalled()
 })
 
 describe('"Me candidatei" na vaga aberta', () => {
@@ -442,6 +460,28 @@ describe('corrigir na candidatura aberta', () => {
     await semDialogo()
     expect(aviso()?.texto).toBe('A vaga voltou para Vagas')
     expect(candidaturas.map((c) => c.cargo)).toEqual(['Cargo 2'])
+  })
+  it('mudou em outro aparelho com a janela aberta: a lista cresce, e o toque seguinte logo depois não confirma', async () => {
+    const tela = await abrirCandidatura(emEntrevistaDaVaga(1))
+    clicar(tela.getByRole('button', NAO))
+    const janela = within(await confirmacao())
+    await passarDoToqueDuplo()
+    entrevistas = [{}]
+    let soltar = () => {}
+    segurarEntrevistas = new Promise((pronto) => (soltar = pronto))
+    clicar(janela.getByRole('button', { name: 'Apagar candidatura' }))
+    // A conferência demora mais que um toque duplo.
+    await passarDoToqueDuplo()
+    await act(async () => soltar())
+    expect(await janela.findByRole('alert')).toHaveTextContent('Esta candidatura mudou. Confira a lista de novo.')
+    expect(janela.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A marca de entrevista', '1 entrevista marcada'])
+    clicar(janela.getByRole('button', { name: 'Apagar candidatura' }))
+    await act(async () => {})
+    expect(gravacoes).toEqual([])
+    await passarDoToqueDuplo()
+    clicar(janela.getByRole('button', { name: 'Apagar candidatura' }))
+    await semDialogo()
+    expect(gravacoes).toEqual(['DELETE application 1'])
   })
   it('se não der para conferir, diz ali mesmo e não apaga', async () => {
     const tela = await abrirCandidatura(emEntrevistaDaVaga(1))

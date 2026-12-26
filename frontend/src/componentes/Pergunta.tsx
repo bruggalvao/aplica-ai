@@ -36,12 +36,16 @@ export function Pergunta({ titulo, texto, children, sim, nao, de, aoConfirmar, a
   }
   function confirmar(clique: MouseEvent) {
     // A janela pode aparecer embaixo do dedo: o segundo toque de quem a abriu não é uma resposta.
-    if (performance.now() - desde.current < TOQUE_DUPLO) return
+    if (!aberta || performance.now() - desde.current < TOQUE_DUPLO) return
     engolirSegundoToque(clique)
     void rodar(async () => {
       setFalha(null)
       const erro = await aoConfirmar()
-      if (erro) return setFalha(erro)
+      if (erro) {
+        // O que está escrito mudou: outro toque só vale depois de dar tempo de ler.
+        desde.current = performance.now()
+        return setFalha(erro)
+      }
       if (erro === undefined) return
       resposta.current = { confirmou: true, porTeclado: clique.detail === 0 }
       setAberta(false)
@@ -60,7 +64,7 @@ export function Pergunta({ titulo, texto, children, sim, nao, de, aoConfirmar, a
       describedBy={`${id}-texto`}
       className="-mb-4 w-[calc(100%+32px)]! self-end rounded-[28px]! rounded-b-none! bg-superficie-cartao! lg:mb-0 lg:w-[460px]! lg:self-center lg:rounded-[32px]!"
     >
-      <div className="grid gap-5 px-5 pt-8 pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9">
+      <div className="grid gap-5 px-5 pt-8 [&_:focus-visible]:outline-foco pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9">
         <div>
           <h2 id={`${id}-titulo`} className="font-titulo text-[30px] leading-[1.15] font-medium tracking-[-0.6px] text-texto-principal">
             {titulo}

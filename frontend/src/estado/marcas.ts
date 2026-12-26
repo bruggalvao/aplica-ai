@@ -2,7 +2,7 @@ import { pedir } from './acesso'
 import { aguardar as aguardarCandidaturas } from './candidaturas'
 import { corrigirMarca } from './correcao'
 import { type Aviso, useLoja } from './loja'
-import { comAMesmaConta, useSessao } from './sessao'
+import { comAMesmaConta, comASessao, useSessao } from './sessao'
 import { aguardar, type Marcas, useVagas, type VagaCompleta } from './vagas'
 
 type Marca = keyof Marcas
@@ -139,7 +139,7 @@ export const descartar = (id: string, { focar, aoDesfazer }: { focar?: boolean; 
     },
   }))
 
-/** Põe a vaga em Candidaturas. Devolve o que deu errado, `null` se marcou, ou `undefined` se a conta mudou no meio. Quem avisa é a tela. */
+/** Põe a vaga em Candidaturas. Devolve o que deu errado, `null` se marcou, ou `undefined` se a conta mudou ou a sessão acabou no meio. Quem avisa é a tela. */
 export async function marcarCandidatura(id: string): Promise<string | null | undefined> {
   if (!navigator.onLine) return 'Você está sem internet. Nada mudou.'
   const gravacao = gravarCandidatura(id)
@@ -149,7 +149,7 @@ export async function marcarCandidatura(id: string): Promise<string | null | und
 }
 
 async function gravarCandidatura(id: string) {
-  const resposta = await comAMesmaConta(() => pedir<null>('PUT', `/v1/jobs/${id}/application`))
+  const resposta = await comASessao(() => pedir<null>('PUT', `/v1/jobs/${id}/application`))
   if (!resposta) return undefined
   const { sumiu, marcar } = useVagas.getState()
   if (resposta.tipo === 'recusa') {
@@ -159,7 +159,7 @@ async function gravarCandidatura(id: string) {
   }
   if (resposta.tipo === 'sem-resposta') {
     // A API pode ter gravado ou não.
-    const lida = await comAMesmaConta(() => pedir<VagaCompleta>('GET', `/v1/jobs/${id}`))
+    const lida = await comASessao(() => pedir<VagaCompleta>('GET', `/v1/jobs/${id}`))
     if (!lida) return undefined
     if (lida.tipo !== 'ok' || !lida.dados.candidatura) return 'Não deu para confirmar. Tente de novo.'
   }

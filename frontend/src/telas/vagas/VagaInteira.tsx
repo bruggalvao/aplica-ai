@@ -19,7 +19,7 @@ export function Fatos({ fatos }: { fatos: [nome: string, valor: string][] }) {
 
 export function Descricao({ texto }: { texto: string }) {
   return (
-    <div className="grid max-w-[68ch] gap-2.5">
+    <div className="grid max-w-[68ch] content-start gap-2.5">
       <h3 className="font-sans text-texto-principal texto-corpo-forte">Sobre a vaga</h3>
       <p className="text-[15px] leading-[1.45] whitespace-pre-line text-texto-suave wrap-anywhere">{texto.trim() || 'A fonte não informou a descrição.'}</p>
     </div>

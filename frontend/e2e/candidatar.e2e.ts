@@ -93,7 +93,7 @@ test('toque duplo: "Candidatar" abre uma aba só, e "Sim" marca uma vez, sem abr
   await candidatar(page, 1).dblclick()
   await expect(pergunta(page)).toBeVisible()
   await passarDoToqueDuplo(page)
-  expect(abas).toBe(1)
+  await expect.poll(() => abas).toBe(1)
   expect(guardado.pedidos).toEqual([])
   await sim(page).dblclick()
   await expect(aviso(page)).toContainText('Vaga em Candidaturas')
@@ -170,10 +170,20 @@ test('avançou em outro aparelho: "Desfazer" pergunta o que some, e toque duplo 
   Object.assign(guardado.deCandidaturas.candidaturas[0] ?? {}, { notas: 'Escrita no outro aparelho' })
   guardado.entrevistas.push({ cancelada: true }, {})
   await passarDoToqueDuplo(page)
+  // O segundo toque sai de dentro da página, assim que o botão aparece: de fora, com o computador ocupado, já teria passado o meio segundo.
+  await page.evaluate(() => {
+    const vigia = new MutationObserver(() => {
+      const alvo = [...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === 'Apagar candidatura')
+      if (!alvo) return
+      vigia.disconnect()
+      document.body.dataset.tocou = 'sim'
+      alvo.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }))
+    })
+    vigia.observe(document.body, { childList: true, subtree: true, attributes: true })
+  })
   await desfazer(page).click()
   await expect(confirmacao(page).getByRole('listitem')).toHaveText(['Suas anotações', '2 entrevistas marcadas'])
-  // Meio segundo depois de aparecer, a janela ainda não aceita resposta.
-  await apagar(page).dispatchEvent('click', { detail: 2 })
+  await expect(page.locator('body')).toHaveAttribute('data-tocou', 'sim')
   await confirmacao(page).getByRole('button', { name: 'Cancelar' }).click()
   await expect(confirmacao(page)).toHaveCount(0)
   expect(guardado.pedidos).toEqual(['PUT 1'])
@@ -231,7 +241,10 @@ test('só com o teclado: marca, desfaz e corrige', async ({ page }) => {
   expect(guardado.pedidos).toEqual(['PUT 1', 'DELETE 1'])
 
   await candidatar(page.locator('main li'), 3).focus()
+  const site = page.context().waitForEvent('page')
   await page.keyboard.press('Enter')
+  // A aba nova pode levar o foco do navegador, e as teclas seguintes são desta.
+  await (await site).close()
   await expect(pergunta(page).getByRole('button', { name: 'Ainda não' })).toBeFocused()
   await passarDoToqueDuplo(page)
   await page.keyboard.press('Shift+Tab')
@@ -294,6 +307,49 @@ for (const esquema of ['light', 'dark'] as const) {
     }
   })
 }
+
+test('na janela que apaga, o contorno do foco tem contraste de 3 para 1 nos dois temas', async ({ page }) => {
+  await abrir(page, NA_CANDIDATURA, VAGAS, [EM_ENTREVISTA])
+  await botao(page, 'Não me candidatei').click()
+  const cancelar = confirmacao(page).getByRole('button', { name: 'Cancelar' })
+  await expect(cancelar).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const contraste = () =>
+      cancelar.evaluate((botao) => {
+        const luz = (cor: string) => {
+          const tela = document.createElement('canvas').getContext('2d')
+          if (!tela) return 0
+          tela.fillStyle = cor
+          tela.fillRect(0, 0, 1, 1)
+          const [r = 0, g = 0, b = 0] = [...tela.getImageData(0, 0, 1, 1).data].map((c) =>
+            c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4,
+          )
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+        }
+        const fundo = document.querySelector('dialog[open] [class*="bg-superficie-cartao"]')
+        const [a, b] = [luz(getComputedStyle(botao).outlineColor), luz(fundo ? getComputedStyle(fundo).backgroundColor : '')]
+        return Math.max(a, b) / Math.min(a, b)
+      })
+    await expect.poll(contraste, colorScheme).toBeGreaterThanOrEqual(3)
+  }
+})
+
+test('no computador, uma descrição curta fica junto do título "Sobre a vaga"', async ({ page }) => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await abrir(page, NA_CANDIDATURA, VAGAS, [emEntrevista(1, { id: idDaVaga(1), descricao: 'Curta.' })])
+    const titulo = await aberta(page).getByRole('heading', { name: 'Sobre a vaga' }).boundingBox()
+    const texto = await aberta(page).getByText('Curta.').boundingBox()
+    expect((texto?.y ?? 999) - (titulo?.y ?? 0), `${viewport.width}`).toBeLessThan(40)
+    await page.goto('about:blank')
+  }
+})
 
 test('no celular, "Abrir vaga no site" fica fixo embaixo, com 56px, e não tapa o fim da descrição nem o aviso', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
