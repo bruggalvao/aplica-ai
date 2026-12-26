@@ -6,7 +6,7 @@ import { Esqueleto } from '@/componentes/ui/Esqueleto'
 import { OpcaoSegmentada } from '@/componentes/ui/OpcaoSegmentada'
 import { irPara } from '@/estado/rota'
 import { comAMesmaConta } from '@/estado/sessao'
-import { FILTROS, type Filtro, useVagas } from '@/estado/vagas'
+import { FILTROS, type Filtro, useVagas, useVisiveis } from '@/estado/vagas'
 import { Cartao } from './Cartao'
 import { Coracao } from './Marcas'
 
@@ -22,7 +22,7 @@ const filtrar = (filtro: Filtro) => {
   if (filtro !== useVagas.getState().filtro) void comAMesmaConta(() => useVagas.getState().filtrar(filtro))
 }
 
-type PropsRecado = { titulo: string; texto?: string; icone?: ReactNode; acao: string; tipo?: TipoBotao; aoClicar: () => void }
+type PropsRecado = { titulo: string; texto?: ReactNode; icone?: ReactNode; acao: string; tipo?: TipoBotao; aoClicar: () => void }
 
 /** A tela sem lista: o que houve e o que dá para fazer. */
 function Recado({ titulo, texto, icone = <Marca />, acao, tipo = 'escuro', aoClicar }: PropsRecado) {
@@ -64,7 +64,20 @@ function Vazio({ filtro }: { filtro: Filtro }) {
       <Coracao vazio className="size-5" />
     </span>
   )
-  return <Recado titulo={VAZIO[filtro]} icone={filtro === 'favoritas' ? coracao : undefined} acao="Ver todas as vagas" aoClicar={() => filtrar('todas')} />
+  const comoFavoritar = (
+    <>
+      Abra uma vaga e <span className="lg:hidden">toque</span>
+      <span className="max-lg:hidden">clique</span> em Favoritar.
+    </>
+  )
+  return (
+    <Recado
+      titulo={VAZIO[filtro]}
+      {...(filtro === 'favoritas' && { texto: comoFavoritar, icone: coracao })}
+      acao="Ver todas as vagas"
+      aoClicar={() => filtrar('todas')}
+    />
+  )
 }
 
 function Carregando() {
@@ -85,7 +98,8 @@ function Carregando() {
 }
 
 function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
-  const { itens, temMais, mais } = useVagas()
+  const { temMais, mais } = useVagas()
+  const itens = useVisiveis()
   const lista = useRef<HTMLUListElement>(null)
   async function mostrarMais() {
     const antes = itens.length
@@ -119,9 +133,10 @@ function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
 }
 
 export function Lista({ vagaAberta }: { vagaAberta: string | null }) {
-  const { filtro, situacao, itens, totais } = useVagas()
+  const { filtro, situacao, temMais, totais } = useVagas()
+  const temCartoes = useVisiveis().length > 0 || temMais
   useEffect(buscar, [])
-  const vazia = situacao === 'pronta' && itens.length === 0
+  const vazia = situacao === 'pronta' && !temCartoes
   // Sem nenhuma vaga, ou antes de saber se há alguma, não há o que filtrar.
   const comFiltros = filtro !== 'todas' || (Boolean(totais.todas) && !vazia)
 
@@ -142,7 +157,7 @@ export function Lista({ vagaAberta }: { vagaAberta: string | null }) {
       {situacao === 'carregando' && <Carregando />}
       {situacao === 'erro' && <Falha comVagaAberta={vagaAberta !== null} />}
       {vazia && <Vazio filtro={filtro} />}
-      {itens.length > 0 && <Cartoes vagaAberta={vagaAberta} />}
+      {temCartoes && <Cartoes vagaAberta={vagaAberta} />}
     </>
   )
 }

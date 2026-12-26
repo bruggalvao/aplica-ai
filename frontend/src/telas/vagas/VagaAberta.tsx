@@ -1,12 +1,16 @@
-import { type Ref, useEffect } from 'react'
+import { type MouseEvent, type Ref, useEffect } from 'react'
 import { Botao } from '@/componentes/ui/Botao'
 import { BotaoRedondo } from '@/componentes/ui/BotaoRedondo'
 import { Esqueleto } from '@/componentes/ui/Esqueleto'
+import { devolver, favoritar } from '@/estado/marcas'
 import { comAMesmaConta } from '@/estado/sessao'
 import { useVagas, type VagaCompleta } from '@/estado/vagas'
+import { cn } from '@/lib/cn'
+import { useUmPorVez } from '@/lib/um-por-vez'
 import { encontrada, lugar, nivel } from '@/lib/vaga'
 import { Candidatar } from './Candidatar'
-import { Marcas } from './Marcas'
+import { Coracao } from './Marcas'
+import { Nota } from './Nota'
 
 const FALHA = { erro: 'Não consegui abrir esta vaga.', 'nao-existe': 'Esta vaga não existe.' } as const
 
@@ -29,11 +33,42 @@ function Fatos({ vaga }: { vaga: VagaCompleta }) {
   )
 }
 
+/** Descartar e Favoritar. A que já virou candidatura não se descarta. */
+function Acoes({ vaga, aoDescartar }: { vaga: VagaCompleta; aoDescartar: (clique: MouseEvent) => void }) {
+  const [, rodar] = useUmPorVez()
+  const naLargura = 'max-lg:flex-1'
+  return (
+    <div className="flex gap-2">
+      {!vaga.candidatura &&
+        (vaga.descartada ? (
+          <Botao tipo="escuro" className={naLargura} onClick={() => devolver(vaga.id)}>
+            Desfazer descarte
+          </Botao>
+        ) : (
+          <Botao tipo="escuro" className={naLargura} onClick={aoDescartar}>
+            Descartar
+          </Botao>
+        ))}
+      <Botao
+        tipo="escuro"
+        aria-pressed={vaga.favorita}
+        className={cn(naLargura, vaga.favorita && 'bg-marca-violeta text-texto-sobre-cor')}
+        onClick={() => void rodar(async () => favoritar(vaga.id, !vaga.favorita))}
+      >
+        <Coracao vazio={!vaga.favorita} className="size-[18px]" />
+        Favoritar
+      </Botao>
+    </div>
+  )
+}
+
+type Props = { id: string; titulo: Ref<HTMLHeadingElement>; aoVoltar: () => void; aoDescartar: (clique: MouseEvent) => void }
+
 /**
  * A vaga inteira. No celular é uma camada por cima da lista, que não sai do lugar; no computador, a coluna ao lado.
  * O que veio da fonte aparece sempre como texto.
  */
-export function VagaAberta({ id, titulo, aoVoltar }: { id: string; titulo: Ref<HTMLHeadingElement>; aoVoltar: () => void }) {
+export function VagaAberta({ id, titulo, aoVoltar, aoDescartar }: Props) {
   const abrir = () => comAMesmaConta(() => useVagas.getState().abrir(id))
   useEffect(() => {
     void comAMesmaConta(() => useVagas.getState().abrir(id))
@@ -71,11 +106,6 @@ export function VagaAberta({ id, titulo, aoVoltar }: { id: string; titulo: Ref<H
             {falha ?? conhecida?.cargo ?? <Esqueleto className="h-8 w-3/4" />}
           </h2>
           {conhecida && <p className="mt-1 text-texto-apagado texto-corpo wrap-anywhere">{conhecida.empresa}</p>}
-          {vaga && (vaga.favorita || vaga.nota !== null) && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              <Marcas vaga={vaga} />
-            </div>
-          )}
         </div>
         {situacao === 'carregando' && (
           <div aria-hidden className="grid gap-3">
@@ -98,10 +128,13 @@ export function VagaAberta({ id, titulo, aoVoltar }: { id: string; titulo: Ref<H
         {vaga && (
           <>
             <Fatos vaga={vaga} />
-            <div className="flex max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:rounded-t-cartao max-lg:bg-superficie-lateral max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))] max-lg:sombra-flutuante">
-              <Candidatar vaga={vaga} tipo="primario" tamanho="g" className="max-lg:flex-1" />
+            <div className="flex flex-wrap items-center gap-2 max-lg:fixed max-lg:flex-col max-lg:items-stretch max-lg:inset-x-0 max-lg:bottom-0 max-lg:rounded-t-cartao max-lg:bg-superficie-lateral max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))] max-lg:sombra-flutuante">
+              <Candidatar vaga={vaga} tipo="primario" tamanho="g" />
+              <Acoes vaga={vaga} aoDescartar={aoDescartar} />
             </div>
-            <div className="grid max-w-[68ch] gap-2.5 max-lg:pb-[90px]">
+            {/* No celular, depois da descrição. O espaço embaixo é o dos botões fixos. */}
+            <Nota vaga={vaga} className="max-lg:order-last max-lg:pb-[142px]" />
+            <div className="grid max-w-[68ch] gap-2.5">
               <h3 className="font-sans text-texto-principal texto-corpo-forte">Sobre a vaga</h3>
               <p className="text-[15px] leading-[1.45] whitespace-pre-line text-texto-suave wrap-anywhere">
                 {vaga.descricao.trim() || 'A fonte não informou a descrição.'}

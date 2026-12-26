@@ -19,7 +19,14 @@ export const vaga = (n: number, mais: Partial<Vaga> = {}): Vaga => ({
   encontrada_em: '2026-12-20T12:00:00Z',
   ...mais,
 })
-export const completa = (n: number, mais: Partial<VagaCompleta> = {}): VagaCompleta => ({ ...vaga(n), descricao: `Descrição ${n}`, salario: null, ...mais })
+export const completa = (n: number, mais: Partial<VagaCompleta> = {}): VagaCompleta => ({
+  ...vaga(n),
+  descricao: `Descrição ${n}`,
+  salario: null,
+  descartada: false,
+  candidatura: null,
+  ...mais,
+})
 export const lista = (itens: Vaga[], total = itens.length, tem_mais = false): ListaDeVagas => ({ itens, total, tem_mais })
 
 /** O endereço de cada pedido que o portal faz ao entrar, com a resposta de quem ainda não tem vaga. */
