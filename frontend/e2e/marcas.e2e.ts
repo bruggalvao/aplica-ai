@@ -147,6 +147,9 @@ for (const largura of [360, 390]) {
       expect(medida?.height).toBeGreaterThanOrEqual(44)
       expect(medida?.width).toBeGreaterThanOrEqual(44)
     }
+    // Rolada até o fim não dá para tirar os números dali: um toque na nota cairia em "Desfazer".
+    await aberta(page).evaluate((camada) => camada.scrollTo(0, camada.scrollHeight))
+    for (const n of ['6', '10']) expect(await seCobrem(caixa, botao(page, n))).toBe(false)
     await botao(page, '10').click()
     await aberta(page).evaluate((camada) => camada.scrollTo(0, camada.scrollHeight))
     const dica = await aberta(page)

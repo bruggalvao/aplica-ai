@@ -133,7 +133,7 @@ export function VagaAberta({ id, titulo, aoVoltar, aoDescartar }: Props) {
               <Acoes vaga={vaga} aoDescartar={aoDescartar} />
             </div>
             {/* No celular, depois da descrição. O espaço embaixo é o dos botões fixos. */}
-            <Nota vaga={vaga} className="max-lg:order-last max-lg:pb-[142px]" />
+            <Nota vaga={vaga} className="max-lg:order-last max-lg:pb-[198px]" />
             <div className="grid max-w-[68ch] gap-2.5">
               <h3 className="font-sans text-texto-principal texto-corpo-forte">Sobre a vaga</h3>
               <p className="text-[15px] leading-[1.45] whitespace-pre-line text-texto-suave wrap-anywhere">
