@@ -21,7 +21,7 @@ export function Cartao({ vaga, aberta }: { vaga: Vaga; aberta: boolean }) {
               href={`#vagas/${vaga.id}`}
               data-vaga={vaga.id}
               aria-current={aberta || undefined}
-              className="outline-none after:absolute after:inset-0 after:rounded-bloco focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foco"
+              className="outline-none after:absolute after:inset-0 after:rounded-bloco focus-visible:after:outline-2 focus-visible:after:-outline-offset-6 focus-visible:after:outline-foco"
             >
               {vaga.cargo}
             </a>

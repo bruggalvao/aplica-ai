@@ -37,7 +37,12 @@ export default function Vagas() {
   // Ao trocar de filtro as colunas ficam no lugar.
   const duasColunas = temLista || carregando || id !== null
   return (
-    <div className={cn('px-4 pb-6 lg:px-8 lg:pb-8', duasColunas && 'lg:grid lg:h-full lg:grid-cols-[384px_minmax(0,1fr)] lg:gap-3')}>
+    <div
+      className={cn(
+        'px-4 pb-6 lg:px-8 lg:pb-8 [&_:focus-visible]:outline-foco',
+        duasColunas && 'lg:grid lg:h-full lg:grid-cols-[384px_minmax(0,1fr)] lg:gap-3',
+      )}
+    >
       <div ref={coluna} className={cn(duasColunas && 'lg:min-h-0 lg:overflow-y-auto', id && 'max-lg:invisible')}>
         <Lista vagaAberta={id} />
       </div>

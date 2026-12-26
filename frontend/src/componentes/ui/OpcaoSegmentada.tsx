@@ -42,7 +42,9 @@ export function OpcaoSegmentada<T extends string>({ rotulo, opcoes, valor, aoMud
             onClick={() => aoMudar(opcao.valor)}
             onKeyDown={(evento) => andar(evento, i)}
             className={cn(
-              'relative h-11 flex-auto rounded-full px-2 whitespace-nowrap texto-botao transition-colors focus-visible:-outline-offset-2',
+              'relative h-11 flex-auto rounded-full px-2 whitespace-nowrap texto-botao transition-colors',
+              // O contorno do foco vai por cima do fundo da ativa, que o esconderia.
+              'outline-none after:absolute after:inset-0 after:rounded-full focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-texto-sobre-cor',
               ativa ? 'text-texto-sobre-cor' : 'text-texto-apagado hover:text-texto-principal',
             )}
           >

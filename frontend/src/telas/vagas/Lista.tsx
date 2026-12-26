@@ -61,7 +61,7 @@ function Vazio({ filtro }: { filtro: Filtro }) {
   if (filtro === 'todas') return <Recado titulo="Ainda não há vagas." acao="Rever meu perfil" aoClicar={() => irPara('perfil')} />
   const coracao = (
     <span aria-hidden className="grid size-11 place-items-center rounded-full bg-superficie-elevada">
-      <Coracao className="size-5" />
+      <Coracao vazio className="size-5" />
     </span>
   )
   return <Recado titulo={VAZIO[filtro]} icone={filtro === 'favoritas' ? coracao : undefined} acao="Ver todas as vagas" aoClicar={() => filtrar('todas')} />

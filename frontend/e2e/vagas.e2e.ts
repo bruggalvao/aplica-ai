@@ -244,6 +244,47 @@ test.describe('no computador', () => {
   })
 })
 
+// O fundo da opção escolhida e o contorno da vaga aberta já esconderam o foco: quem usa teclado não via onde estava.
+test('o foco do teclado aparece no filtro escolhido, no cartão da vaga aberta e em "Candidatar"', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await abrir(page)
+  const contorno = (alvo: Locator, parte?: string) =>
+    alvo.evaluate((e, pseudo) => {
+      const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(e, pseudo)
+      return { outlineStyle, outlineWidth, outlineOffset, outlineColor }
+    }, parte)
+  const FOCO = 'rgb(10, 138, 175)'
+
+  await filtro(page, 'Todas').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(filtro(page, 'Favoritas')).toBeFocused()
+  // Desenhado por cima do fundo da opção, em preto, porque ela é clara nos dois temas.
+  expect(await contorno(filtro(page, 'Favoritas'), '::after')).toEqual({
+    outlineStyle: 'solid',
+    outlineWidth: '2px',
+    outlineOffset: '-4px',
+    outlineColor: 'rgb(17, 17, 17)',
+  })
+  expect((await contorno(filtro(page, 'Todas'), '::after')).outlineStyle).toBe('none')
+
+  await cartao(page, 'Engenheira de Dados').focus()
+  await page.keyboard.press('Enter')
+  await expect(aberta(page).getByText('Descrição 2')).toBeVisible()
+  await cartao(page, 'Engenheira de Dados').focus()
+  // Por dentro do contorno de 2px que marca a vaga aberta, sem encostar nele.
+  expect(await contorno(cartao(page, 'Engenheira de Dados'), '::after')).toEqual({
+    outlineStyle: 'solid',
+    outlineWidth: '2px',
+    outlineOffset: '-6px',
+    outlineColor: FOCO,
+  })
+  const candidatar = aberta(page).getByRole('link', { name: /^Candidatar/ })
+  await candidatar.focus()
+  await expect.poll(async () => (await contorno(candidatar)).outlineColor).toBe(FOCO)
+  expect((await contorno(candidatar)).outlineStyle).not.toBe('none')
+})
+
 test('sem internet, avisa e carrega quando a conexão volta', async ({ page, context }) => {
   await abrir(page, '/#candidaturas')
   await expect(page.getByText('Nenhuma candidatura ainda.')).toBeVisible()
