@@ -107,12 +107,14 @@ export const useCandidaturas = create<Candidaturas>((set, get) => {
   /** Tira do grupo em que estava e, com `candidatura`, põe no da etapa dela. */
   function mover(id: string, candidatura: Candidatura | null, de?: Etapa) {
     set((s) => {
-      const onde = GRUPOS.find((grupo) => s[grupo].itens.some((c) => c.id === id)) ?? de
+      // Fora da tela, só pode estar no que ainda não foi carregado: com o grupo inteiro na tela, ela já tinha saído do número.
+      const falta = (grupo: Grupo) => grupo === de && s[grupo].itens.length < s[grupo].total
+      const onde = GRUPOS.find((grupo) => s[grupo].itens.some((c) => c.id === id)) ?? GRUPOS.find(falta)
       const ajustar = (grupo: Grupo): DoGrupo => {
         const antes = s[grupo]
         if (antes.situacao !== 'pronta') return antes
         const entra = candidatura?.etapa === grupo && !candidatura.arquivada
-        const total = antes.total - Number(grupo === onde) + Number(entra)
+        const total = Math.max(0, antes.total - Number(grupo === onde)) + Number(entra)
         const itens = antes.itens.filter((c) => c.id !== id)
         return { ...antes, total, itens: entra ? encaixar(itens, candidatura, total) : itens }
       }

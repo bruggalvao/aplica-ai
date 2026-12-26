@@ -55,7 +55,7 @@ export function Cartao({ candidatura, aoSair, aoVoltar }: Props) {
             aria-label={salvando ? undefined : `Virou entrevista: ${cargo}, ${empresa}`}
             aria-busy={salvando}
             onClick={virar}
-            className={cn(PRETO, 'relative z-10 focus-visible:outline-texto-sobre-cor')}
+            className={cn(PRETO, 'relative z-10 focus-visible:outline-texto-sobre-cor!')}
           >
             {salvando ? 'Salvando…' : 'Virou entrevista'}
           </button>

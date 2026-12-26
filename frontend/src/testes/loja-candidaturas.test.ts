@@ -280,6 +280,14 @@ describe('409 e sem resposta: a leitura diz o que aconteceu', () => {
     expect(cargos('entrevista')).toEqual([1])
     expect(aviso()).toMatchObject({ texto: 'Virou entrevista', desfazer: expect.any(Function) })
   })
+  it('409 porque virou entrevista e foi arquivada: sai da tela, sem dizer que deu certo', async () => {
+    await comGrupos(varias(1, 1))
+    void virarEntrevista(candidatura(1))
+    await responder(virar(1), 409, {})
+    await responder(ver(1), 200, emEntrevista(1, { arquivada: true }))
+    expect(totais()).toEqual([0, 0])
+    expect(aviso()?.texto).toBe('Esta candidatura mudou em outro lugar. Confira e tente de novo.')
+  })
   it('409 por outra mudança: o cartão se atualiza, e a segunda tentativa manda a versão nova', async () => {
     await comGrupos(varias(1, 1))
     void virarEntrevista(candidatura(1))
@@ -334,6 +342,17 @@ describe('409 e sem resposta: a leitura diz o que aconteceu', () => {
     expect(totais()).toEqual([0, 0])
     expect(aviso()?.texto).toBe('Esta candidatura não existe mais.')
   })
+})
+
+it('se outro aparelho apagou e a tela já recarregou, "Desfazer" não tira do número de novo', async () => {
+  await comGrupos(varias(1, 2))
+  await marcar(1)
+  await comGrupos([candidatura(2)], [emEntrevista(9)])
+  aviso()?.desfazer?.()
+  await responder(voltar(1), 404, {})
+  await responder(ver(1), 404, {})
+  expect([cargos('enviada'), totais()]).toEqual([[2], [1, 1]])
+  expect(aviso()?.texto).toBe('Esta candidatura não existe mais.')
 })
 
 describe('falha ao desfazer', () => {

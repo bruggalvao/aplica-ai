@@ -12,7 +12,7 @@ import { VagaAberta } from './vagas/VagaAberta'
 
 /** A lista e a vaga aberta: lado a lado no computador, uma por cima da outra no celular. */
 export default function Vagas() {
-  const id = useVagaAberta()
+  const id = useVagaAberta('vagas')
   const temLista = useVisiveis().length > 0
   const carregando = useVagas((s) => s.situacao === 'carregando')
   const coluna = useRef<HTMLDivElement>(null)

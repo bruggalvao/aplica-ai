@@ -202,6 +202,26 @@ test('só com o teclado: marca, desfaz pelo aviso, abre e volta', async ({ page 
   await expect(link(page, 'Cargo 2')).toBeFocused()
 })
 
+for (const esquema of ['light', 'dark'] as const) {
+  test(`no tema ${esquema}, o foco do teclado em "Virou entrevista" é preto sobre o cartão`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: esquema })
+    await abrir(page)
+    await link(page, 'Cargo 1').focus()
+    await page.keyboard.press('Tab')
+    await expect(virou(page, 1)).toBeFocused()
+    await expect(virou(page, 1)).toHaveCSS('outline-color', 'rgb(17, 17, 17)')
+    await expect(virou(page, 1)).toHaveCSS('outline-style', 'solid')
+  })
+}
+
+test('no computador, fechar a que não existe leva o foco para o primeiro grupo', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await abrir(page, DOZE, `/#candidaturas/${idDaCandidatura(99)}`)
+  await expect(page.getByRole('heading', { name: 'Esta candidatura não existe.' })).toBeVisible()
+  await voltar(page).first().click()
+  await expect(page.getByRole('heading', { level: 2, name: 'Me candidatei 12' })).toBeFocused()
+})
+
 test('quando o último sai do grupo, o foco vai para o título dele', async ({ page }) => {
   await abrir(page, [candidatura(1)])
   await virou(page, 1).click()

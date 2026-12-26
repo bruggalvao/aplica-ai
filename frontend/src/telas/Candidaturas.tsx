@@ -67,6 +67,12 @@ function Carregando() {
   )
 }
 
+/** O título do grupo; no celular, onde ele não aparece, a opção marcada no alto. */
+function focarGrupo(titulo?: HTMLElement | null) {
+  titulo?.focus({ preventScroll: true })
+  if (document.activeElement !== titulo) document.querySelector<HTMLElement>('main [role="radio"][aria-checked="true"]')?.focus({ preventScroll: true })
+}
+
 function Cartoes({ grupo }: { grupo: Grupo }) {
   const { itens, total, mais } = useCandidaturas((s) => s[grupo])
   const lista = useRef<HTMLUListElement>(null)
@@ -89,10 +95,8 @@ function Cartoes({ grupo }: { grupo: Grupo }) {
       if (comFoco !== document.body && !item?.contains(comFoco)) return
       flushSync(() => {})
       if (vizinho?.isConnected) return vizinho.querySelector<HTMLElement>('a, button')?.focus({ preventScroll: true })
-      // No celular o título do grupo é a opção marcada no alto.
-      const titulo = secao?.querySelector('h2')
-      titulo?.focus({ preventScroll: true })
-      if (document.activeElement !== titulo) document.querySelector<HTMLElement>('main [role="radio"][aria-checked="true"]')?.focus({ preventScroll: true })
+      // Quem já saiu desta tela não perde o foco na outra.
+      if (secao?.isConnected) focarGrupo(secao.querySelector('h2'))
     }
   }
   const aoVoltar = (id: string) => {
@@ -178,8 +182,8 @@ export default function Candidaturas() {
   const voltar = useVolta('candidaturas', id, (antes) => {
     if (id) return titulo.current?.focus({ preventScroll: true })
     const cartao = document.querySelector<HTMLElement>(`[data-candidatura="${antes}"]`)
-    const alternativa = document.querySelector<HTMLElement>('main [role="radio"][aria-checked="true"]')
-    ;(cartao ?? alternativa)?.focus({ preventScroll: true })
+    if (cartao) cartao.focus({ preventScroll: true })
+    else focarGrupo(document.querySelector<HTMLElement>('main section h2'))
   })
   return (
     // Embaixo cabe o aviso com "Desfazer", sem tapar o último botão.

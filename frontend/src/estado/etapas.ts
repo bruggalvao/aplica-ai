@@ -49,8 +49,8 @@ async function trocar({ candidatura, para, pedido, falha, desfazer }: Troca): Pr
   if (lida.tipo === 'recusa' && lida.status === 404) return naoExiste()
   if (lida.tipo === 'ok') {
     colocar(lida.dados, de)
-    if (lida.dados.etapa === para) return lida.dados
-    if (status !== null || lida.dados.etapa !== de) {
+    if (lida.dados.etapa === para && !lida.dados.arquivada) return lida.dados
+    if (status !== null || lida.dados.etapa !== de || lida.dados.arquivada) {
       avisar('Esta candidatura mudou em outro lugar. Confira e tente de novo.')
       return null
     }

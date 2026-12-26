@@ -8,7 +8,7 @@ import { type Conta, useSessao } from '@/estado/sessao'
 import { useVagas } from '@/estado/vagas'
 import { TOQUE_DUPLO } from '@/lib/um-por-vez'
 import { candidatura, emEntrevista, guardada, idCand, listar, pagina, varias } from './dados-de-candidaturas'
-import { lista } from './dados-de-vagas'
+import { lista, SEM_VAGAS, vaga } from './dados-de-vagas'
 
 const ana: Conta = { id: '1', email: 'ana@exemplo.com', dono: false, criada_em: '2026-12-14T00:00:00Z' }
 
@@ -27,6 +27,12 @@ const ENTREVISTAS = `GET ${listar('entrevista')}`
 function simularGrupos(enviadas: Candidatura[], entrevistas: Candidatura[] = []) {
   simular(ENVIADAS, json(200, pagina(enviadas)))
   simular(ENTREVISTAS, json(200, pagina(entrevistas)))
+}
+
+/** A tela Vagas com uma vaga, para quem sai daqui ou vem de lá. */
+function simularVagas() {
+  for (const [endereco, corpo] of SEM_VAGAS) simular(`GET ${endereco}`, json(200, corpo))
+  simular('GET /v1/jobs?filtro=todas', json(200, lista([vaga(1)])))
 }
 
 const sessaoInicial = useSessao.getState()
@@ -156,6 +162,20 @@ describe('grupos', () => {
     expect(await screen.findByText('Virou entrevista', { selector: '#avisos *' })).toBeInTheDocument()
     expect(outro).toHaveFocus()
   })
+  it('quem já foi para Vagas não perde o foco quando a resposta chega', async () => {
+    simularGrupos(varias(1, 2))
+    simularVagas()
+    let confirmar = (_: Response) => {}
+    simular(`PATCH /v1/applications/${idCand(1)}/stage`, () => new Promise<Response>((resolver) => (confirmar = resolver)))
+    abrir()
+    clicar(within(await cartao('Cargo 1')).getByRole('button'))
+    location.hash = 'vagas'
+    const filtro = await screen.findByRole('radio', { name: /^Todas/ })
+    confirmar(new Response(JSON.stringify(emEntrevista(1))))
+    await waitFor(() => expect(useCandidaturas.getState().entrevista.total).toBe(1))
+    expect(await screen.findByText('Virou entrevista', { selector: '#avisos *' })).toBeInTheDocument()
+    expect(filtro).not.toHaveFocus()
+  })
   it('um link só por cartão: "Ver vaga" não é lido de novo', async () => {
     simularGrupos([], [emEntrevista(1)])
     abrir()
@@ -258,6 +278,17 @@ describe('a vaga guardada', () => {
     await abrirGuardada({})
     await userEvent.click(screen.getAllByRole('button', { name: 'Voltar para Candidaturas' })[0] as HTMLElement)
     await waitFor(() => expect(useCandidaturas.getState().aberta).toBeNull())
+  })
+  it('aberta a partir de Vagas, não é pedida como se fosse uma vaga', async () => {
+    simularGrupos(varias(1, 1))
+    simularVagas()
+    simular(`GET /v1/applications/${idCand(1)}`, json(200, candidatura(1)))
+    simular(`GET /v1/jobs/${idCand(1)}`, json(404, {}))
+    abrir('/#vagas')
+    await screen.findByRole('radio', { name: /^Todas/ })
+    location.hash = `candidaturas/${idCand(1)}`
+    expect(await screen.findByText('Sobre a vaga')).toBeInTheDocument()
+    expect(buscar.mock.calls.map(([url]) => url)).not.toContain(`/v1/jobs/${idCand(1)}`)
   })
   it('link que não é http nem https não vira link', async () => {
     const aberta = await abrirGuardada({ vaga: guardada(1, { url: 'javascript:alert(1)', descricao: '' }) })
