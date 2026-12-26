@@ -306,6 +306,47 @@ describe('"Me candidatei" na vaga aberta', () => {
   })
 })
 
+describe('quem foi para outra tela enquanto salvava', () => {
+  /** Segura a gravação; devolve quem a solta. */
+  function segurarGravacao() {
+    let soltar = () => {}
+    segurar = new Promise((pronto) => {
+      soltar = pronto
+    })
+    return () => act(async () => soltar())
+  }
+  const irPara = async (endereco: string) => {
+    act(() => {
+      location.hash = endereco
+    })
+    await waitFor(() => expect(location.hash).toBe(endereco))
+    await act(async () => {})
+  }
+
+  it('fica sabendo, com "Desfazer", que a vaga foi para Candidaturas', async () => {
+    abrir(`/#vagas/${idDe(1)}`)
+    await screen.findByText(/^Descrição/)
+    const soltar = segurarGravacao()
+    clicar(aberta().getByRole('button', { name: 'Me candidatei' }))
+    await irPara('#perfil')
+    expect(aviso()).toBeNull()
+    await soltar()
+    await waitFor(() => expect(aviso()).toMatchObject({ texto: 'Vaga em Candidaturas', desfazer: expect.any(Function) }))
+    expect(location.hash).toBe('#perfil')
+  })
+  it('não é levado de volta à lista quando a candidatura termina de ser apagada', async () => {
+    candidaturas = [daVaga(1)]
+    abrir(`/#candidaturas/${idCand(1)}`)
+    const soltar = segurarGravacao()
+    clicar(await screen.findByRole('button', { name: 'Não me candidatei' }))
+    await waitFor(() => expect(gravacoes).toEqual(['DELETE application 1']))
+    await irPara('#perfil')
+    await soltar()
+    await waitFor(() => expect(aviso()?.texto).toBe('A vaga voltou para Vagas'))
+    expect(location.hash).toBe('#perfil')
+  })
+})
+
 describe('a vaga que já está em Candidaturas', () => {
   it.each([
     ['enviada', 'Me candidatei'],
