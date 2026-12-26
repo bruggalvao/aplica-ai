@@ -1,6 +1,7 @@
 import * as m from 'motion/react-m'
-import { podeVer, type Rota } from '@/estado/rota'
+import { podeVer, type Rota, useVagaAberta } from '@/estado/rota'
 import { useDono } from '@/estado/sessao'
+import { useVagas } from '@/estado/vagas'
 import { cn } from '@/lib/cn'
 import { Marca } from './Marca'
 import { MenuConta, usePessoa } from './MenuConta'
@@ -38,9 +39,22 @@ function Conta() {
   )
 }
 
+/** Quantas vagas a pessoa ainda não abriu. Sem nenhuma, ou sem saber, não aparece. */
+function Novas({ className }: { className: string }) {
+  const novas = useVagas((s) => s.totais.novas)
+  if (!novas) return null
+  return (
+    <span className={cn('rounded-full tabular-nums', className)}>
+      {novas}
+      <span className="sr-only"> {novas === 1 ? 'nova' : 'novas'}</span>
+    </span>
+  )
+}
+
 /** Lateral expandida (desktop) e barra de abas (mobile). */
 export function Barra({ rota }: { rota: Rota }) {
   const dono = useDono()
+  const comVagaAberta = useVagaAberta() !== null
   const itens = ITENS.filter((item) => podeVer(item.rota, dono))
   return (
     <>
@@ -65,6 +79,11 @@ export function Barra({ rota }: { rota: Rota }) {
                 {ativa && <m.span layoutId="lateral-ativa" className="absolute inset-0 rounded-controle bg-superficie-cartao" />}
                 <Icone nome={item.rota} className="relative" />
                 <span className="relative min-w-0 flex-1 truncate">{item.nome}</span>
+                {item.rota === 'vagas' && (
+                  <Novas
+                    className={cn('relative px-[9px] py-0.5 text-texto-suave texto-detalhe-forte', ativa ? 'bg-superficie-fundo' : 'bg-superficie-elevada')}
+                  />
+                )}
               </a>
             )
           })}
@@ -76,7 +95,10 @@ export function Barra({ rota }: { rota: Rota }) {
 
       <nav
         aria-label="Abas"
-        className="fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 flex h-[76px] items-center justify-between rounded-[30px] bg-superficie-lateral px-1.5 py-2.5 sombra-flutuante lg:hidden"
+        className={cn(
+          'fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 flex h-[76px] items-center justify-between rounded-[30px] bg-superficie-lateral px-1.5 py-2.5 sombra-flutuante lg:hidden',
+          comVagaAberta && 'invisible',
+        )}
       >
         {itens.map((item) => {
           const ativa = item.rota === rota
@@ -92,6 +114,9 @@ export function Barra({ rota }: { rota: Rota }) {
             >
               <Icone nome={item.rota} className={ativa ? 'text-texto-principal' : 'text-texto-apagado'} />
               {item.nome}
+              {item.rota === 'vagas' && (
+                <Novas className="absolute top-0 left-[calc(50%+5px)] min-w-[18px] bg-etapa-final px-[5px] text-center text-texto-sobre-cor texto-micro-forte leading-[18px]" />
+              )}
             </a>
           )
         })}

@@ -1,11 +1,12 @@
 import { AnimatePresence, domMax, LazyMotion, MotionConfig } from 'motion/react'
 import * as m from 'motion/react-m'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Avisos } from './componentes/Avisos'
 import { Barra } from './componentes/Barra'
 import { Topo } from './componentes/Topo'
 import { type Rota, useCodigo, useRota } from './estado/rota'
-import { useDono, useSessao } from './estado/sessao'
+import { comAMesmaConta, useDono, useSessao } from './estado/sessao'
+import { useVagas } from './estado/vagas'
 import Convite from './telas/Convite'
 import Entrar from './telas/Entrar'
 import NovaSenha from './telas/NovaSenha'
@@ -45,6 +46,11 @@ function Portal() {
   const rota = useRota(useDono())
   const rolagem = useRef<HTMLElement>(null)
   const Tela = TELAS[rota]
+  // O menu mostra as vagas novas em qualquer tela. Quem entra por Vagas já recebe o número com os filtros dela.
+  const [entrouPorVagas] = useState(rota === 'vagas')
+  useEffect(() => {
+    if (!entrouPorVagas) void comAMesmaConta(() => useVagas.getState().contarNovas())
+  }, [entrouPorVagas])
   useEffect(() => {
     rolagem.current?.scrollTo(0, 0)
   }, [rota])

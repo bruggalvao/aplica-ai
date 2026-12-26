@@ -5,6 +5,7 @@ import { App } from '@/App'
 import { Topo } from '@/componentes/Topo'
 import { useLoja } from '@/estado/loja'
 import { type Conta, useSessao } from '@/estado/sessao'
+import { SEM_VAGAS } from './dados-de-vagas'
 
 const conta: Conta = { id: '1', email: 'ana@exemplo.com', dono: false, criada_em: '2026-12-14T00:00:00Z' }
 const inicial = useSessao.getState()
@@ -59,6 +60,7 @@ describe('entrada no portal', () => {
   })
   it('com sessão abre o portal com o e-mail de quem entrou', async () => {
     responder(200, conta)
+    buscar.mockImplementation(async (url) => new Response(JSON.stringify(new Map(SEM_VAGAS).get(String(url))), { status: 200 }))
     render(<App />)
     expect(await screen.findByText(conta.email)).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument()

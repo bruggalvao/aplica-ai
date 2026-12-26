@@ -8,6 +8,7 @@ import { useLoja } from '@/estado/loja'
 import { type Perfil, usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
 import { CARGOS, NUNCA_SALVO, SALVO } from './dados-de-perfil'
+import { SEM_VAGAS } from './dados-de-vagas'
 
 const conta: Conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026-12-14T00:00:00Z' }
 const outra: Conta = { ...conta, id: '2', email: 'bia@exemplo.com' }
@@ -76,6 +77,7 @@ beforeEach(() => {
   simular('GET /v1/account', json(200, conta))
   simular('GET /v1/roles', json(200, { cargos: CARGOS }))
   simular('GET /v1/profile', json(200, NUNCA_SALVO))
+  for (const [endereco, vazia] of SEM_VAGAS) simular(`GET ${endereco}`, json(200, vazia))
   buscar.mockReset()
   buscar.mockImplementation(async (url, opcoes) => {
     const pedido = `${opcoes?.method ?? 'GET'} ${String(url)}`

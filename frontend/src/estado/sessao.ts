@@ -3,6 +3,7 @@ import { type Resposta, TEMPO_LIMITE } from './acesso'
 import { useConvidados } from './convidados'
 import { useLoja } from './loja'
 import { apagarPerfilDoAparelho, usePerfil } from './perfil'
+import { useVagas } from './vagas'
 
 export type Conta = { id: string; email: string; dono: boolean; criada_em: string }
 
@@ -101,6 +102,7 @@ function esquecerDados() {
   useLoja.setState(useLoja.getInitialState(), true)
   useConvidados.getState().esquecer()
   usePerfil.getState().esquecer()
+  useVagas.getState().esquecer()
 }
 
 // Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.

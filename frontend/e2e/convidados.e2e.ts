@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, problema, simular, simularPerfil, test } from './api'
+import { expect, problema, simular, simularPerfil, simularVagas, test } from './api'
 
 const dono = { id: '1', email: 'marina@exemplo.com', dono: true, criada_em: '2026-12-14T00:00:00Z' }
 const convidado = { id: '2', email: 'joao.um-endereco-bem-comprido-para-quebrar-a-linha@exemplo.com', dono: false, criada_em: '2026-12-15T00:00:00Z' }
@@ -33,6 +33,7 @@ async function gerarCopiarECancelar(page: Page, abrirATela: () => Promise<void>)
   })
 
   await simularPerfil(page)
+  await simularVagas(page)
   await page.goto('/#perfil')
   await abrirATela()
   await expect(titulo(page, 'Pessoas')).toBeVisible()
@@ -65,6 +66,8 @@ test('o e-mail que já tem conta avisa no campo', async ({ page }) => {
   await simular(page, '/v1/guests', SEM_CONVITES)
   await simular(page, '/v1/invites', problema(409, 'Este e-mail já tem conta. Nenhum convite foi gerado.'))
 
+  await simularVagas(page)
+
   await page.goto('/#convidados')
   await page.getByLabel('E-mail da pessoa').fill(convidado.email)
   await page.getByRole('button', { name: 'Gerar convite' }).click()
@@ -77,6 +80,8 @@ test('o e-mail que já tem conta avisa no campo', async ({ page }) => {
 // O pedido da lista não é simulado: se a tela do convidado o fizesse, o teste cairia.
 test('o convidado que abre #convidados vê as Vagas', async ({ page }) => {
   await simular(page, '/v1/account', { status: 200, json: { ...convidado, email: 'joao@exemplo.com' } })
+
+  await simularVagas(page)
 
   await page.goto('/#convidados')
 
@@ -98,6 +103,8 @@ test.describe('no celular', () => {
     await page.setViewportSize({ width: 360, height: 740 })
     await simular(page, '/v1/account', { status: 200, json: dono })
     await simular(page, '/v1/guests', COM_CONVITE)
+
+    await simularVagas(page)
 
     await page.goto('/#convidados')
 
@@ -158,6 +165,8 @@ test('o dono desiste, bloqueia e desbloqueia uma pessoa', async ({ page }) => {
     bloqueada = rota.request().method() === 'PUT'
     return rota.fulfill({ status: 204 })
   })
+
+  await simularVagas(page)
 
   await page.goto('/#convidados')
   const bloquear = botaoDaLinha(page, 'Bloquear')
@@ -226,6 +235,7 @@ test('um segundo toque logo depois da resposta não gera outro link', async ({ p
     status: 201,
     json: { link: 'http://localhost:4180/#nova-senha/codigo-de-exemplo', expira_em: '2026-12-22T18:10:00Z' },
   })
+  await simularVagas(page)
   await page.goto('/#convidados')
   const gerar = botaoDaLinha(page, 'Link de nova senha')
 
@@ -248,6 +258,8 @@ for (const largura of [null, 320, 360]) {
     await simular(page, '/v1/account', { status: 200, json: dono })
     await simular(page, '/v1/guests', SEM_CONVITES)
     const gerados = await simular(page, '/v1/guests/2/password-reset', { status: 201, json: { link: linkDeSenha, expira_em: '2026-12-22T18:10:00Z' } })
+
+    await simularVagas(page)
 
     await page.goto('/#convidados')
     const gerar = botaoDaLinha(page, 'Link de nova senha')

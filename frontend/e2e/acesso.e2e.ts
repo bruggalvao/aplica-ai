@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, NUNCA_SALVO, problema, SALVO, simular, simularPerfil, test } from './api'
+import { expect, NUNCA_SALVO, problema, SALVO, simular, simularPerfil, simularVagas, test } from './api'
 
 const CODIGO = 'codigo-de-exemplo'
 const SENHA = 'senha de exemplo'
@@ -22,6 +22,8 @@ async function criarContaPeloConvite(page: Page) {
   const corpos = await simular(page, '/v1/accounts', { status: 201, json: conta })
   await simularPerfil(page)
 
+  await simularVagas(page)
+
   await page.goto(`/#convite/${CODIGO}`)
   await expect(page.getByLabel('E-mail')).toHaveValue(EMAIL)
   await expect(page.getByText('Seus dados')).toBeVisible()
@@ -37,6 +39,8 @@ async function criarContaPeloConvite(page: Page) {
 async function entrarComErroEDepoisCerto(page: Page) {
   await simular(page, '/v1/account', SEM_SESSAO)
   await simular(page, '/v1/auth/login', problema(401, 'E-mail ou senha incorretos.'), { status: 200, json: conta })
+
+  await simularVagas(page)
 
   await page.goto('/')
   await cabeNaTela(page)
@@ -85,6 +89,8 @@ test('cada conta vê só o próprio Perfil, mesmo depois de recarregar', async (
   const cidade = page.getByLabel(/^Cidade/)
   const deA = await simularPerfil(page, SALVO)
 
+  await simularVagas(page)
+
   await page.goto('/#perfil')
   await salvarCidadeNoPerfil(page, 'Olinda')
   await sair(page, EMAIL)
@@ -107,6 +113,7 @@ test('cada conta vê só o próprio Perfil, mesmo depois de recarregar', async (
 test('em duas abas, a que não foi tocada acompanha a conta que saiu e a que entrou', async ({ page, context }) => {
   await simular(page, '/v1/account', { status: 200, json: conta })
   await simularPerfil(page, SALVO)
+  await simularVagas(page)
   await page.goto('/#perfil')
   await salvarCidadeNoPerfil(page, 'Olinda')
 
@@ -115,6 +122,7 @@ test('em duas abas, a que não foi tocada acompanha a conta que saiu e a que ent
   await simular(outraAba, '/v1/auth/logout', { status: 204 })
   await simular(outraAba, '/v1/auth/login', { status: 200, json: outraConta })
   await simularPerfil(outraAba, SALVO)
+  await simularVagas(outraAba)
   await outraAba.goto('/#perfil')
 
   // A primeira aba pergunta à API de novo, e passa a receber o que a sessão do navegador é agora.
@@ -154,6 +162,8 @@ test('com outra conta aberta, sai antes de usar o convite', async ({ page }) => 
   await simular(page, '/v1/invites/check', CONVITE)
   await simular(page, '/v1/auth/logout', { status: 204 })
 
+  await simularVagas(page)
+
   await page.goto(`/#convite/${CODIGO}`)
   await expect(titulo(page, 'Este convite é para outra pessoa')).toBeVisible()
   await page.getByRole('button', { name: 'Sair e abrir o convite' }).click()
@@ -174,6 +184,8 @@ test('a conta criada pelo convite não vê o que a anterior deixou na memória',
       location.hash = r
     }, rota)
 
+  await simularVagas(page)
+
   await page.goto('/#perfil')
   await cidade.fill(rascunho)
 
@@ -192,6 +204,8 @@ test('sair volta para Entrar', async ({ page }) => {
   await simular(page, '/v1/account', { status: 200, json: conta })
   await simular(page, '/v1/auth/logout', { status: 204 })
 
+  await simularVagas(page)
+
   await page.goto('/')
   await page.getByRole('button', { name: `${EMAIL}, abrir menu da conta` }).click()
   await page.getByRole('menuitem', { name: 'Sair' }).click()
@@ -203,6 +217,7 @@ test('sem internet avisa, não envia e mantém o digitado', async ({ page, conte
   await simular(page, '/v1/account', SEM_SESSAO)
   await simular(page, '/v1/invites/check', CONVITE)
   const corpos = await simular(page, '/v1/accounts', { status: 201, json: conta })
+  await simularVagas(page)
   await page.goto(`/#convite/${CODIGO}`)
   await page.getByLabel('Crie uma senha').fill(SENHA)
 
@@ -297,6 +312,8 @@ test('cria a senha nova pelo link e entra com ela', async ({ page }) => {
   const trocas = await simular(page, '/v1/auth/password', { status: 204 })
   const entradas = await simular(page, '/v1/auth/login', { status: 200, json: conta })
 
+  await simularVagas(page)
+
   await page.goto(NOVA_SENHA)
   await expect(titulo(page, 'Crie uma nova senha')).toBeVisible()
   await expect(page.getByLabel('Nova senha')).toHaveCSS('font-size', '16px')
@@ -345,6 +362,8 @@ for (const largura of [320, 360]) {
     await page.setViewportSize({ width: largura, height: 740 })
     await simular(page, '/v1/account', { status: 200, json: outraConta })
     await simular(page, '/v1/auth/password', { status: 204 })
+
+    await simularVagas(page)
 
     await page.goto(NOVA_SENHA)
     await page.getByLabel('Nova senha').fill(SENHA)

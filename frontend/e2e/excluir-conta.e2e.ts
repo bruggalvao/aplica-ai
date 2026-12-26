@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, SALVO, simular, simularPerfil, test } from './api'
+import { expect, SALVO, simular, simularPerfil, simularVagas, test } from './api'
 
 const conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026-12-22T00:00:00Z' }
 const SENHA = 'senha-atual-de-teste'
@@ -18,6 +18,7 @@ async function abrir(page: Page, ...respostas: Parameters<typeof simular>[2][]) 
   await simular(page, '/v1/account', { status: 200, json: conta })
   await simularPerfil(page, SALVO)
   const pedidos = await simular(page, '/v1/account/delete', ...respostas)
+  await simularVagas(page)
   await page.goto('/#perfil')
   await expect(page.getByRole('group', { name: /^Cargos/ })).toBeVisible()
   return pedidos

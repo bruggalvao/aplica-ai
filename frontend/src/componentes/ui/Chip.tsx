@@ -6,8 +6,8 @@ export type TipoChip = 'neutro' | 'destaque' | 'info' | 'sucesso' | 'alerta' | '
 const TIPO: Record<TipoChip, string> = {
   neutro: 'h-7 px-3 bg-superficie-elevada text-texto-principal texto-detalhe-forte',
   destaque: 'h-7 px-3 bg-marca-ciano text-texto-sobre-cor texto-detalhe-forte',
-  info: 'h-7 px-3 bg-marca-ciano-chip text-marca-ciano-claro texto-detalhe-forte',
-  sucesso: 'h-7 px-3 bg-status-verde-fundo text-status-verde texto-detalhe-forte',
+  info: 'h-7 px-3 bg-marca-ciano-chip text-texto-ciano texto-detalhe-forte',
+  sucesso: 'h-7 px-3 bg-status-verde-fundo text-texto-verde texto-detalhe-forte',
   alerta: 'h-[22px] px-3 bg-texto-sobre-cor text-neutro-branco texto-micro-forte',
   contador: 'h-[22px] min-w-[22px] px-[9px] bg-superficie-elevada text-texto-apagado texto-detalhe-forte tabular-nums',
 }
