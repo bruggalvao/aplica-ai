@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, SALVO, simular, simularPerfil, test } from './api'
+import { expect, SALVO, simular, simularPerfil, simularVagas, test } from './api'
 
 const EMAIL = 'um-endereco-de-exemplo-bem-comprido-para-quebrar@exemplo.com'
 const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
@@ -17,6 +17,7 @@ const ehLarga = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
 async function abrir(page: Page, perfil?: typeof SALVO) {
   await simular(page, '/v1/account', { status: 200, json: conta })
   const guardado = await simularPerfil(page, perfil)
+  await simularVagas(page)
   await page.goto('/#perfil')
   await expect(cartaoDeCargos(page)).toBeVisible()
   return guardado

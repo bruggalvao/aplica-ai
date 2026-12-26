@@ -101,3 +101,81 @@ export async function simularPerfil(page: Page, inicial = NUNCA_SALVO) {
   })
   return guardado
 }
+
+type Vaga = {
+  id: string
+  cargo: string
+  empresa: string
+  fonte: string
+  modalidade: string | null
+  cidade: string | null
+  exterior: boolean
+  nivel: string | null
+  url: string
+  nova: boolean
+  favorita: boolean
+  nota: number | null
+  encontrada_em: string
+  descricao: string
+  salario: string | null
+  publicada_em: string | null
+  descartada: boolean
+  candidatura: null
+}
+
+export const idDaVaga = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+export const vaga = (n: number, mais: Partial<Vaga> = {}): Vaga => ({
+  id: idDaVaga(n),
+  cargo: `Cargo ${n}`,
+  empresa: `Empresa ${n}`,
+  fonte: 'Gupy',
+  modalidade: 'remoto',
+  cidade: null,
+  exterior: false,
+  nivel: 'pleno',
+  url: `https://site-da-vaga.exemplo/vagas/${n}`,
+  nova: false,
+  favorita: false,
+  nota: null,
+  encontrada_em: '2026-12-20T12:00:00Z',
+  descricao: `Descrição ${n}`,
+  salario: null,
+  publicada_em: null,
+  descartada: false,
+  candidatura: null,
+  ...mais,
+})
+
+/** Lista, abre e marca como vista, como a API. Todo mundo que entra no portal faz estes pedidos, por causa do número no menu. */
+export async function simularVagas(page: Page, vagas: Vaga[] = []) {
+  const guardado = { vagas: vagas.map((v) => ({ ...v })), vistas: [] as string[] }
+  const serve: Record<string, (v: Vaga) => boolean> = {
+    todas: () => true,
+    novas: (v) => v.nova,
+    favoritas: (v) => v.favorita,
+    com_nota: (v) => v.nota !== null,
+  }
+  await page.route(
+    (url) => url.pathname === '/v1/jobs',
+    (rota) => {
+      const busca = new URL(rota.request().url()).searchParams
+      const doFiltro = guardado.vagas.filter(serve[busca.get('filtro') ?? 'todas'] as (v: Vaga) => boolean)
+      const inicio = doFiltro.findIndex((v) => v.id === busca.get('depois')) + 1
+      const fim = inicio + Number(busca.get('limite') ?? 20)
+      // A descrição e o que vem junto só saem na vaga aberta.
+      const itens = doFiltro.slice(inicio, fim).map(({ descricao, salario, publicada_em, descartada, candidatura, ...resumo }) => resumo)
+      return rota.fulfill({ status: 200, json: { itens, total: doFiltro.length, tem_mais: fim < doFiltro.length } })
+    },
+  )
+  await page.route('**/v1/jobs/*', (rota) => {
+    const achada = guardado.vagas.find((v) => rota.request().url().endsWith(v.id))
+    return rota.fulfill(achada ? { status: 200, json: achada } : problema(404, 'Esta vaga não existe.'))
+  })
+  await page.route('**/v1/jobs/*/seen', (rota) => {
+    const id = new URL(rota.request().url()).pathname.split('/')[3] as string
+    guardado.vistas.push(id)
+    for (const v of guardado.vagas) if (v.id === id) v.nova = false
+    return rota.fulfill({ status: 204 })
+  })
+  return guardado
+}

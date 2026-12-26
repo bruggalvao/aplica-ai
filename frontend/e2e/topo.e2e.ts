@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, simular, simularPerfil, test } from './api'
+import { expect, simular, simularPerfil, simularVagas, test } from './api'
 
 const EMAIL = 'lia@exemplo.com'
 const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
@@ -15,6 +15,7 @@ const passaDaBorda = (page: Page) =>
 async function abrir(page: Page, endereco: string, quem = conta) {
   await simular(page, '/v1/account', { status: 200, json: quem })
   await simularPerfil(page)
+  await simularVagas(page)
   await page.goto(endereco)
   // A tela de entrada também tem um título e aparece antes da conta chegar; a tela do app chega depois do topo.
   await expect(page.locator('header').getByRole('heading', { level: 1 })).toBeVisible()

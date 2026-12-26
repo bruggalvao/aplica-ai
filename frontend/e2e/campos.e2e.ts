@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { expect, problema, SALVO, simular, simularPerfil, test } from './api'
+import { expect, problema, SALVO, simular, simularPerfil, simularVagas, test } from './api'
 
 const EMAIL = 'lia@exemplo.com'
 const conta = { id: '1', email: EMAIL, dono: false, criada_em: '2026-12-22T00:00:00Z' }
@@ -22,6 +22,8 @@ test.describe('no celular', () => {
       { width: 844, height: 390 },
     ]) {
       await page.setViewportSize(tela)
+
+      await simularVagas(page)
 
       await page.goto('/#perfil')
       await temTamanho('16px', page.getByLabel(/^Cidade/), page.getByLabel('Primeira'), page.getByLabel('Segunda'), page.getByLabel('Aparência'))
@@ -50,6 +52,8 @@ for (const tema of [
       if (rota.request().method() === 'PUT') await resposta
       return rota.fallback()
     })
+
+    await simularVagas(page)
 
     await page.goto('/#perfil')
     await page.getByRole('button', { name: 'Salvar perfil' }).click()
