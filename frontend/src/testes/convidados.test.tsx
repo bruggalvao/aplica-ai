@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitForElementToBeRemoved, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '@/App'
 import { pedir } from '@/estado/acesso'
@@ -194,6 +194,19 @@ const gerar = async (email = 'lia@exemplo.com') => {
   await userEvent.click(screen.getByRole('button', { name: 'Gerar convite' }))
 }
 const botaoCancelar = () => screen.findByRole('button', { name: 'Cancelar convite: lia@exemplo.com' })
+/** Avança só o relógio que separa um toque duplo de duas ações, sem espera de verdade. Uma vez por teste. */
+const passarToqueDuplo = () => {
+  const agora = performance.now.bind(performance)
+  vi.spyOn(performance, 'now').mockImplementation(() => agora() + 500)
+}
+/** Toca, espera a resposta e toca de novo no mesmo instante: o relógio parado tira do teste a velocidade do computador. */
+const tocarDeNovoComAResposta = async (alvo: HTMLElement) => {
+  vi.spyOn(performance, 'now').mockReturnValue(performance.now())
+  fireEvent.click(alvo)
+  expect(alvo).toBeDisabled()
+  await waitFor(() => expect(alvo).toBeEnabled())
+  await act(async () => void fireEvent.click(alvo))
+}
 /** Tudo o que ficou guardado fora do componente. */
 const guardado = () => JSON.stringify([useConvidados.getState(), { ...localStorage }, { ...sessionStorage }, useLoja.getState().aviso, location.href])
 
@@ -366,6 +379,13 @@ describe('gerar um convite', () => {
     await act(async () => atrasada.responder(201, novo))
     expect(pedidos('POST /v1/invites')).toHaveLength(1)
   })
+  it('um segundo toque logo depois da resposta não gera outro convite', async () => {
+    simular('POST /v1/invites', json(500))
+    await abrirTela()
+    fireEvent.change(campoEmail(), { target: { value: 'lia@exemplo.com' } })
+    await tocarDeNovoComAResposta(screen.getByRole('button', { name: 'Gerar convite' }))
+    expect(pedidos('POST /v1/invites')).toHaveLength(1)
+  })
   it('a resposta que chega depois de trocar de conta não mostra o link nem pede a lista', async () => {
     const atrasada = adiada()
     simular('POST /v1/invites', atrasada.simulada)
@@ -469,6 +489,12 @@ describe('cancelar um convite', () => {
     await act(async () => atrasada.responder(204))
     expect(pedidos('DELETE /v1/invites/c1')).toHaveLength(1)
   })
+  it('um segundo toque logo depois da resposta não pede de novo', async () => {
+    simular('DELETE /v1/invites/c1', json(500))
+    await abrirTela()
+    await tocarDeNovoComAResposta(await botaoCancelar())
+    expect(pedidos('DELETE /v1/invites/c1')).toHaveLength(1)
+  })
 })
 
 const botaoBloquear = () => screen.findByRole('button', { name: 'Bloquear: joao@exemplo.com' })
@@ -549,6 +575,12 @@ describe('bloquear uma pessoa', () => {
     })
     expect(botao).toBeDisabled()
     await act(async () => atrasada.responder(204))
+    expect(pedidos(DESBLOQUEAR)).toHaveLength(1)
+  })
+  it('um segundo toque em Desbloquear logo depois da resposta não pede de novo', async () => {
+    simular(DESBLOQUEAR, json(500))
+    await abrirTela(json(200, comBloqueado))
+    await tocarDeNovoComAResposta(await botaoDesbloquear())
     expect(pedidos(DESBLOQUEAR)).toHaveLength(1)
   })
   it('a pessoa que saiu da lista mostra o motivo e atualiza a lista', async () => {
@@ -686,6 +718,7 @@ describe('link de nova senha', () => {
     await titulo(PRONTO)
     copiadora(async () => {})
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copiar link' })))
+    passarToqueDuplo()
     await gerarLink()
     expect(await screen.findByDisplayValue(segundo.link)).toBeInTheDocument()
     expect(screen.queryByText('Copiado')).not.toBeInTheDocument()
@@ -717,6 +750,15 @@ describe('link de nova senha', () => {
     expect(pedidos(ROTA)).toHaveLength(1)
     expect(await botaoBloquear()).toBeEnabled()
   })
+  it('com um link já aberto, um segundo toque logo depois da resposta não gera outro', async () => {
+    simular(ROTA, json(201, feito))
+    await abrirTela()
+    await gerarLink()
+    await titulo(PRONTO)
+    passarToqueDuplo()
+    await tocarDeNovoComAResposta(await botaoDoLink())
+    expect(pedidos(ROTA)).toHaveLength(2)
+  })
   it.each([
     ['bloquear', json(204)],
     ['um bloqueio sem resposta, que pode ter valido,', semRede],
@@ -726,6 +768,7 @@ describe('link de nova senha', () => {
     await abrirTela()
     await gerarLink()
     await titulo(PRONTO)
+    passarToqueDuplo()
     await tocarEmBloquear()
     await confirmar()
     expect(await titulo('Convidar alguém')).toBeInTheDocument()
@@ -751,6 +794,7 @@ describe('link de nova senha', () => {
     await abrirTela(json(200, lista), json(200, depois))
     await gerarLink()
     await titulo(PRONTO)
+    passarToqueDuplo()
     await gerarLink()
     expect(await screen.findByRole('alert')).toHaveTextContent(detalhe)
     expect(campoDoLink()).not.toBeInTheDocument()
@@ -762,6 +806,7 @@ describe('link de nova senha', () => {
     await abrirTela()
     await gerarLink()
     await titulo(PRONTO)
+    passarToqueDuplo()
     await gerarLink()
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para confirmar. Gere de novo para receber um link que vale.')
     expect(campoDoLink()).not.toBeInTheDocument()

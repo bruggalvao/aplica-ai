@@ -189,11 +189,54 @@ test('o dono desiste, bloqueia e desbloqueia uma pessoa', async ({ page }) => {
   expect(pedidos).toEqual(['PUT'])
 
   await alturaDeToque(botaoDaLinha(page, 'Desbloquear'))
+  // Passa do tempo de um toque duplo: aqui são duas ações.
+  await page.waitForTimeout(500)
   await botaoDaLinha(page, 'Desbloquear').click()
 
   await expect(botaoDaLinha(page, 'Bloquear')).toBeVisible()
   await expect(titulo(page, 'Pessoas')).toBeFocused()
   expect(pedidos).toEqual(['PUT', 'DELETE'])
+})
+
+/** Toca de novo assim que o botão destrava. Sai de dentro da página, para não depender da velocidade do Playwright. */
+const tocarAoDestravar = (botao: Locator) =>
+  botao.evaluate(
+    (alvo: HTMLButtonElement) =>
+      new Promise<void>((pronto, falhar) => {
+        const limite = setTimeout(() => falhar(new Error('o botão não travou e destravou')), 3000)
+        let travou = false
+        const observador = new MutationObserver(() => {
+          if (alvo.disabled) travou = true
+          else if (travou) {
+            observador.disconnect()
+            clearTimeout(limite)
+            alvo.click()
+            pronto()
+          }
+        })
+        observador.observe(alvo, { attributeFilter: ['disabled'] })
+        alvo.click()
+      }),
+  )
+
+test('um segundo toque logo depois da resposta não gera outro link', async ({ page }) => {
+  await simular(page, '/v1/account', { status: 200, json: dono })
+  await simular(page, '/v1/guests', SEM_CONVITES)
+  const gerados = await simular(page, '/v1/guests/2/password-reset', {
+    status: 201,
+    json: { link: 'http://localhost:4180/#nova-senha/codigo-de-exemplo', expira_em: '2026-12-22T18:10:00Z' },
+  })
+  await page.goto('/#convidados')
+  const gerar = botaoDaLinha(page, 'Link de nova senha')
+
+  // Na primeira vez o cartão abre; na segunda, ele já está aberto e nada se move na tela.
+  for (const total of [1, 2]) {
+    await tocarAoDestravar(gerar)
+    await expect(titulo(page, 'Link de nova senha pronto')).toBeVisible()
+    // Passa do tempo de um toque duplo, e um pedido a mais já teria saído.
+    await page.waitForTimeout(700)
+    expect(gerados).toHaveLength(total)
+  }
 })
 
 for (const largura of [null, 320, 360]) {

@@ -117,6 +117,19 @@ const excluir = async (senha = SENHA) => {
   await userEvent.type(campo(), senha)
   await userEvent.click(confirmar())
 }
+/** Avança só o relógio que separa um toque duplo de duas ações, sem espera de verdade. Uma vez por teste. */
+const passarToqueDuplo = () => {
+  const agora = performance.now.bind(performance)
+  vi.spyOn(performance, 'now').mockImplementation(() => agora() + 500)
+}
+/** Toca, espera a resposta e toca de novo no mesmo instante: o relógio parado tira do teste a velocidade do computador. */
+const tocarDeNovoComAResposta = async (alvo: HTMLElement) => {
+  vi.spyOn(performance, 'now').mockReturnValue(performance.now())
+  fireEvent.click(alvo)
+  expect(alvo).toBeDisabled()
+  await waitFor(() => expect(alvo).toBeEnabled())
+  await act(async () => void fireEvent.click(alvo))
+}
 const naTelaDeEntrar = () => screen.findByRole('heading', { name: 'Entrar' })
 
 describe('excluir a conta', () => {
@@ -147,6 +160,7 @@ describe('excluir a conta', () => {
     expect(campo()).toHaveFocus()
     expect(campo()).toHaveValue('senha-errada')
     expect(useSessao.getState().situacao).toBe('dentro')
+    passarToqueDuplo()
     await userEvent.clear(campo())
     await userEvent.type(campo(), `${SENHA}{Enter}`)
     expect(await screen.findByText(EXCLUIDA)).toBeInTheDocument()
@@ -209,6 +223,7 @@ describe('excluir a conta', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Não deu para confirmar. Tente de novo.')
       expect(pedidos('GET /v1/account')).toHaveLength(2)
       expect(campo()).toHaveValue(SENHA)
+      passarToqueDuplo()
       await userEvent.click(confirmar())
       expect(await screen.findByText(EXCLUIDA)).toBeInTheDocument()
     })
@@ -231,6 +246,13 @@ describe('excluir a conta', () => {
     expect(pedidos(ROTA)).toHaveLength(1)
     await act(async () => resposta.responder(204))
     expect(await screen.findByText(EXCLUIDA)).toBeInTheDocument()
+  })
+  it('um segundo toque logo depois da resposta não gasta outra tentativa', async () => {
+    simular(ROTA, senhaIncorreta)
+    await abrirDialogo()
+    await userEvent.type(campo(), 'senha-errada')
+    await tocarDeNovoComAResposta(confirmar())
+    expect(pedidos(ROTA)).toHaveLength(1)
   })
   it.each([
     ['no computador, no campo', true],
@@ -285,6 +307,7 @@ describe('excluir a conta', () => {
     await excluir()
     await waitFor(() => expect(campo()).toHaveAccessibleDescription('Senha incorreta.'))
     conferir()
+    passarToqueDuplo()
     await userEvent.click(confirmar())
     await screen.findByText(EXCLUIDA)
     conferir()

@@ -103,6 +103,14 @@ const abrir = async (perfil?: Perfil) => {
 const botao = (name: string | RegExp) => screen.getByRole('button', { name })
 const tocar = (name: string | RegExp) => userEvent.click(botao(name))
 const salvar = () => tocar('Salvar perfil')
+/** Toca, espera a resposta e toca de novo no mesmo instante: o relógio parado tira do teste a velocidade do computador. */
+const tocarDeNovoComAResposta = async (alvo: HTMLElement) => {
+  vi.spyOn(performance, 'now').mockReturnValue(performance.now())
+  fireEvent.click(alvo)
+  expect(alvo).toBeDisabled()
+  await waitFor(() => expect(alvo).toBeEnabled())
+  await act(async () => void fireEvent.click(alvo))
+}
 const cidade = () => screen.getByLabelText(/^Cidade/)
 const cartaoDeCargos = () => screen.getByRole('group', { name: /^Cargos/ })
 const painel = () => screen.getByRole('dialog', { name: 'Adicionar cargo' })
@@ -524,6 +532,12 @@ describe('salvar', () => {
     expect(enviados()).toEqual([dados])
     gravacao.responder(200, SALVO)
     expect(await screen.findByRole('button', { name: 'Salvar perfil' })).toBeEnabled()
+  })
+  it('um segundo toque logo depois da resposta não salva de novo', async () => {
+    simular('PUT /v1/profile', json(200, SALVO))
+    await abrir(SALVO)
+    await tocarDeNovoComAResposta(botao('Salvar perfil'))
+    expect(enviados()).toHaveLength(1)
   })
   it('erro da API aparece no campo certo, com tudo o que foi preenchido', async () => {
     const campos = [
