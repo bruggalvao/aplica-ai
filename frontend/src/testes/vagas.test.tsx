@@ -7,6 +7,7 @@ import { usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
 import { type Filtro, useVagas, type Vaga, type VagaCompleta } from '@/estado/vagas'
 import { completa, idDe, lista, vaga } from './dados-de-vagas'
+import { SEM_CANDIDATURAS } from './dados-de-candidaturas'
 import { CARGOS, NUNCA_SALVO } from './dados-de-perfil'
 
 const ana: Conta = { id: '1', email: 'ana@exemplo.com', dono: false, criada_em: '2026-12-14T00:00:00Z' }
@@ -515,6 +516,7 @@ describe('vagas novas no menu', () => {
   beforeEach(() => {
     simular('GET /v1/roles', json(200, { cargos: CARGOS }))
     simular('GET /v1/profile', json(200, NUNCA_SALVO))
+    for (const [endereco, vazia] of SEM_CANDIDATURAS) simular(`GET ${endereco}`, json(200, vazia))
   })
   it('em outra tela, pede só o número, uma vez', async () => {
     simularVagas(vaga(1, { nova: true }), vaga(2, { nova: true }))

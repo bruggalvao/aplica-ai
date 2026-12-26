@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, simular, simularPerfil, simularVagas, test } from './api'
+import { expect, simular, simularCandidaturas, simularPerfil, simularVagas, test } from './api'
 
 // Comprido de propósito: é o nome de quem entrou, no topo, no menu lateral e no menu da conta.
 const EMAIL = 'um-endereco-de-exemplo-bem-comprido-para-quebrar@exemplo.com'
@@ -27,6 +27,7 @@ async function abrir(page: Page, endereco: string) {
   await simular(page, '/v1/guests', { status: 200, json: { pessoas: [dono], convites: [] } })
   await simularPerfil(page)
   await simularVagas(page)
+  await simularCandidaturas(page)
   await page.goto(endereco)
   await expect(page.locator('main > div > *').first()).toBeVisible()
 }

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { type Resposta, TEMPO_LIMITE } from './acesso'
+import { useCandidaturas } from './candidaturas'
 import { useConvidados } from './convidados'
 import { useLoja } from './loja'
 import { apagarPerfilDoAparelho, usePerfil } from './perfil'
@@ -103,6 +104,7 @@ function esquecerDados() {
   useConvidados.getState().esquecer()
   usePerfil.getState().esquecer()
   useVagas.getState().esquecer()
+  useCandidaturas.getState().esquecer()
 }
 
 // Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.

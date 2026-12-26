@@ -199,3 +199,98 @@ export async function simularVagas(page: Page, vagas: Vaga[] = []) {
   })
   return guardado
 }
+
+type VagaGuardada = Pick<Vaga, 'modalidade' | 'cidade' | 'exterior' | 'nivel' | 'url' | 'nota' | 'descricao' | 'salario'> & { id: string | null }
+type Candidatura = {
+  id: string
+  empresa: string
+  cargo: string
+  plataforma: string
+  etapa: string
+  historico: { etapa: string; em: number }[]
+  enviadaEm: number
+  atualizadaEm: number
+  arquivada: boolean
+  notas: string
+  vaga: VagaGuardada | null
+}
+
+const DIA = 86_400_000
+export const idDaCandidatura = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`
+/** Enviada há `n` dias. */
+export const candidatura = (n: number, mais: Partial<Omit<Candidatura, 'vaga'>> = {}, daVaga: Partial<VagaGuardada> = {}): Candidatura => {
+  const { modalidade, cidade, exterior, nivel, url, nota, descricao, salario } = vaga(n)
+  const enviadaEm = Date.now() - n * DIA
+  return {
+    id: idDaCandidatura(n),
+    empresa: `Empresa ${n}`,
+    cargo: `Cargo ${n}`,
+    plataforma: 'Gupy',
+    etapa: 'enviada',
+    historico: [{ etapa: 'enviada', em: enviadaEm }],
+    enviadaEm,
+    atualizadaEm: enviadaEm,
+    arquivada: false,
+    notas: '',
+    vaga: { id: null, modalidade, cidade, exterior, nivel, url, nota, descricao, salario, ...daVaga },
+    ...mais,
+  }
+}
+/** A mesma, em entrevista desde ontem. */
+export const emEntrevista = (n: number, daVaga: Partial<VagaGuardada> = {}) => {
+  const base = candidatura(n, {}, daVaga)
+  const em = Date.now() - DIA
+  return { ...base, etapa: 'entrevista', atualizadaEm: em, historico: [...base.historico, { etapa: 'entrevista', em }] }
+}
+
+/** Lista, abre e muda a etapa, como a API. `falhas` recusa o `PATCH` ou o `DELETE` enquanto estiver lá.
+ * Só existe a volta da etapa: apagar a candidatura não tem simulação e derruba o teste. */
+export async function simularCandidaturas(page: Page, candidaturas: Candidatura[] = []) {
+  const guardado = { candidaturas: structuredClone(candidaturas), mudancas: [] as string[], falhas: new Map<string, number>() }
+  const achar = (url: string) => guardado.candidaturas.find((c) => c.id === new URL(url).pathname.split('/')[3])
+  await page.route(
+    (url) => url.pathname === '/v1/applications',
+    (rota) => {
+      const busca = new URL(rota.request().url()).searchParams
+      const [pagina, limite] = [Number(busca.get('pagina') ?? 1), Number(busca.get('limite') ?? 20)]
+      const doGrupo = guardado.candidaturas.filter((c) => c.etapa === busca.get('etapa')).toSorted((a, b) => b.enviadaEm - a.enviadaEm)
+      const dados = doGrupo.slice((pagina - 1) * limite, pagina * limite).map((c) => ({ ...c, vaga: c.vaga && { ...c.vaga, descricao: undefined } }))
+      const total = doGrupo.length
+      return rota.fulfill({ status: 200, json: { dados, pagina, limite, quantidade: dados.length, total, totalPaginas: Math.ceil(total / limite) } })
+    },
+  )
+  await page.route('**/v1/applications/*', (rota) => {
+    // Só a leitura: qualquer outro método aqui apagaria ou trocaria a candidatura.
+    if (rota.request().method() !== 'GET') return rota.fallback()
+    const achada = achar(rota.request().url())
+    return rota.fulfill(achada ? { status: 200, json: achada } : problema(404, 'Esta candidatura não existe.'))
+  })
+  await page.route(/\/v1\/applications\/[^/]+\/(stage|stages\/\d+)$/, async (rota) => {
+    // Demora um pouco, como de verdade: sem isso, a resposta às vezes chega entre os dois toques de um toque duplo.
+    await new Promise((pronto) => setTimeout(pronto, 200))
+    const metodo = rota.request().method()
+    const achada = achar(rota.request().url())
+    if (!achada) return rota.fulfill(problema(404, 'Esta candidatura não existe.'))
+    guardado.mudancas.push(`${metodo} ${Number(achada.id.slice(-12))}`)
+    const falha = guardado.falhas.get(metodo)
+    if (falha) return rota.fulfill(problema(falha, 'Não deu.'))
+    if (metodo === 'PATCH') {
+      const { etapa, atualizadaEm } = rota.request().postDataJSON() as { etapa: string; atualizadaEm: number }
+      if (atualizadaEm !== achada.atualizadaEm) return rota.fulfill(problema(409, 'Mudou em outro lugar.'))
+      achada.historico.push({ etapa, em: Date.now() })
+    } else {
+      if (
+        !rota
+          .request()
+          .url()
+          .endsWith(`/${achada.historico.at(-1)?.em}`)
+      )
+        return rota.fulfill(problema(409, 'Não é a última.'))
+      achada.historico.pop()
+    }
+    achada.etapa = achada.historico.at(-1)?.etapa ?? 'enviada'
+    achada.atualizadaEm = Date.now()
+    return rota.fulfill({ status: 200, json: achada })
+  })
+  return guardado
+}

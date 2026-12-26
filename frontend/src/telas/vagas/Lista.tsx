@@ -25,7 +25,7 @@ const filtrar = (filtro: Filtro) => {
 type PropsRecado = { titulo: string; texto?: ReactNode; icone?: ReactNode; acao: string; tipo?: TipoBotao; aoClicar: () => void }
 
 /** A tela sem lista: o que houve e o que dá para fazer. */
-function Recado({ titulo, texto, icone = <Marca />, acao, tipo = 'escuro', aoClicar }: PropsRecado) {
+export function Recado({ titulo, texto, icone = <Marca />, acao, tipo = 'escuro', aoClicar }: PropsRecado) {
   return (
     <Painel className="grid justify-items-center gap-3 py-10 text-center">
       {icone}
@@ -97,6 +97,24 @@ function Carregando() {
   )
 }
 
+type PropsMais = { mais: 'parado' | 'carregando' | 'erro'; oQue: string; aoClicar: () => void }
+
+/** A próxima página. A falha não tira da tela o que já veio. */
+export function MostrarMais({ mais, oQue, aoClicar }: PropsMais) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+      <Botao tipo="escuro" aria-busy={mais === 'carregando'} onClick={aoClicar}>
+        {mais === 'carregando' ? 'Carregando…' : 'Mostrar mais'}
+      </Botao>
+      {mais === 'erro' && (
+        <p role="alert" className="text-texto-erro texto-legenda-media">
+          Não consegui carregar mais {oQue}.
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
   const { temMais, mais } = useVagas()
   const itens = useVisiveis()
@@ -116,18 +134,7 @@ function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
           </li>
         ))}
       </ul>
-      {temMais && (
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
-          <Botao tipo="escuro" aria-busy={mais === 'carregando'} onClick={() => void mostrarMais()}>
-            {mais === 'carregando' ? 'Carregando…' : 'Mostrar mais'}
-          </Botao>
-          {mais === 'erro' && (
-            <p role="alert" className="text-texto-erro texto-legenda-media">
-              Não consegui carregar mais vagas.
-            </p>
-          )}
-        </div>
-      )}
+      {temMais && <MostrarMais mais={mais} oQue="vagas" aoClicar={() => void mostrarMais()} />}
     </>
   )
 }

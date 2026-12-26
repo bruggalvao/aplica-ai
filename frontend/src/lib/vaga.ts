@@ -16,15 +16,17 @@ export function lugar({ modalidade, cidade, exterior }: Pick<Vaga, 'modalidade' 
 /** No cartão, remoto sem cidade é só "Remoto": ali a cidade não faz falta. */
 export const lugarNoCartao = (vaga: Vaga) => (vaga.modalidade === 'remoto' && !vaga.cidade && !vaga.exterior ? MODALIDADE.remoto : lugar(vaga))
 
-export const nivel = (vaga: Vaga) => (vaga.nivel ? NIVEL[vaga.nivel] : 'Nível não informado')
+export const nivel = (vaga: Pick<Vaga, 'nivel'>) => (vaga.nivel ? NIVEL[vaga.nivel] : 'Nível não informado')
 
 const dia = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 
-/** Quando a vaga chegou, no fuso do aparelho. */
-export function encontrada({ encontrada_em, fonte }: Vaga, agora = Date.now()) {
-  const em = Date.parse(encontrada_em)
+/** O dia e a fonte, no fuso do aparelho. */
+export function diaEFonte(em: number, fonte: string, agora = Date.now()) {
   const dias = diasEntre(em, agora)
   // O relógio do aparelho pode estar atrasado: uma vaga nunca é de amanhã.
   const quando = dias <= 0 ? 'Hoje' : dias === 1 ? 'Ontem' : dia.format(em)
   return `${quando}, no ${fonte}`
 }
+
+/** Quando a vaga chegou. */
+export const encontrada = ({ encontrada_em, fonte }: Vaga, agora?: number) => diaEFonte(Date.parse(encontrada_em), fonte, agora)
