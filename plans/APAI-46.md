@@ -1,8 +1,10 @@
 # Plan APAI-46 — Arrastar o cartão, com tutorial
 
-Spec: `specs/004-vagas-e-triagem.md` (critérios 4 e 5) · Jira: [APAI-46](https://projectsbgg.atlassian.net/browse/APAI-46) · Branch: `feat/APAI-46-arrastar` · Base: `origin/main` em `9699f77` (APAI-44 já juntada) · Só portal · Risco médio
+Spec: `specs/004-vagas-e-triagem.md` (critérios 4 e 5) · Jira: [APAI-46](https://projectsbgg.atlassian.net/browse/APAI-46) · Branch: `feat/APAI-46-arrastar` · Base: `origin/main` em `9699f77` (APAI-44 já juntada) · Portal e uma linha do CI · **`risk:high`**
 
 Versão de 26/12/2026. Substitui o rascunho de 25/12. "Medido" quer dizer ensaiado numa cópia descartável da `main`, com o iPhone e o Android simulados do Playwright.
+
+**Ajuste de 26/12, com o PR #34 aberto:** entrou a exceção "Limite de tempo do check", e o risco passou de médio para alto por causa dela.
 
 ## Goal
 
@@ -90,6 +92,26 @@ No celular, a pessoa favorita arrastando o cartão para a direita, descarta arra
     `apagarPerfilDoAparelho` só apaga `aplicaai:perfil*`: não mudar.
 23. **O que é da conta continua saindo com ela:** cartão, favorita, descarte e aviso já zeram em `esquecerDados()`. O arraste não guarda nada fora do componente.
 
+### Limite de tempo do check
+
+24. **Única mudança permitida em `.github/`:** em `.github/workflows/frontend.yml`, no job `telas` (`Telas do portal`), uma linha:
+
+    ```diff
+       telas:
+         name: Telas do portal
+         runs-on: ubuntu-latest
+    -    timeout-minutes: 10
+    +    timeout-minutes: 20
+    ```
+
+    O job `verificar` (`Portal`) continua em 10. Nada mais muda: nomes, gatilhos, passos, permissões, processos, repetição e proteção da `main`.
+25. **Por quê:** o limite serve para parar um check travado, e aqui ele corta testes que estão andando.
+    - `main` em `9699f77`: 435 testes em 8,0 min, mais cerca de 45 s de preparação.
+    - `5424db2` e `a75522c`: 531 testes, cancelados aos 10 min com pelo menos 400 terminados e nenhuma falha até ali. Encurtar o arquivo não bastou.
+    - Estimativa para a suíte inteira: cerca de 12 min. Com 20 sobra folga para a variação do GitHub, e um check travado ainda para sozinho.
+    - O plano da APAI-23 já previa aumentar esse limite quando a medição passasse de 5 min.
+26. **Se passar de 15 min num PR futuro, não aumentar de novo:** dividir o check ou medir mais processos, em tarefa própria.
+
 ## Steps
 
 1. **`decidirGesto`, testes primeiro:** 109 e 110 px, 499 e 500 px/s, 39 e 40 px, volta rápida, cancelado com 200 px, os dois lados.
@@ -109,6 +131,7 @@ No celular, a pessoa favorita arrastando o cartão para a direita, descarta arra
 
 7. Repetir `arrastar.e2e.ts` com `--repeat-each=10` no iPhone e no Android, sem falha. Não rodar junto com os testes de unidade: com carga, cinco deles passaram do tempo no ensaio e passaram sozinhos depois.
 8. Verificações do portal, os cinco checks e este plano copiado para `plans/APAI-46.md` no PR. Capturas da faixa e do tutorial para o Designer.
+9. **Limite do check:** a linha da decisão 24 num commit só dela, com o selo `risk:high` e o motivo no corpo do PR. Anotar ali, do log do GitHub, a duração e quantos testes rodaram, passaram e foram pulados.
 
 ## Testes atuais que mudam
 
@@ -122,8 +145,10 @@ No ensaio, sem trocar esse texto, os 661 testes de unidade passaram com o cartã
 - `preventDefault` em `touchmove`: trava a rolagem no iPhone.
 - Ação que só exista pelo gesto.
 - Vibração, som ou alças no cartão: não estão no desenho.
-- Mexer em `estado/marcas.ts`, na API, em `.github/` ou na configuração dos testes.
-- Aumentar o tempo limite ou ligar repetição para um teste passar.
+- Mexer em `estado/marcas.ts`, na API ou na configuração dos testes.
+- Mexer em `.github/` além da linha da decisão 24.
+- Aumentar o tempo limite **de um teste** ou ligar repetição para ele passar. A decisão 24 muda só o limite do job inteiro.
+- Tirar ou pular teste para caber no tempo.
 - Produção, Neon, porta 5432 e qualquer coisa do FastApply.
 
 ## Out of scope
@@ -135,10 +160,11 @@ No ensaio, sem trocar esse texto, os 661 testes de unidade passaram com o cartã
 
 ## Risk
 
-Médio: o gesto grava direto, mas tudo tem "Desfazer".
+**Alto (`risk:high`)** só pela regra do `AGENTS.md`: todo PR que muda `.github/` é. O risco do app continua médio: o gesto grava direto, mas tudo tem "Desfazer".
 
 - **Aparelho de verdade:** o simulador não prova o "voltar" pela borda nem a disputa com a rolagem no iPhone. Conferir em iPhone e Android antes de publicar.
 - **@Designer, confirmar na revisão:** os números que a spec não dá (24 px de borda, 500 px/s com 40 px) e a palavra "Favorita" na faixa de quem já é favorita. Não trava o começo.
+- **@Reviewer e @Security, no log do check `Telas do portal`:** a etapa terminou sozinha, sem falha nem cancelamento; o total é o esperado (531, se nenhum teste entrar ou sair); os pulados são só os de `arrastar.e2e.ts` que não valem para aquele aparelho; os 435 que já existiam rodaram. No diff de `.github/`, uma linha só.
 - **@Reviewer:** `isPrimary`, `pointercancel`, clique barrado só depois de 40 px e gravação na hora de soltar.
 - **@Tester:** rolagem rápida em diagonal numa lista longa, dedo tremendo e troca de conta no meio do arraste.
 - **@Security:** a chave nova não tem dado pessoal e sobrevive à saída de propósito.
