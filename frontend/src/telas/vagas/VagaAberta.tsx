@@ -1,20 +1,29 @@
 import { type MouseEvent, type Ref, useEffect } from 'react'
-import { Botao } from '@/componentes/ui/Botao'
+import { Botao, classeBotao } from '@/componentes/ui/Botao'
 import { devolver, favoritar } from '@/estado/marcas'
 import { comAMesmaConta } from '@/estado/sessao'
 import { useVagas, type VagaCompleta } from '@/estado/vagas'
+import { nomeDaEtapa } from '@/lib/candidatura'
 import { cn } from '@/lib/cn'
 import { useUmPorVez } from '@/lib/um-por-vez'
 import { encontrada, lugar, nivel } from '@/lib/vaga'
-import { Candidatar } from './Candidatar'
+import { type AoCandidatar, Candidatar, LinkDaVaga } from './Candidatar'
 import { Coracao } from './Marcas'
 import { Nota } from './Nota'
+import { PE_FIXO, Situacao } from './Situacao'
 import { Descricao, Fatos, VagaInteira } from './VagaInteira'
 
-/** Descartar e Favoritar. A que já virou candidatura não se descarta. */
-function Acoes({ vaga, aoDescartar }: { vaga: VagaCompleta; aoDescartar: (clique: MouseEvent) => void }) {
+type DaVaga = {
+  marcando: boolean
+  aoMarcar: (clique: MouseEvent) => void
+  aoDescartar: (clique: MouseEvent) => void
+}
+
+/** Descartar, Me candidatei e Favoritar. A que já virou candidatura não se descarta nem se marca de novo. */
+function Acoes({ vaga, marcando, aoMarcar, aoDescartar }: { vaga: VagaCompleta } & DaVaga) {
   const [, rodar] = useUmPorVez()
-  const naLargura = 'max-lg:flex-1'
+  // Os três cabem em uma linha a partir de 360 px.
+  const naLargura = 'max-lg:flex-auto max-lg:px-2'
   return (
     <div className="flex flex-wrap gap-2">
       {!vaga.candidatura &&
@@ -27,6 +36,11 @@ function Acoes({ vaga, aoDescartar }: { vaga: VagaCompleta; aoDescartar: (clique
             Descartar
           </Botao>
         ))}
+      {!vaga.candidatura && (
+        <Botao tipo="escuro" aria-busy={marcando} className={naLargura} onClick={aoMarcar}>
+          {marcando ? 'Salvando...' : 'Me candidatei'}
+        </Botao>
+      )}
       <Botao
         tipo="escuro"
         aria-pressed={vaga.favorita}
@@ -40,10 +54,31 @@ function Acoes({ vaga, aoDescartar }: { vaga: VagaCompleta; aoDescartar: (clique
   )
 }
 
-type Props = { id: string; titulo: Ref<HTMLHeadingElement>; aoVoltar: () => void; aoDescartar: (clique: MouseEvent) => void }
+/** A vaga já está em Candidaturas: é lá que se corrige a marca. */
+function JaMarcada({ id, etapa }: NonNullable<VagaCompleta['candidatura']>) {
+  return (
+    <Situacao
+      etapa={etapa}
+      titulo="Esta vaga está em Candidaturas."
+      texto={nomeDaEtapa(etapa)}
+      className="lg:rounded-bloco"
+      faixa="grid gap-3 xl:grid-cols-[1fr_auto] xl:items-center"
+      acao={
+        <a
+          href={`#candidaturas/${id}`}
+          className={classeBotao('escuro', 'm', 'bg-texto-sobre-cor text-neutro-branco focus-visible:outline-texto-sobre-cor! lg:justify-self-start')}
+        >
+          Ver em Candidaturas
+        </a>
+      }
+    />
+  )
+}
+
+type Props = { id: string; titulo: Ref<HTMLHeadingElement>; aoVoltar: () => void; aoCandidatar: AoCandidatar } & DaVaga
 
 /** A vaga inteira: no celular, por cima da lista; no computador, na coluna ao lado. */
-export function VagaAberta({ id, titulo, aoVoltar, aoDescartar }: Props) {
+export function VagaAberta({ id, titulo, aoVoltar, aoCandidatar, ...acoes }: Props) {
   const abrir = () => comAMesmaConta(() => useVagas.getState().abrir(id))
   useEffect(() => {
     void comAMesmaConta(() => useVagas.getState().abrir(id))
@@ -65,6 +100,7 @@ export function VagaAberta({ id, titulo, aoVoltar, aoDescartar }: Props) {
     >
       {vaga && (
         <>
+          {vaga.candidatura && <JaMarcada {...vaga.candidatura} />}
           <Fatos
             fatos={[
               ['Onde', lugar(vaga)],
@@ -73,9 +109,13 @@ export function VagaAberta({ id, titulo, aoVoltar, aoDescartar }: Props) {
               ['Encontrada', encontrada(vaga)],
             ]}
           />
-          <div className="flex flex-wrap items-center gap-2 max-lg:fixed max-lg:flex-col max-lg:items-stretch max-lg:inset-x-0 max-lg:bottom-0 max-lg:rounded-t-cartao max-lg:bg-superficie-lateral max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))] max-lg:sombra-flutuante">
-            <Candidatar vaga={vaga} tipo="primario" tamanho="g" />
-            <Acoes vaga={vaga} aoDescartar={aoDescartar} />
+          <div className={cn('flex flex-wrap items-center gap-2 max-lg:flex-col max-lg:items-stretch', PE_FIXO)}>
+            {vaga.candidatura ? (
+              <LinkDaVaga url={vaga.url} nome="Abrir vaga no site" rotulo={`Abrir vaga no site: ${vaga.cargo}, em outra aba`} tipo="escuro" tamanho="g" />
+            ) : (
+              <Candidatar vaga={vaga} aoCandidatar={aoCandidatar} tipo="primario" tamanho="g" />
+            )}
+            <Acoes vaga={vaga} {...acoes} />
           </div>
           {/* No celular, depois da descrição. O espaço embaixo é o dos botões fixos. */}
           <Nota vaga={vaga} className="max-lg:order-last max-lg:pb-[198px]" />

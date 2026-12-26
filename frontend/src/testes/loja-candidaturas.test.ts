@@ -1,8 +1,8 @@
 import { type Candidatura, type Grupo, useCandidaturas } from '@/estado/candidaturas'
-import { virarEntrevista } from '@/estado/etapas'
+import { voltarEtapa, virarEntrevista } from '@/estado/etapas'
 import { useLoja } from '@/estado/loja'
 import { comAMesmaConta, type Conta, useSessao } from '@/estado/sessao'
-import { candidatura, EM, emEntrevista, idCand, listar, pagina, varias } from './dados-de-candidaturas'
+import { candidatura, EM, emEntrevista, guardada, idCand, listar, pagina, varias } from './dados-de-candidaturas'
 
 const ana: Conta = { id: '1', email: 'ana@exemplo.com', dono: false, criada_em: '2026-12-14T00:00:00Z' }
 const bia: Conta = { ...ana, id: '2', email: 'bia@exemplo.com' }
@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
-  // Nada nesta tela apaga candidatura, anotação ou entrevista: só a etapa volta atrás.
+  // Mudar de etapa nunca apaga candidatura, anotação ou entrevista: só a etapa volta atrás. Quem apaga é `corrigirMarca`, em correcao.test.ts.
   for (const pedido of feitos) if (pedido.startsWith('DELETE')) expect(pedido).toMatch(/^DELETE \/v1\/applications\/[^/]+\/stages\/\d+$/)
 })
 
@@ -353,6 +353,41 @@ it('se outro aparelho apagou e a tela já recarregou, "Desfazer" não tira do n�
   await responder(ver(1), 404, {})
   expect([cargos('enviada'), totais()]).toEqual([[2], [1, 1]])
   expect(aviso()?.texto).toBe('Esta candidatura não existe mais.')
+})
+
+describe('"Ainda não é entrevista", na candidatura aberta', () => {
+  async function comAberta() {
+    await comGrupos(varias(2, 2), [emEntrevista(1)])
+    void loja().abrir(idCand(1))
+    await responder(ver(1), 200, emEntrevista(1, { vaga: guardada(1, { descricao: 'Como era no dia.' }) }))
+  }
+  it('tira só a última etapa, sem perguntar, e a aberta muda junto, com a descrição', async () => {
+    await comAberta()
+    const voltando = voltarEtapa(emEntrevista(1))
+    await responder(voltar(1), 200, candidatura(1))
+    expect(await voltando).toBe(true)
+    expect(totais()).toEqual([2, 0])
+    expect(loja().aberta?.candidatura).toMatchObject({ etapa: 'enviada', vaga: { descricao: 'Como era no dia.' } })
+    expect(aviso()).toBeNull()
+  })
+  it('a falha avisa sem "Desfazer": o botão continua na tela', async () => {
+    await comAberta()
+    const voltando = voltarEtapa(emEntrevista(1))
+    await responder(voltar(1), 500, {})
+    expect(await voltando).toBe(false)
+    expect(aviso()).toEqual({ texto: 'Não deu para corrigir. Tente de novo.', erro: true, desfazer: undefined })
+    expect(totais()).toEqual([1, 1])
+    expect(loja().aberta?.candidatura?.etapa).toBe('entrevista')
+  })
+  it('já corrigida em outro aparelho: a leitura diz, e não some da tela', async () => {
+    await comAberta()
+    const voltando = voltarEtapa(emEntrevista(1))
+    await responder(voltar(1), 404, {})
+    await responder(ver(1), 200, candidatura(1))
+    expect(await voltando).toBe(true)
+    expect(totais()).toEqual([2, 0])
+    expect(loja().aberta?.candidatura?.etapa).toBe('enviada')
+  })
 })
 
 describe('falha ao desfazer', () => {

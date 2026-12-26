@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { pedir, type Resposta } from './acesso'
+import type { Etapa } from './candidaturas'
 
 export type Vaga = {
   id: string
@@ -17,7 +18,7 @@ export type Vaga = {
   nota: number | null
   encontrada_em: string
 }
-export type VagaCompleta = Vaga & { descricao: string; salario: string | null; descartada: boolean; candidatura: object | null }
+export type VagaCompleta = Vaga & { descricao: string; salario: string | null; descartada: boolean; candidatura: { id: string; etapa: Etapa } | null }
 /** O que a pessoa marca na vaga aberta. */
 export type Marcas = Pick<VagaCompleta, 'favorita' | 'nota' | 'descartada'>
 export type ListaDeVagas = { itens: Vaga[]; total: number; tem_mais: boolean }

@@ -8,15 +8,15 @@ Um app para receber vagas de emprego que combinam com você e acompanhar suas ca
 ## O que já existe
 
 - **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. O dono gera, copia e cancela os convites na tela **Convidados** ([como convidar](backend/README.md#convidar-alguém)).
-- **Telas de dentro do app:** **Vagas**, **Candidaturas** e **Perfil**, mais **Convidados** para o dono. A tela **Vagas** já lê a API (lista, filtros, descrição completa, favoritar, descartar com desfazer, nota de 1 a 10 e botão **Candidatar**), mas abre vazia até a busca existir. **Candidaturas** também lê a API: dois grupos (**Me candidatei** e **Entrevista**), **Virou entrevista** com desfazer e a cópia guardada da vaga.
+- **Telas de dentro do app:** **Vagas**, **Candidaturas** e **Perfil**, mais **Convidados** para o dono. A tela **Vagas** já lê a API (lista, filtros, descrição completa, favoritar, descartar com desfazer, nota de 1 a 10, botão **Candidatar**, que na volta do site pergunta se você se candidatou, e **Me candidatei** com desfazer), mas abre vazia até a busca existir. **Candidaturas** também lê a API: dois grupos (**Me candidatei** e **Entrevista**), **Virou entrevista** com desfazer, a cópia guardada da vaga e a correção de uma marca errada, que pergunta antes de apagar uma candidatura que já avançou.
 - **Perfil:** guarda na sua conta o que você procura (cargos, nível, cidade, remoto ou presencial) e os horários da busca, e aparece igual em outro aparelho. A busca ainda não está ligada. É também onde a pessoa exclui a própria conta.
-- **Candidaturas e entrevistas:** a API já sabe guardar. A tela mostra as candidaturas e marca a entrevista, mas ainda não dá para criar uma candidatura pelo portal, e as anotações e os dados de cada entrevista só existem na API.
+- **Candidaturas e entrevistas:** a API já sabe guardar. Pelo portal dá para marcar e desmarcar a candidatura e a entrevista. As anotações e os dados de cada entrevista só existem na API.
 - **Robô:** busca vagas e envia candidaturas por comandos digitados no computador. Ele não está ligado ao app.
 
 ## O que ainda vem na primeira versão
 
 - Busca automática de vagas, até 2 vezes por dia.
-- Confirmação de "Me candidatei" e arrastar cartão no celular.
+- Arrastar cartão no celular.
 - App instalável no celular.
 - Publicação na internet, usando só planos grátis.
 

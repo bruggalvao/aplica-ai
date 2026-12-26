@@ -383,6 +383,9 @@
 #avisos[data-embaixo="vaga"] {
   bottom: calc(134px + max(20px, env(safe-area-inset-bottom)));
 }
+#avisos[data-embaixo="candidatura"] {
+  bottom: calc(82px + max(20px, env(safe-area-inset-bottom)));
+}
 #avisos[data-embaixo] > * {
   width: 100%;
 }

@@ -36,8 +36,8 @@ async function trocar({ candidatura, para, pedido, falha, desfazer }: Troca): Pr
   const status = resposta.tipo === 'recusa' ? resposta.status : null
   // A sessão acabou: quem resolve é a sessão.
   if (status === 401) return null
-  // Ao desfazer, o 404 também é o da etapa que já foi desfeita: só a leitura diz qual dos dois é.
-  if (status === 404 && !desfazer) return naoExiste()
+  // Ao voltar a etapa, o 404 também é o da que já foi desfeita: só a leitura diz qual dos dois é.
+  if (status === 404 && para === 'entrevista') return naoExiste()
   if (status !== null && status !== 404 && status !== 409) {
     avisar(falha, desfazer)
     return null
@@ -75,6 +75,18 @@ async function desfazer(candidatura: Candidatura, em: number, aoVoltar?: () => v
     desfazer: () => void desfazer(candidatura, em, aoVoltar),
   })
   if (voltou) aoVoltar?.()
+}
+
+/** "Ainda não é entrevista", na candidatura aberta: o mesmo que "Desfazer", com o botão ainda na tela para tentar de novo. */
+export async function voltarEtapa(candidatura: Candidatura): Promise<boolean> {
+  const { id, historico } = candidatura
+  const voltou = await gravar({
+    candidatura,
+    para: historico.at(-2)?.etapa ?? 'enviada',
+    pedido: () => pedir('DELETE', `/v1/applications/${id}/stages/${historico.at(-1)?.em}`, undefined, false),
+    falha: 'Não deu para corrigir. Tente de novo.',
+  })
+  return voltou !== null
 }
 
 type Opcoes = {

@@ -4,6 +4,7 @@ import { useCandidaturas } from './candidaturas'
 import { useConvidados } from './convidados'
 import { useLoja } from './loja'
 import { apagarPerfilDoAparelho, usePerfil } from './perfil'
+import { usePergunta } from './pergunta'
 import { useVagas } from './vagas'
 
 export type Conta = { id: string; email: string; dono: boolean; criada_em: string }
@@ -98,6 +99,12 @@ export async function comAMesmaConta<T>(pedido: () => Promise<Resposta<T>>): Pro
   return resposta
 }
 
+/** Como `comAMesmaConta`, mas a sessão que acabou também é `null`: a tela não diz nada, e a sessão leva à entrada. */
+export async function comASessao<T>(pedido: () => Promise<Resposta<T>>): Promise<Resposta<T> | null> {
+  const resposta = await comAMesmaConta(pedido)
+  return resposta?.tipo === 'recusa' && resposta.status === 401 ? null : resposta
+}
+
 /** As lojas de dados voltam ao começo. */
 function esquecerDados() {
   useLoja.setState(useLoja.getInitialState(), true)
@@ -105,6 +112,7 @@ function esquecerDados() {
   usePerfil.getState().esquecer()
   useVagas.getState().esquecer()
   useCandidaturas.getState().esquecer()
+  usePergunta.setState({ pergunta: null })
 }
 
 // Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.

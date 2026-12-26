@@ -10,12 +10,15 @@ export function Topo({ rota = 'vagas' }: { rota?: Rota }) {
   const pessoa = usePessoa()
   const { titulo, resumo } = useCabecalho(rota)
   const comVagaAberta = useVagaAberta() !== null
+  const comCandidaturaAberta = useVagaAberta('candidaturas') !== null
   return (
     <header
       className={cn(
         'relative z-20 flex items-center gap-x-2.5 px-4 pt-4 pb-4 lg:items-start lg:gap-x-4 lg:px-8 lg:pt-6 lg:pb-6',
         // No celular a vaga cobre a tela: o que fica atrás sai do teclado e do leitor de tela.
         comVagaAberta && 'max-lg:invisible',
+        // No computador, "Voltar para Candidaturas" fica no lugar do título.
+        comCandidaturaAberta && 'lg:hidden',
       )}
     >
       <a href="#vagas" aria-label="AplicaAi, ir para Vagas" className="lg:hidden">

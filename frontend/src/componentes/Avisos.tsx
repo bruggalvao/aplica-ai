@@ -11,8 +11,10 @@ export function Avisos() {
   const aviso = useLoja((s) => s.aviso)
   const numero = useLoja((s) => s.numero)
   const avisar = useLoja((s) => s.avisar)
-  // Só em Vagas há botões fixos embaixo.
+  // A vaga aberta tem botões fixos embaixo; a candidatura aberta, um só.
   const vagaAberta = useVagaAberta('vagas') !== null
+  const candidaturaAberta = useVagaAberta('candidaturas') !== null
+  const lugar = vagaAberta ? 'vaga' : candidaturaAberta ? 'candidatura' : 'lista'
   const camada = useRef<HTMLDivElement>(null)
   const comDesfazer = aviso?.desfazer ? aviso : null
 
@@ -28,7 +30,7 @@ export function Avisos() {
   }, [aviso, avisar])
 
   return (
-    <div id="avisos" ref={camada} popover="manual" data-embaixo={comDesfazer ? (vagaAberta ? 'vaga' : 'lista') : undefined}>
+    <div id="avisos" ref={camada} popover="manual" data-embaixo={comDesfazer ? lugar : undefined}>
       {comDesfazer ? <ComDesfazer key={numero} aviso={comDesfazer} /> : <IslandToast message={aviso?.texto ?? null} icon={aviso?.erro ? '!' : undefined} />}
     </div>
   )
