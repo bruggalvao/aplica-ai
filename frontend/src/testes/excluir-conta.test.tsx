@@ -6,6 +6,7 @@ import { useLoja } from '@/estado/loja'
 import { usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
 import { CARGOS, SALVO } from './dados-de-perfil'
+import { SEM_VAGAS } from './dados-de-vagas'
 
 const ROTA = 'POST /v1/account/delete'
 const SENHA = 'senha-atual-de-teste'
@@ -74,6 +75,7 @@ beforeEach(() => {
   simular('GET /v1/account', json(200, conta))
   simular('GET /v1/roles', json(200, { cargos: CARGOS }))
   simular('GET /v1/profile', json(200, SALVO))
+  for (const [endereco, vazia] of SEM_VAGAS) simular(`GET ${endereco}`, json(200, vazia))
   buscar.mockReset()
   buscar.mockImplementation(async (url, opcoes) => {
     const pedido = `${opcoes?.method ?? 'GET'} ${String(url)}`

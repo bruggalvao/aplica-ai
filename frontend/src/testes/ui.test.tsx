@@ -61,6 +61,29 @@ describe('componentes do Design System', () => {
     expect(screen.getByRole('radio', { name: 'Dia' })).toHaveAttribute('aria-checked', 'false')
   })
 
+  it('na opção segmentada, o Tab para só na ativa e as setas dão a volta', async () => {
+    render(
+      <LazyMotion features={domMax} strict>
+        <Exemplo />
+      </LazyMotion>,
+    )
+    await userEvent.tab()
+    expect(screen.getByRole('radio', { name: 'Dia' })).toHaveFocus()
+    for (const [tecla, nome] of [
+      ['{ArrowRight}', 'Semana'],
+      ['{ArrowRight}', 'Dia'],
+      ['{ArrowLeft}', 'Semana'],
+      ['{ArrowUp}', 'Dia'],
+      ['{ArrowDown}', 'Semana'],
+    ] as const) {
+      await userEvent.keyboard(tecla)
+      expect(screen.getByRole('radio', { name: nome })).toHaveFocus()
+      expect(screen.getByRole('radio', { name: nome })).toBeChecked()
+    }
+    await userEvent.tab()
+    expect(document.body).toHaveFocus()
+  })
+
   it('o aviso chama a ação de desfazer', async () => {
     const desfazer = vi.fn()
     render(<Aviso texto="Candidatura arquivada" acao={{ nome: 'Desfazer', aoClicar: desfazer }} />)

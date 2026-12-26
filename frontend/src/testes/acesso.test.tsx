@@ -7,6 +7,7 @@ import { useLoja } from '@/estado/loja'
 import { type Perfil, usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
 import { CARGOS, NUNCA_SALVO, SALVO } from './dados-de-perfil'
+import { SEM_VAGAS } from './dados-de-vagas'
 
 const CODIGO = 'Ab3_cod-igo'
 const SENHA = ' segredo comprido '
@@ -67,6 +68,7 @@ beforeEach(() => {
   api.clear()
   simular('/v1/roles', json(200, { cargos: CARGOS }))
   simular('/v1/profile', json(200, NUNCA_SALVO))
+  for (const [endereco, vazia] of SEM_VAGAS) simular(endereco, json(200, vazia))
   semSimulacao.length = 0
   localStorage.clear()
   sessionStorage.clear()

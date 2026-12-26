@@ -4,7 +4,9 @@ import { App } from '@/App'
 import { useConvidados } from '@/estado/convidados'
 import { usePerfil } from '@/estado/perfil'
 import { type Conta, useSessao } from '@/estado/sessao'
+import { useVagas } from '@/estado/vagas'
 import { CARGOS, NUNCA_SALVO } from './dados-de-perfil'
+import { SEM_VAGAS } from './dados-de-vagas'
 
 // As telas da v1 (specs/002-app-instalavel.md, critérios 1 a 4): o app só mostra o que já faz.
 
@@ -63,9 +65,11 @@ beforeEach(() => {
   useSessao.setState(inicial, true)
   useConvidados.getState().esquecer()
   usePerfil.getState().esquecer()
+  useVagas.getState().esquecer()
   api.clear()
   api.set('/v1/roles', json(200, { cargos: CARGOS }))
   api.set('/v1/profile', json(200, NUNCA_SALVO))
+  for (const [endereco, vazia] of SEM_VAGAS) api.set(endereco, json(200, vazia))
   semSimulacao.length = 0
   localStorage.clear()
   buscar.mockReset()
@@ -125,7 +129,8 @@ describe('endereços', () => {
     abrir('/#convidados')
     await titulo('Vagas')
     await waitFor(() => expect(location.hash).toBe('#vagas'))
-    expect(buscar.mock.calls.map(([url]) => url)).toEqual(['/v1/account'])
+    await screen.findByRole('heading', { level: 2, name: 'Ainda não há vagas.' })
+    expect(buscar.mock.calls.map(([url]) => String(url)).toSorted()).toEqual(['/v1/account', ...SEM_VAGAS.map(([endereco]) => endereco)].toSorted())
   })
   it('o dono continua abrindo Convidados', async () => {
     abrir('/#convidados', dono)
