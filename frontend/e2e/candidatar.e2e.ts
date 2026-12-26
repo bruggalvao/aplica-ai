@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { candidatura, emEntrevista, expect, idDaCandidatura, idDaVaga, simular, simularMarcas, test, vaga } from './api'
+import { candidatura, emEntrevista, expect, idDaCandidatura, idDaVaga, simular, simularMarcas, test, tutorialVisto, vaga } from './api'
 
 const conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026-12-22T00:00:00Z' }
 const DESCRICAO = Array.from({ length: 60 }, (_, i) => `Linha ${i + 1} da descrição.`).join('\n')
@@ -25,6 +25,7 @@ const passarDoToqueDuplo = (page: Page) => page.waitForTimeout(600)
 
 async function abrir(page: Page, endereco = '/#vagas', vagas = VAGAS, candidaturas: Parameters<typeof simularMarcas>[2] = []) {
   await page.context().route('https://site-da-vaga.exemplo/**', (rota) => rota.fulfill({ contentType: 'text/html', body: '<title>Site da vaga</title>' }))
+  await tutorialVisto(page)
   await simular(page, '/v1/account', { status: 200, json: conta })
   const guardado = await simularMarcas(page, vagas, candidaturas)
   await page.goto(endereco)

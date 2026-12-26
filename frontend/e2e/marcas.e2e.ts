@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, idDaVaga, simular, simularVagas, test, vaga } from './api'
+import { expect, idDaVaga, simular, simularVagas, test, tutorialVisto, vaga } from './api'
 
 const conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026-12-22T00:00:00Z' }
 const DESCRICAO = Array.from({ length: 60 }, (_, i) => `Linha ${i + 1} da descrição.`).join('\n')
@@ -18,6 +18,7 @@ const voltar = (page: Page) => page.getByRole('button', { name: 'Voltar para Vag
 
 /** Entra em Vagas e abre a de número `n` pelo cartão. */
 async function abrir(page: Page, n = 1, vagas = VAGAS) {
+  await tutorialVisto(page)
   await simular(page, '/v1/account', { status: 200, json: conta })
   const guardado = await simularVagas(page, vagas)
   await page.goto('/#vagas')

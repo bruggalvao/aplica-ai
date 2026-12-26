@@ -200,6 +200,9 @@ export async function simularVagas(page: Page, vagas: Vaga[] = []) {
   return guardado
 }
 
+/** Quem já viu o tutorial de arrastar neste aparelho. Sem isto ele abre no celular quando há vaga na lista, de propósito. */
+export const tutorialVisto = (page: Page) => page.addInitScript(() => localStorage.setItem('aplicaai:tutorial-arrastar', '1'))
+
 type VagaGuardada = Pick<Vaga, 'modalidade' | 'cidade' | 'exterior' | 'nivel' | 'url' | 'nota' | 'descricao' | 'salario'> & { id: string | null }
 type Candidatura = {
   id: string

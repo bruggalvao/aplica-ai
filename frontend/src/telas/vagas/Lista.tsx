@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { Marca } from '@/componentes/Marca'
 import { Botao, type TipoBotao } from '@/componentes/ui/Botao'
@@ -7,6 +8,7 @@ import { OpcaoSegmentada } from '@/componentes/ui/OpcaoSegmentada'
 import { irPara } from '@/estado/rota'
 import { comAMesmaConta } from '@/estado/sessao'
 import { FILTROS, type Filtro, useVagas, useVisiveis } from '@/estado/vagas'
+import { Arrastavel } from './Arrastavel'
 import type { AoCandidatar } from './Candidatar'
 import { Cartao } from './Cartao'
 import { Coracao } from './Marcas'
@@ -67,8 +69,8 @@ function Vazio({ filtro }: { filtro: Filtro }) {
   )
   const comoFavoritar = (
     <>
-      Abra uma vaga e <span className="lg:hidden">toque</span>
-      <span className="max-lg:hidden">clique</span> em Favoritar.
+      <span className="lg:hidden">Na lista, arraste uma vaga para a direita.</span>
+      <span className="max-lg:hidden">Abra uma vaga e clique em Favoritar.</span>
     </>
   )
   return (
@@ -116,9 +118,13 @@ export function MostrarMais({ mais, oQue, aoClicar }: PropsMais) {
   )
 }
 
-type PropsLista = { vagaAberta: string | null; aoCandidatar: AoCandidatar }
+type PropsLista = {
+  vagaAberta: string | null
+  aoCandidatar: AoCandidatar /** Depois de "Desfazer" o descarte feito arrastando. */
+  aoDevolver(id: string): void
+}
 
-function Cartoes({ vagaAberta, aoCandidatar }: PropsLista) {
+function Cartoes({ vagaAberta, aoCandidatar, aoDevolver }: PropsLista) {
   const { temMais, mais } = useVagas()
   const itens = useVisiveis()
   const lista = useRef<HTMLUListElement>(null)
@@ -131,18 +137,20 @@ function Cartoes({ vagaAberta, aoCandidatar }: PropsLista) {
   return (
     <>
       <ul ref={lista} className="grid gap-2">
-        {itens.map((vaga) => (
-          <li key={vaga.id}>
-            <Cartao vaga={vaga} aberta={vaga.id === vagaAberta} aoCandidatar={aoCandidatar} />
-          </li>
-        ))}
+        <AnimatePresence initial={false}>
+          {itens.map((vaga) => (
+            <Arrastavel key={vaga.id} vaga={vaga} aoDevolver={aoDevolver}>
+              <Cartao vaga={vaga} aberta={vaga.id === vagaAberta} aoCandidatar={aoCandidatar} />
+            </Arrastavel>
+          ))}
+        </AnimatePresence>
       </ul>
       {temMais && <MostrarMais mais={mais} oQue="vagas" aoClicar={() => void mostrarMais()} />}
     </>
   )
 }
 
-export function Lista({ vagaAberta, aoCandidatar }: PropsLista) {
+export function Lista({ vagaAberta, aoCandidatar, aoDevolver }: PropsLista) {
   const { filtro, situacao, temMais, totais } = useVagas()
   const temCartoes = useVisiveis().length > 0 || temMais
   useEffect(buscar, [])
@@ -167,7 +175,7 @@ export function Lista({ vagaAberta, aoCandidatar }: PropsLista) {
       {situacao === 'carregando' && <Carregando />}
       {situacao === 'erro' && <Falha comVagaAberta={vagaAberta !== null} />}
       {vazia && <Vazio filtro={filtro} />}
-      {temCartoes && <Cartoes vagaAberta={vagaAberta} aoCandidatar={aoCandidatar} />}
+      {temCartoes && <Cartoes vagaAberta={vagaAberta} aoCandidatar={aoCandidatar} aoDevolver={aoDevolver} />}
     </>
   )
 }
