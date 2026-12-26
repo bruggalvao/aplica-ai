@@ -197,6 +197,8 @@ test('sem internet, avisa, não diz que salvou e mantém o preenchido', async ({
   await expect(page.getByText('Perfil salvo')).toHaveCount(0)
   await expect(page.getByLabel('Cidade')).toHaveValue('Olinda')
   await context.setOffline(false)
+  // Passa do tempo de um toque duplo: aqui são duas ações.
+  await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Salvar perfil' }).click()
   await expect(page.locator('#avisos').getByRole('status')).toHaveText('Perfil salvo')
   expect(guardado.salvos).toHaveLength(1)

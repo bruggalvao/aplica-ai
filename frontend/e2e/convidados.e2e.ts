@@ -189,6 +189,8 @@ test('o dono desiste, bloqueia e desbloqueia uma pessoa', async ({ page }) => {
   expect(pedidos).toEqual(['PUT'])
 
   await alturaDeToque(botaoDaLinha(page, 'Desbloquear'))
+  // Passa do tempo de um toque duplo: aqui são duas ações.
+  await page.waitForTimeout(500)
   await botaoDaLinha(page, 'Desbloquear').click()
 
   await expect(botaoDaLinha(page, 'Bloquear')).toBeVisible()

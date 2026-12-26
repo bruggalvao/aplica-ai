@@ -38,6 +38,8 @@ for (const esquema of ['light', 'dark'] as const) {
     await expect(dialogo(page).getByRole('alert')).toHaveText(/Senha incorreta\./)
     await expect(campo(page)).toBeFocused()
 
+    // Passa do tempo de um toque duplo: aqui são duas ações.
+    await page.waitForTimeout(500)
     await campo(page).fill(SENHA)
     await confirmar(page).click()
     await expect(page.getByText('Sua conta foi excluída.')).toBeFocused()

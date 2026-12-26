@@ -8,10 +8,11 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+/** O botão não usa `disabled`, para o teste ver a trava e não o navegador. */
 function Tela({ acao }: { acao: () => Promise<unknown> }) {
   const [rodando, umPorVez] = useUmPorVez()
   return (
-    <button type="button" disabled={rodando} onClick={() => void umPorVez(acao).catch(() => {})}>
+    <button type="button" aria-busy={rodando} onClick={() => void umPorVez(acao).catch(() => {})}>
       Pedir
     </button>
   )
@@ -24,7 +25,7 @@ it('o segundo toque de um toque duplo é ignorado, mesmo com a resposta já rece
   const acao = vi.fn(async () => {})
   render(<Tela acao={acao} />)
   await tocar()
-  expect(botao()).toBeEnabled()
+  expect(botao()).toHaveAttribute('aria-busy', 'false')
   await tocar()
   expect(acao).toHaveBeenCalledTimes(1)
 })
@@ -60,7 +61,7 @@ it('com o pedido no ar, a trava dura o quanto ele durar, e a resposta lenta não
   render(<Tela acao={acao} />)
   await tocar()
   agora += 1500
-  expect(botao()).toBeDisabled()
+  expect(botao()).toHaveAttribute('aria-busy', 'true')
   await tocar()
   expect(acao).toHaveBeenCalledTimes(1)
   agora += 1500
@@ -72,7 +73,7 @@ it('uma ação que dá erro abre a trava', async () => {
   const acao = vi.fn(() => Promise.reject(new Error('falhou')))
   render(<Tela acao={acao} />)
   await tocar()
-  expect(botao()).toBeEnabled()
+  expect(botao()).toHaveAttribute('aria-busy', 'false')
   agora += 500
   await tocar()
   expect(acao).toHaveBeenCalledTimes(2)
