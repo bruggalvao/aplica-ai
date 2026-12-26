@@ -8,16 +8,15 @@ Um app para receber vagas de emprego que combinam com você e acompanhar suas ca
 ## O que já existe
 
 - **Criar conta e entrar com e-mail e senha:** já funciona pelas telas. O dono gera, copia e cancela os convites na tela **Convidados** ([como convidar](backend/README.md#convidar-alguém)).
-- **Telas de dentro do app:** **Vagas**, **Candidaturas** e **Perfil**, mais **Convidados** para o dono. As telas Vagas e Candidaturas ainda estão vazias.
+- **Telas de dentro do app:** **Vagas**, **Candidaturas** e **Perfil**, mais **Convidados** para o dono. A tela **Vagas** já lê a API (lista, filtros, descrição completa, favoritar, descartar com desfazer, nota de 1 a 10 e botão **Candidatar**), mas abre vazia até a busca existir; **Candidaturas** ainda está vazia.
 - **Perfil:** guarda na sua conta o que você procura (cargos, nível, cidade, remoto ou presencial) e os horários da busca, e aparece igual em outro aparelho. A busca ainda não está ligada. É também onde a pessoa exclui a própria conta.
 - **Candidaturas e entrevistas:** a API já sabe guardar, mas as telas ainda não usam isso.
 - **Robô:** busca vagas e envia candidaturas por comandos digitados no computador. Ele não está ligado ao app.
 
 ## O que ainda vem na primeira versão
 
-- Telas para recuperar a senha.
 - Busca automática de vagas, até 2 vezes por dia.
-- Favoritar, descartar e um botão **Candidatar**, que abre o site da vaga. Quem se candidata é você.
+- Tela **Candidaturas** ligada na API, confirmação de "Me candidatei" e arrastar cartão no celular.
 - App instalável no celular.
 - Publicação na internet, usando só planos grátis.
 

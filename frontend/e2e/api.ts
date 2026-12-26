@@ -120,7 +120,7 @@ type Vaga = {
   salario: string | null
   publicada_em: string | null
   descartada: boolean
-  candidatura: null
+  candidatura: object | null
 }
 
 export const idDaVaga = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -146,9 +146,10 @@ export const vaga = (n: number, mais: Partial<Vaga> = {}): Vaga => ({
   ...mais,
 })
 
-/** Lista, abre e marca como vista, como a API. Todo mundo que entra no portal faz estes pedidos, por causa do número no menu. */
+/** Lista, abre e guarda as marcas, como a API. `falhas` recusa a marca (`favorite`, `rating` ou `discard`) enquanto estiver lá.
+ * Todo mundo que entra no portal faz estes pedidos, por causa do número no menu. */
 export async function simularVagas(page: Page, vagas: Vaga[] = []) {
-  const guardado = { vagas: vagas.map((v) => ({ ...v })), vistas: [] as string[] }
+  const guardado = { vagas: vagas.map((v) => ({ ...v })), vistas: [] as string[], marcas: [] as string[], falhas: new Map<string, number>() }
   const serve: Record<string, (v: Vaga) => boolean> = {
     todas: () => true,
     novas: (v) => v.nova,
@@ -159,8 +160,11 @@ export async function simularVagas(page: Page, vagas: Vaga[] = []) {
     (url) => url.pathname === '/v1/jobs',
     (rota) => {
       const busca = new URL(rota.request().url()).searchParams
-      const doFiltro = guardado.vagas.filter(serve[busca.get('filtro') ?? 'todas'] as (v: Vaga) => boolean)
-      const inicio = doFiltro.findIndex((v) => v.id === busca.get('depois')) + 1
+      const serveNoFiltro = serve[busca.get('filtro') ?? 'todas'] as (v: Vaga) => boolean
+      const doFiltro = guardado.vagas.filter((v) => !v.descartada && !v.candidatura && serveNoFiltro(v))
+      // A última recebida pode ter sido descartada depois.
+      const ultima = guardado.vagas.findIndex((v) => v.id === busca.get('depois'))
+      const inicio = doFiltro.filter((v) => guardado.vagas.indexOf(v) <= ultima).length
       const fim = inicio + Number(busca.get('limite') ?? 20)
       // A descrição e o que vem junto só saem na vaga aberta.
       const itens = doFiltro.slice(inicio, fim).map(({ descricao, salario, publicada_em, descartada, candidatura, ...resumo }) => resumo)
@@ -175,6 +179,22 @@ export async function simularVagas(page: Page, vagas: Vaga[] = []) {
     const id = new URL(rota.request().url()).pathname.split('/')[3] as string
     guardado.vistas.push(id)
     for (const v of guardado.vagas) if (v.id === id) v.nova = false
+    return rota.fulfill({ status: 204 })
+  })
+  await page.route(/\/v1\/jobs\/[^/]+\/(favorite|rating|discard)$/, async (rota) => {
+    // Demora um pouco, como de verdade: sem isso, a resposta às vezes chega entre os dois toques de um toque duplo.
+    await new Promise((pronto) => setTimeout(pronto, 200))
+    const [id, marca] = new URL(rota.request().url()).pathname.split('/').slice(3) as [string, string]
+    const metodo = rota.request().method()
+    const corpo = rota.request().postDataJSON() as { nota: number } | null
+    guardado.marcas.push(`${metodo} ${marca} ${Number(id.slice(-12))}${corpo ? ` ${corpo.nota}` : ''}`)
+    const falha = guardado.falhas.get(marca)
+    if (falha) return rota.fulfill(problema(falha, 'Não deu.'))
+    const achada = guardado.vagas.find((v) => v.id === id)
+    if (!achada) return rota.fulfill(problema(404, 'Esta vaga não existe.'))
+    if (marca === 'favorite') achada.favorita = metodo === 'PUT'
+    if (marca === 'discard') achada.descartada = metodo === 'PUT'
+    if (marca === 'rating') achada.nota = corpo?.nota ?? null
     return rota.fulfill({ status: 204 })
   })
   return guardado

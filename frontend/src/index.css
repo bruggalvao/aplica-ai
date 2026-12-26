@@ -375,6 +375,25 @@
   margin-inline: auto;
 }
 
+/* Com "Desfazer", o aviso fica embaixo, acima do menu ou dos botões da vaga aberta. */
+#avisos[data-embaixo] {
+  inset: auto 0 104px;
+  padding: 0 16px;
+}
+#avisos[data-embaixo="vaga"] {
+  bottom: calc(134px + max(20px, env(safe-area-inset-bottom)));
+}
+#avisos[data-embaixo] > * {
+  width: 100%;
+}
+@media (min-width: 1024px) {
+  #avisos[data-embaixo] {
+    inset: auto 42px 32px auto;
+    width: 380px;
+    padding: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
