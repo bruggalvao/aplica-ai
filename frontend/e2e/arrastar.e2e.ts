@@ -5,8 +5,11 @@ const conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026
 const outra = { ...conta, id: '2', email: 'rui@exemplo.com' }
 const VAGAS = Array.from({ length: 12 }, (_, i) => vaga(i + 1, { nova: i === 0, favorita: i === 2 }))
 
-/** O celular em qualquer navegador, inclusive o do computador. */
-const CELULAR = { viewport: { width: 390, height: 844 }, hasTouch: true }
+/** No projeto do computador, repetir estes testes só repetiria o motor do Android. */
+const soNoCelular = () => test.skip(({ isMobile }) => !isMobile, 'só no celular')
+/** O navegador toma o gesto, e o cartão volta. */
+const interromper = (page: Page) =>
+  page.evaluate(() => dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7, isPrimary: true, pointerType: 'touch' })))
 const cartao = (page: Page, n: number) => page.getByRole('link', { name: `Cargo ${n}`, exact: true })
 const oCartao = (page: Page, n: number) => page.locator('main li').filter({ has: page.locator(`[data-vaga="${idDaVaga(n)}"]`) })
 const aviso = (page: Page) => page.locator('#avisos')
@@ -111,7 +114,7 @@ const arrastar = (page: Page, n: number, gesto: Gesto) =>
   )
 
 test.describe('no celular', () => {
-  test.use(CELULAR)
+  soNoCelular()
 
   test('para a direita favorita: o cartão volta, a etiqueta aparece, "Nova" fica, e "Desfazer" funciona', async ({ page }) => {
     const guardado = await abrirLista(page)
@@ -219,7 +222,8 @@ test.describe('no celular', () => {
     await arrastar(page, 2, { dx: 60, fim: 'nenhum' })
     await expect(faixa(2, 'Favoritar')).toBeVisible()
     await expect(faixa(2, 'Descartar')).toBeHidden()
-    await page.reload()
+    await interromper(page)
+    await noLugar(page, 2)
     await arrastar(page, 2, { dx: -60, fim: 'nenhum' })
     await expect(faixa(2, 'Descartar')).toBeVisible()
     await expect(faixa(2, 'Favoritar')).toBeHidden()
@@ -307,9 +311,9 @@ test.describe('no celular', () => {
 })
 
 test.describe('com toque de verdade', () => {
-  test.use(CELULAR)
+  soNoCelular()
   // O Playwright não sabe mandar um arraste de dedo ao WebKit.
-  test.beforeEach(({ browserName }) => test.skip(browserName !== 'chromium', 'só o Chrome aceita toque de verdade no teste'))
+  test.skip(({ browserName }) => browserName !== 'chromium', 'só o Chrome aceita toque de verdade no teste')
 
   type Ponto = { x: number; y: number }
   async function tocar(cdp: CDPSession, de: Ponto, para: Ponto, passos = 10) {
@@ -387,7 +391,7 @@ test.describe('tutorial', () => {
   })
 
   test.describe('no celular', () => {
-    test.use(CELULAR)
+    soNoCelular()
 
     const FECHAR: Record<string, (page: Page) => Promise<unknown>> = {
       'em "Entendi"': (page) => entendi(page).click(),
@@ -469,13 +473,17 @@ test.describe('tutorial', () => {
 
     for (const largura of [320, 360, 390])
       test(`em ${largura} px, a faixa e o tutorial cabem nos dois temas`, async ({ page }) => {
+        const nosDoisTemas = async (conferir: () => Promise<void>) => {
+          for (const colorScheme of ['light', 'dark'] as const) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+            await conferir()
+          }
+        }
         await page.setViewportSize({ width: largura, height: 640 })
-        for (const colorScheme of ['light', 'dark'] as const) {
-          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-          await page.goto('about:blank')
-          await abrir(page)
-          await expect(tutorial(page)).toBeVisible()
-          await passarDoToqueDuplo(page)
+        await abrir(page)
+        await expect(tutorial(page)).toBeVisible()
+        await passarDoToqueDuplo(page)
+        await nosDoisTemas(async () => {
           const sobra = await tutorial(page).evaluate((janela) =>
             // A caixa do diálogo tem 4 px de folga de propósito: conta o que está dentro dela.
             [...janela.querySelectorAll('.grid, .grid *')]
@@ -486,23 +494,24 @@ test.describe('tutorial', () => {
           const alvo = await entendi(page).boundingBox()
           expect(alvo?.height).toBeGreaterThanOrEqual(44)
           expect((alvo?.y ?? 0) + (alvo?.height ?? 0)).toBeLessThanOrEqual(640)
-          await entendi(page).click()
-          await expect(tutorial(page)).toHaveCount(0)
-          for (const [dx, texto] of [
-            [110, 'Favoritar'],
-            [-110, 'Descartar'],
-          ] as const) {
-            await arrastar(page, 2, { dx, fim: 'nenhum' })
+        })
+        await entendi(page).click()
+        await expect(tutorial(page)).toHaveCount(0)
+        for (const [dx, texto] of [
+          [110, 'Favoritar'],
+          [-110, 'Descartar'],
+        ] as const) {
+          await arrastar(page, 2, { dx, fim: 'nenhum' })
+          await nosDoisTemas(async () => {
             const rotulo = await oCartao(page, 2).locator('> [aria-hidden]').getByText(texto, { exact: true }).boundingBox()
             const li = await oCartao(page, 2).boundingBox()
             if (!rotulo || !li) throw new Error('sem faixa')
             // O rótulo inteiro aparece no espaço que o cartão abriu.
             expect(dx > 0 ? rotulo.x + rotulo.width : li.x + li.width - rotulo.x).toBeLessThanOrEqual(dx > 0 ? li.x + 110 : 110)
             expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura)
-            await page.reload()
-            await expect(cartao(page, 2)).toBeVisible()
-          }
-          await page.evaluate(() => localStorage.clear())
+          })
+          await interromper(page)
+          await noLugar(page, 2)
         }
       })
   })
