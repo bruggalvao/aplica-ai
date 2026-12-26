@@ -209,13 +209,19 @@ test('quando o último sai do grupo, o foco vai para o título dele', async ({ p
   ).toBeFocused()
 })
 
+/**
+ * Quem passa da borda, e quanto. Dentro do cartão, 1 px é do desenho da letra: no Linux, a linha de uma palavra partida sai até 1 px
+ * mais larga que a caixa do texto, e cabe no espaço em volta dele. O cartão e a página não têm essa folga.
+ */
 const passaDaBorda = (page: Page) =>
   page.evaluate(() =>
-    Math.max(
-      ...[...document.querySelectorAll('header, main, main article, main article *')]
-        .filter((e) => e.clientWidth > 0 && !e.classList.contains('sr-only'))
-        .flatMap((e) => [e.scrollWidth - e.clientWidth, e.getBoundingClientRect().right - innerWidth]),
-    ),
+    [...document.querySelectorAll('header, main, main article, main article *')]
+      .filter((e) => e.clientWidth > 0 && !e.classList.contains('sr-only'))
+      .flatMap((e) => {
+        const porDentro = e.scrollWidth - e.clientWidth - (e.parentElement?.closest('article') ? 1 : 0)
+        const daTela = e.getBoundingClientRect().right - innerWidth
+        return Math.max(porDentro, daTela) > 0 ? [`${e.tagName} "${e.textContent?.slice(0, 30)}": ${porDentro} por dentro, ${daTela} da tela`] : []
+      }),
   )
 const temTamanhoDeDedo = async (alvo: Locator) => {
   const medida = await alvo.boundingBox()
@@ -236,18 +242,18 @@ for (const esquema of ['light', 'dark'] as const) {
       await page.setViewportSize(viewport)
       await abrir(page, lista)
       await expect(link(page, COMPRIDA)).toBeVisible()
-      await expect.poll(() => passaDaBorda(page), `grupos em ${viewport.width}`).toBeLessThanOrEqual(0)
+      await expect.poll(() => passaDaBorda(page), `grupos em ${viewport.width}`).toEqual([])
       await temTamanhoDeDedo(virou(page, 2))
       if (!ehLarga(page)) {
         for (const opcao of await opcoes(page).all()) await temTamanhoDeDedo(opcao)
         await opcoes(page).nth(1).click()
         await expect(link(page, `${COMPRIDA}s`)).toBeVisible()
-        await expect.poll(() => passaDaBorda(page), `Entrevista em ${viewport.width}`).toBeLessThanOrEqual(0)
+        await expect.poll(() => passaDaBorda(page), `Entrevista em ${viewport.width}`).toEqual([])
         await opcoes(page).nth(0).click()
       }
       await link(page, COMPRIDA).click()
       await expect(aberta(page).getByRole('link')).toBeVisible()
-      await expect.poll(() => passaDaBorda(page), `vaga em ${viewport.width}`).toBeLessThanOrEqual(0)
+      await expect.poll(() => passaDaBorda(page), `vaga em ${viewport.width}`).toEqual([])
       await temTamanhoDeDedo(voltar(page))
       await temTamanhoDeDedo(aberta(page).getByRole('link'))
       await page.goto('about:blank')
