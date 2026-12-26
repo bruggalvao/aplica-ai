@@ -3,14 +3,14 @@ import { Chip } from '@/componentes/ui/Chip'
 import type { Vaga } from '@/estado/vagas'
 import { cn } from '@/lib/cn'
 import { lugarNoCartao, nivel } from '@/lib/vaga'
-import { Candidatar } from './Candidatar'
+import { type AoCandidatar, Candidatar } from './Candidatar'
 import { Marcas } from './Marcas'
 
 /** O texto da fonte pode ser comprido: a etiqueta quebra a linha em vez de passar da borda. */
 const DA_FONTE = 'h-auto min-h-7 max-w-full shrink py-1 whitespace-normal wrap-anywhere'
 
 /** A área toda abre a vaga; o "Candidatar" fica por cima, fora desse link. */
-export function Cartao({ vaga, aberta }: { vaga: Vaga; aberta: boolean }) {
+export function Cartao({ vaga, aberta, aoCandidatar }: { vaga: Vaga; aberta: boolean; aoCandidatar: AoCandidatar }) {
   return (
     <article className={cn('relative flex flex-col gap-3 rounded-bloco bg-superficie-cartao p-4', aberta && 'lg:inset-ring-2 lg:inset-ring-foco')}>
       <div className="flex gap-3.5">
@@ -37,7 +37,7 @@ export function Cartao({ vaga, aberta }: { vaga: Vaga; aberta: boolean }) {
           </div>
         </div>
       </div>
-      <Candidatar vaga={vaga} tipo="escuro" tamanho="m" className="relative z-10" />
+      <Candidatar vaga={vaga} aoCandidatar={aoCandidatar} tipo="escuro" tamanho="m" className="relative z-10" />
     </article>
   )
 }

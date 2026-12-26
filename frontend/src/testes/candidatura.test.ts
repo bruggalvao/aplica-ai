@@ -1,6 +1,6 @@
-import { encaixar, paginaAPedir } from '@/estado/candidaturas'
-import { desde, enviada } from '@/lib/candidatura'
-import { candidatura, varias } from './dados-de-candidaturas'
+import { type Candidatura, type Etapa, encaixar, paginaAPedir } from '@/estado/candidaturas'
+import { desde, enviada, oQueSePerde } from '@/lib/candidatura'
+import { candidatura, emEntrevista, guardada, varias } from './dados-de-candidaturas'
 
 const em = (dia: number, hora: number, minuto = 0) => new Date(2026, 11, dia, hora, minuto).getTime()
 
@@ -14,6 +14,33 @@ describe('há quanto tempo', () => {
   ])('%s', (_, de, agora, textoEnviada, textoDesde) => {
     expect(enviada(de, agora)).toBe(textoEnviada)
     expect(desde(de, agora)).toBe(textoDesde)
+  })
+})
+
+describe('o que se perde ao apagar a candidatura', () => {
+  const etapas = (...nomes: Etapa[]) => ({ historico: nomes.map((etapa, i) => ({ etapa, em: i })), etapa: nomes.at(-1) ?? 'enviada' })
+  it.each<[string, Partial<Candidatura>, number, string[]]>([
+    ['recém-marcada, nada', {}, 0, []],
+    ['em entrevista', etapas('enviada', 'entrevista'), 0, ['A marca de entrevista']],
+    ['voltou para enviada, com histórico maior', etapas('enviada', 'entrevista', 'enviada'), 0, ['A marca de entrevista']],
+    ['só a etapa diz, sem histórico', { historico: [], etapa: 'entrevista' }, 0, ['A marca de entrevista']],
+    ['etapa que a v1 não mostra', etapas('enviada', 'tecnica'), 0, ['As etapas marcadas']],
+    ['entrevista e outra', etapas('enviada', 'entrevista', 'oferta'), 0, ['As etapas marcadas']],
+    ['duas vezes enviada', etapas('enviada', 'enviada'), 0, ['As etapas marcadas']],
+    ['com anotação', { notas: 'Falar com a Lia' }, 0, ['Suas anotações']],
+    ['anotação só com espaços', { notas: ' \n\t ' }, 0, []],
+    ['uma entrevista', {}, 1, ['1 entrevista marcada']],
+    ['duas entrevistas', {}, 2, ['2 entrevistas marcadas']],
+    ['tudo junto', { ...etapas('enviada', 'entrevista'), notas: 'x' }, 2, ['A marca de entrevista', 'Suas anotações', '2 entrevistas marcadas']],
+  ])('%s', (_, mais, quantas, esperado) => {
+    expect(oQueSePerde(candidatura(1, mais), Array(quantas).fill({}))).toEqual(esperado)
+  })
+  it('a cancelada conta: a API também a apaga', () => {
+    expect(oQueSePerde(candidatura(1), [{ cancelada: true }])).toEqual(['1 entrevista marcada'])
+  })
+  it('a nota não entra: ela fica na vaga', () => {
+    expect(oQueSePerde(candidatura(1, { vaga: guardada(1, { nota: 9 }) }), [])).toEqual([])
+    expect(oQueSePerde(emEntrevista(1), [])).toHaveLength(1)
   })
 })
 

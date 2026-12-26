@@ -7,6 +7,7 @@ import { OpcaoSegmentada } from '@/componentes/ui/OpcaoSegmentada'
 import { irPara } from '@/estado/rota'
 import { comAMesmaConta } from '@/estado/sessao'
 import { FILTROS, type Filtro, useVagas, useVisiveis } from '@/estado/vagas'
+import type { AoCandidatar } from './Candidatar'
 import { Cartao } from './Cartao'
 import { Coracao } from './Marcas'
 
@@ -115,7 +116,9 @@ export function MostrarMais({ mais, oQue, aoClicar }: PropsMais) {
   )
 }
 
-function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
+type PropsLista = { vagaAberta: string | null; aoCandidatar: AoCandidatar }
+
+function Cartoes({ vagaAberta, aoCandidatar }: PropsLista) {
   const { temMais, mais } = useVagas()
   const itens = useVisiveis()
   const lista = useRef<HTMLUListElement>(null)
@@ -130,7 +133,7 @@ function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
       <ul ref={lista} className="grid gap-2">
         {itens.map((vaga) => (
           <li key={vaga.id}>
-            <Cartao vaga={vaga} aberta={vaga.id === vagaAberta} />
+            <Cartao vaga={vaga} aberta={vaga.id === vagaAberta} aoCandidatar={aoCandidatar} />
           </li>
         ))}
       </ul>
@@ -139,7 +142,7 @@ function Cartoes({ vagaAberta }: { vagaAberta: string | null }) {
   )
 }
 
-export function Lista({ vagaAberta }: { vagaAberta: string | null }) {
+export function Lista({ vagaAberta, aoCandidatar }: PropsLista) {
   const { filtro, situacao, temMais, totais } = useVagas()
   const temCartoes = useVisiveis().length > 0 || temMais
   useEffect(buscar, [])
@@ -164,7 +167,7 @@ export function Lista({ vagaAberta }: { vagaAberta: string | null }) {
       {situacao === 'carregando' && <Carregando />}
       {situacao === 'erro' && <Falha comVagaAberta={vagaAberta !== null} />}
       {vazia && <Vazio filtro={filtro} />}
-      {temCartoes && <Cartoes vagaAberta={vagaAberta} />}
+      {temCartoes && <Cartoes vagaAberta={vagaAberta} aoCandidatar={aoCandidatar} />}
     </>
   )
 }

@@ -32,20 +32,25 @@ type Props = {
   naoExiste: string
   /** O que já se sabe da vaga: enquanto carrega, o cartão diz qual é. */
   conhecida?: { cargo: string; empresa: string }
+  /** O que a pessoa marcou, embaixo da empresa. */
+  etiqueta?: ReactNode
   voltarPara: 'Vagas' | 'Candidaturas'
   aoVoltar: () => void
   aoTentar: () => void
-  /** No computador não há lista ao lado: o caminho de volta também aparece lá. */
+  /** No computador não há lista ao lado: a folha ocupa a tela, com o caminho de volta em cima e o que tiver `lg:col-start-2!` à direita. */
   sozinha?: boolean
-  className?: string
   children: ReactNode
 }
+
+const FOLHA = 'lg:min-h-0 lg:rounded-cartao lg:bg-superficie-cartao lg:p-7'
+/** Leitura à esquerda; à direita, a situação e o botão do site. */
+const COLUNAS = 'lg:grid-cols-[minmax(0,1fr)_280px] lg:grid-rows-[auto_auto_1fr] lg:gap-x-8 lg:*:col-start-1 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-x-12'
 
 /**
  * A folha de uma vaga: título, empresa e o que vier dentro. No celular é uma camada por cima da lista, que não sai do lugar.
  * O que veio da fonte aparece sempre como texto.
  */
-export function VagaInteira({ titulo, situacao, naoExiste, conhecida, voltarPara, aoVoltar, aoTentar, sozinha, className, children }: Props) {
+export function VagaInteira({ titulo, situacao, naoExiste, conhecida, etiqueta, voltarPara, aoVoltar, aoTentar, sozinha, children }: Props) {
   const falha = situacao === 'erro' ? 'Não consegui abrir esta vaga.' : situacao === 'nao-existe' ? naoExiste : null
   const vaga = falha ? undefined : conhecida
   const voltar = `Voltar para ${voltarPara}`
@@ -53,8 +58,9 @@ export function VagaInteira({ titulo, situacao, naoExiste, conhecida, voltarPara
     <article
       aria-label="Vaga aberta"
       className={cn(
-        'overflow-y-auto max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:bg-superficie-fundo max-lg:px-5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))] lg:min-h-0 lg:rounded-cartao lg:bg-superficie-cartao lg:p-7',
-        className,
+        'overflow-y-auto max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:bg-superficie-fundo max-lg:px-5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))]',
+        // No celular, o espaço embaixo é o do botão fixo.
+        sozinha ? 'max-lg:pb-[calc(94px+max(20px,env(safe-area-inset-bottom)))] lg:absolute lg:inset-0 lg:flex lg:flex-col lg:px-8 lg:pb-8' : FOLHA,
       )}
     >
       <p role="status" className="sr-only">
@@ -67,12 +73,23 @@ export function VagaInteira({ titulo, situacao, naoExiste, conhecida, voltarPara
         className="-ml-1 size-11 bg-superficie-cartao max-lg:mt-[max(16px,env(safe-area-inset-top))] max-lg:mb-4 lg:hidden"
       />
       {sozinha && situacao !== 'nao-existe' && (
-        <Botao tipo="escuro" onClick={aoVoltar} className="mb-6 max-lg:hidden">
-          <span aria-hidden>←</span>
+        <Botao tipo="fantasma" onClick={aoVoltar} className="-ml-3 mt-5 mb-3 self-start pr-4 pl-3 max-lg:hidden">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-[18px]"
+            aria-hidden
+          >
+            <path d="M10 3 5 8l5 5" />
+          </svg>
           {voltar}
         </Botao>
       )}
-      <div className="grid gap-6">
+      <div className={cn('grid gap-6', sozinha && [FOLHA, 'lg:flex-1 lg:overflow-y-auto', COLUNAS, situacao === 'nao-existe' && 'lg:mt-5'])}>
         <div>
           <h2
             ref={titulo}
@@ -82,6 +99,7 @@ export function VagaInteira({ titulo, situacao, naoExiste, conhecida, voltarPara
             {falha ?? vaga?.cargo ?? <Esqueleto className="h-8 w-3/4" />}
           </h2>
           {vaga && <p className="mt-1 text-texto-apagado texto-corpo wrap-anywhere">{vaga.empresa}</p>}
+          {vaga && etiqueta && <div className="mt-3 lg:mt-6">{etiqueta}</div>}
         </div>
         {situacao === 'carregando' && (
           <div aria-hidden className="grid gap-3">

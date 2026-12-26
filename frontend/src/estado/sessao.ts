@@ -4,6 +4,7 @@ import { useCandidaturas } from './candidaturas'
 import { useConvidados } from './convidados'
 import { useLoja } from './loja'
 import { apagarPerfilDoAparelho, usePerfil } from './perfil'
+import { usePergunta } from './pergunta'
 import { useVagas } from './vagas'
 
 export type Conta = { id: string; email: string; dono: boolean; criada_em: string }
@@ -105,6 +106,7 @@ function esquecerDados() {
   usePerfil.getState().esquecer()
   useVagas.getState().esquecer()
   useCandidaturas.getState().esquecer()
+  usePergunta.setState({ pergunta: null })
 }
 
 // Outra conta, ou nenhuma: o que a anterior deixou na memória sai junto, por qualquer caminho.

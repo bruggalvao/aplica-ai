@@ -191,7 +191,8 @@ export default function Candidaturas() {
       <p role="status" className="sr-only">
         {grupos.some(({ situacao }) => situacao === 'carregando') && 'Carregando candidaturas'}
       </p>
-      <div className={cn('lg:h-full', id && 'invisible')}>
+      {/* Com a vaga aberta o título da tela sai: mais baixos, os grupos não perdem a rolagem. */}
+      <div className={cn('lg:h-full', id && 'invisible lg:h-[calc(100%-160px)]')}>
         {todos('erro') && <Falha aoTentar={buscarTudo} />}
         {nenhuma && <Nenhuma />}
         {!todos('erro') && !nenhuma && <Grupos esperando={esperando} />}

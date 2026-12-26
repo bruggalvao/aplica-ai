@@ -448,7 +448,7 @@ describe('marcar a vaga aberta', () => {
     await waitFor(() => expect(pedidos('/discard')).toEqual([`DELETE /v1/jobs/${idDe(9)}/discard`]))
   })
   it('a que já é candidatura não se descarta', async () => {
-    await comAberta(1, { candidatura: {} })
+    await comAberta(1, { candidatura: { id: idDe(1), etapa: 'enviada' } })
     expect(botao('Favoritar')).toBeInTheDocument()
     expect(within(aberta()).queryByRole('button', { name: /[Dd]escart/ })).toBeNull()
   })

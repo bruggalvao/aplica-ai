@@ -1,4 +1,6 @@
 import { pedir } from './acesso'
+import { aguardar as aguardarCandidaturas } from './candidaturas'
+import { corrigirMarca } from './correcao'
 import { type Aviso, useLoja } from './loja'
 import { comAMesmaConta, useSessao } from './sessao'
 import { aguardar, type Marcas, useVagas, type VagaCompleta } from './vagas'
@@ -136,3 +138,42 @@ export const descartar = (id: string, { focar, aoDesfazer }: { focar?: boolean; 
       if (devolver(id)) aoDesfazer?.()
     },
   }))
+
+/** Põe a vaga em Candidaturas. Devolve o que deu errado, `null` se marcou, ou `undefined` se a conta mudou no meio. Quem avisa é a tela. */
+export async function marcarCandidatura(id: string): Promise<string | null | undefined> {
+  if (!navigator.onLine) return 'Você está sem internet. Nada mudou.'
+  const gravacao = gravarCandidatura(id)
+  aguardar(id, gravacao)
+  aguardarCandidaturas(gravacao)
+  return gravacao
+}
+
+async function gravarCandidatura(id: string) {
+  const resposta = await comAMesmaConta(() => pedir<null>('PUT', `/v1/jobs/${id}/application`))
+  if (!resposta) return undefined
+  const { sumiu, marcar } = useVagas.getState()
+  if (resposta.tipo === 'recusa') {
+    if (resposta.status !== 404) return 'Não deu para salvar. Tente de novo.'
+    sumiu(id)
+    return 'Esta vaga não existe mais.'
+  }
+  if (resposta.tipo === 'sem-resposta') {
+    // A API pode ter gravado ou não.
+    const lida = await comAMesmaConta(() => pedir<VagaCompleta>('GET', `/v1/jobs/${id}`))
+    if (!lida) return undefined
+    if (lida.tipo !== 'ok' || !lida.dados.candidatura) return 'Não deu para confirmar. Tente de novo.'
+  }
+  marcar(id, { descartada: true })
+  return null
+}
+
+type Avisar = { focar?: boolean; aoDesfazer?: () => void }
+/** "Desfazer" passa pela mesma conferência da candidatura aberta: não existe outro caminho para apagar. */
+export function avisarMarcada(id: string, { focar, aoDesfazer }: Avisar = {}) {
+  useLoja.getState().avisar({ texto: 'Vaga em Candidaturas', focar, desfazer: () => void desfazerMarcada(id, aoDesfazer) })
+}
+
+async function desfazerMarcada(id: string, aoDesfazer?: () => void) {
+  const falha = await corrigirMarca({ vaga: id }, { aoApagar: aoDesfazer })
+  if (falha) useLoja.getState().avisar({ texto: falha, erro: true, desfazer: () => void desfazerMarcada(id, aoDesfazer) })
+}

@@ -45,7 +45,7 @@ type Candidaturas = Record<Grupo, DoGrupo> & {
   mostrarMais(grupo: Grupo): Promise<Resposta<unknown>>
   abrir(id: string): Promise<Resposta<unknown>>
   fechar(): void
-  /** Põe a candidatura no grupo da etapa dela e acerta os números. `de` é a etapa em que a tela a tinha. */
+  /** Põe a candidatura no grupo da etapa dela, acerta os números e atualiza a aberta. `de` é a etapa em que a tela a tinha. */
   colocar(candidatura: Candidatura, de: Etapa): void
   /** A API disse que a candidatura não existe mais. */
   sumiu(id: string, de?: Etapa): void
@@ -179,7 +179,15 @@ export const useCandidaturas = create<Candidaturas>((set, get) => {
       pedidoDaAberta++
       set({ aberta: null })
     },
-    colocar: (candidatura, de) => mover(candidatura.id, candidatura, de),
+    colocar(candidatura, de) {
+      mover(candidatura.id, candidatura, de)
+      set(({ aberta }) => {
+        if (aberta?.candidatura?.id !== candidatura.id) return {}
+        // Só a leitura da aberta traz a descrição.
+        const vaga = candidatura.vaga && { ...aberta.candidatura.vaga, ...candidatura.vaga }
+        return { aberta: { ...aberta, candidatura: { ...candidatura, vaga } } }
+      })
+    },
     sumiu: (id, de) => mover(id, null, de),
     esquecer() {
       geracao++

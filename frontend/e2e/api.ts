@@ -244,7 +244,7 @@ export const emEntrevista = (n: number, daVaga: Partial<VagaGuardada> = {}) => {
 }
 
 /** Lista, abre e muda a etapa, como a API. `falhas` recusa o `PATCH` ou o `DELETE` enquanto estiver lá.
- * Só existe a volta da etapa: apagar a candidatura não tem simulação e derruba o teste. */
+ * Só existe a volta da etapa: sem `simularMarcas`, apagar a candidatura não tem simulação e derruba o teste. */
 export async function simularCandidaturas(page: Page, candidaturas: Candidatura[] = []) {
   const guardado = { candidaturas: structuredClone(candidaturas), mudancas: [] as string[], falhas: new Map<string, number>() }
   const achar = (url: string) => guardado.candidaturas.find((c) => c.id === new URL(url).pathname.split('/')[3])
@@ -291,6 +291,44 @@ export async function simularCandidaturas(page: Page, candidaturas: Candidatura[
     achada.etapa = achada.historico.at(-1)?.etapa ?? 'enviada'
     achada.atualizadaEm = Date.now()
     return rota.fulfill({ status: 200, json: achada })
+  })
+  return guardado
+}
+
+/**
+ * Vagas e Candidaturas com o mesmo estado, como na API: marcar tira a vaga de uma e põe na outra, e corrigir faz o contrário.
+ * `pedidos` são os que marcam ou apagam. `falhas` recusa o `PUT`, o `DELETE` ou a leitura das `interviews` enquanto estiver lá.
+ */
+export async function simularMarcas(page: Page, vagas: Vaga[] = [], candidaturas: Candidatura[] = []) {
+  const deVagas = await simularVagas(page, vagas)
+  const deCandidaturas = await simularCandidaturas(page, candidaturas)
+  for (const c of deCandidaturas.candidaturas) {
+    const dela = deVagas.vagas.find((v) => v.id === c.vaga?.id)
+    if (dela) dela.candidatura = { id: c.id, etapa: c.etapa }
+  }
+  const guardado = { vagas: deVagas.vagas, deCandidaturas, entrevistas: [] as object[], pedidos: [] as string[], falhas: new Map<string, number>() }
+  await page.route('**/v1/jobs/*/application', async (rota) => {
+    // Demora um pouco, como de verdade: sem isso, a resposta às vezes chega entre os dois toques de um toque duplo.
+    await new Promise((pronto) => setTimeout(pronto, 200))
+    const metodo = rota.request().method()
+    const n = Number(new URL(rota.request().url()).pathname.split('/')[3]?.slice(-12))
+    guardado.pedidos.push(`${metodo} ${n}`)
+    const falha = guardado.falhas.get(metodo)
+    if (falha) return rota.fulfill(problema(falha, 'Não deu.'))
+    const achada = guardado.vagas.find((v) => v.id === idDaVaga(n))
+    if (!achada) return rota.fulfill(problema(404, 'Esta vaga não existe.'))
+    const outras = deCandidaturas.candidaturas.filter((c) => c.vaga?.id !== achada.id)
+    if (metodo === 'PUT') {
+      const nova = candidatura(n, { enviadaEm: Date.now(), historico: [{ etapa: 'enviada', em: Date.now() }] }, { id: achada.id, nota: achada.nota })
+      outras.push(nova)
+      Object.assign(achada, { candidatura: { id: nova.id, etapa: 'enviada' }, descartada: false })
+    } else achada.candidatura = null
+    deCandidaturas.candidaturas = outras
+    return rota.fulfill({ status: 204 })
+  })
+  await page.route('**/v1/applications/*/interviews', (rota) => {
+    const falha = guardado.falhas.get('interviews')
+    return rota.fulfill(falha ? problema(falha, 'Não deu.') : { status: 200, json: guardado.entrevistas })
   })
   return guardado
 }
