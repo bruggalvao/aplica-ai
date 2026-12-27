@@ -4,6 +4,12 @@ import { Alerta } from './Acesso'
 import { MorphDialog } from './fluid/morph-dialog/MorphDialog'
 import { Botao } from './ui/Botao'
 
+/** A moldura das janelas do portal: painel embaixo no celular, janela no centro no computador. */
+export const MOLDURA =
+  '-mb-4 w-[calc(100%+32px)]! self-end rounded-[28px]! rounded-b-none! bg-superficie-cartao! lg:mb-0 lg:w-[460px]! lg:self-center lg:rounded-[32px]!'
+export const MIOLO = 'grid gap-5 px-5 pt-8 [&_:focus-visible]:outline-foco pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9'
+export const TITULO = 'font-titulo text-[30px] leading-[1.15] font-medium tracking-[-0.6px] text-texto-principal'
+
 type Props = {
   titulo: string
   texto: string
@@ -62,11 +68,11 @@ export function Pergunta({ titulo, texto, children, sim, nao, de, aoConfirmar, a
       from={de}
       labelledBy={`${id}-titulo`}
       describedBy={`${id}-texto`}
-      className="-mb-4 w-[calc(100%+32px)]! self-end rounded-[28px]! rounded-b-none! bg-superficie-cartao! lg:mb-0 lg:w-[460px]! lg:self-center lg:rounded-[32px]!"
+      className={MOLDURA}
     >
-      <div className="grid gap-5 px-5 pt-8 [&_:focus-visible]:outline-foco pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9">
+      <div className={MIOLO}>
         <div>
-          <h2 id={`${id}-titulo`} className="font-titulo text-[30px] leading-[1.15] font-medium tracking-[-0.6px] text-texto-principal">
+          <h2 id={`${id}-titulo`} className={TITULO}>
             {titulo}
           </h2>
           <div id={`${id}-texto`}>

@@ -397,6 +397,13 @@
   }
 }
 
+/* Os exemplos do tutorial saem do lugar de repouso e param na posição do desenho. */
+@keyframes exemplo-de-arraste {
+  from {
+    margin-inline: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

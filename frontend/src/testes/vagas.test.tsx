@@ -452,11 +452,13 @@ describe('marcar a vaga aberta', () => {
     expect(botao('Favoritar')).toBeInTheDocument()
     expect(within(aberta()).queryByRole('button', { name: /[Dd]escart/ })).toBeNull()
   })
-  it('Favoritas vazia ensina a favoritar', async () => {
+  // As duas frases estão no documento: a largura da tela esconde uma.
+  it('Favoritas vazia ensina a favoritar: arrastando no celular, pela vaga aberta no computador', async () => {
     simularVagas(vaga(1))
     abrir()
     await userEvent.click(await screen.findByRole('radio', { name: /^Favoritas/ }))
-    expect((await screen.findByText(/^Abra uma vaga e/)).textContent).toBe('Abra uma vaga e toqueclique em Favoritar.')
+    expect(await screen.findByText('Na lista, arraste uma vaga para a direita.')).toHaveClass('lg:hidden')
+    expect(screen.getByText('Abra uma vaga e clique em Favoritar.')).toHaveClass('max-lg:hidden')
   })
 })
 

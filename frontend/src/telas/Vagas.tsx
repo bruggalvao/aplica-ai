@@ -9,6 +9,7 @@ import { useVagas, useVisiveis, type Vaga } from '@/estado/vagas'
 import { cn } from '@/lib/cn'
 import { engolirSegundoToque, useUmPorVez } from '@/lib/um-por-vez'
 import { Lista } from './vagas/Lista'
+import { Tutorial } from './vagas/Tutorial'
 import { useVolta } from './vagas/useVolta'
 import { VagaAberta } from './vagas/VagaAberta'
 
@@ -125,7 +126,7 @@ export default function Vagas() {
       )}
     >
       <div ref={coluna} className={cn(duasColunas && 'lg:min-h-0 lg:overflow-y-auto', id && 'max-lg:invisible')}>
-        <Lista vagaAberta={id} aoCandidatar={(vaga, de) => setPergunta({ vaga, de })} />
+        <Lista vagaAberta={id} aoCandidatar={(vaga, de) => setPergunta({ vaga, de })} aoDevolver={focarCartao} />
       </div>
       {id && (
         <VagaAberta
@@ -144,6 +145,7 @@ export default function Vagas() {
           <p className="text-texto-apagado texto-corpo">Escolha uma vaga para ler.</p>
         </Painel>
       )}
+      <Tutorial livre={temLista && !id && !pergunta} />
       {pergunta && (
         <Pergunta
           titulo="Você se candidatou?"
