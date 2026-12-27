@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn'
 
 /** Embaixo no celular, sempre à mão, e no lugar dele no computador. */
 export const PE_FIXO =
-  'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:rounded-t-cartao max-lg:bg-superficie-lateral max-lg:px-4 max-lg:pt-3.5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))] max-lg:sombra-flutuante'
+  'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:rounded-t-cartao max-lg:bg-superficie-lateral max-lg:lados-4 max-lg:pt-3.5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))] max-lg:sombra-flutuante'
 
 type Props = {
   etapa: Etapa

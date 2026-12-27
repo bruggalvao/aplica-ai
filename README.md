@@ -11,12 +11,12 @@ Um app para receber vagas de emprego que combinam com você e acompanhar suas ca
 - **Telas de dentro do app:** **Vagas**, **Candidaturas** e **Perfil**, mais **Convidados** para o dono. A tela **Vagas** já lê a API (lista, filtros, descrição completa, favoritar e descartar com desfazer, também arrastando o cartão no celular, nota de 1 a 10, botão **Candidatar**, que na volta do site pergunta se você se candidatou, e **Me candidatei** com desfazer), mas abre vazia até a busca existir. **Candidaturas** também lê a API: dois grupos (**Me candidatei** e **Entrevista**), **Virou entrevista** com desfazer, a cópia guardada da vaga e a correção de uma marca errada, que pergunta antes de apagar uma candidatura que já avançou.
 - **Perfil:** guarda na sua conta o que você procura (cargos, nível, cidade, remoto ou presencial) e os horários da busca, e aparece igual em outro aparelho. A busca ainda não está ligada. É também onde a pessoa exclui a própria conta.
 - **Candidaturas e entrevistas:** a API já sabe guardar. Pelo portal dá para marcar e desmarcar a candidatura e a entrevista. As anotações e os dados de cada entrevista só existem na API.
+- **App instalável no celular:** dá para instalar pelo **Perfil** (botão no Chrome/Edge e passo a passo no iPhone/iPad), com tela própria sem internet e sem guardar dados da conta no aparelho ([docs/app-instalavel.md](docs/app-instalavel.md)). Falta conferir em aparelho real depois de publicar.
 - **Robô:** busca vagas e envia candidaturas por comandos digitados no computador. Ele não está ligado ao app.
 
 ## O que ainda vem na primeira versão
 
 - Busca automática de vagas, até 2 vezes por dia.
-- App instalável no celular.
 - Publicação na internet, usando só planos grátis.
 
 O plano completo, inclusive o que fica para depois, está em [docs/PRD.md](docs/PRD.md). O visual aprovado está em [docs/DESIGN.md](docs/DESIGN.md).
@@ -74,7 +74,7 @@ O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API 
 - **Mudanças:** cada uma entra por um pull request (pedido de revisão) para a `main`.
 - **Testes:** rodam no GitHub em todo pull request e também podem ser rodados no seu computador. Os comandos estão em [AGENTS.md](AGENTS.md#commands).
 - **Testes de tela:** dentro de `frontend/`, instale as dependências com `npm ci`, baixe os navegadores uma vez com `npx playwright install chromium webkit` e rode tudo com `npm run test:e2e`. Cada teste roda em três perfis: computador (Chrome), iPhone (WebKit, o motor do Safari) e Android (Chrome de celular).
-- **Aparelho de verdade:** o iPhone e o Android dos testes são simulados e não substituem o teste em um aparelho real. O zoom ao tocar em um campo, o teclado e a instalação na tela de início só dão para conferir nele.
+- **Aparelho de verdade:** o iPhone e o Android dos testes são simulados e não substituem o teste em um aparelho real. O zoom ao tocar em um campo, o teclado e a instalação na tela de início só dão para conferir nele ([roteiro de aparelho real](docs/app-instalavel.md#conferir-em-aparelho-de-verdade)).
 
 ## Origem, licença e créditos
 

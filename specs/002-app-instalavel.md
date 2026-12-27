@@ -1,6 +1,6 @@
 # Spec 002 — App instalável e telas da v1
 
-Status: Rascunho do PM (24/12/2026). Escrita com a permissão do usuário para avançar de madrugada; aguarda a revisão dele. Só reúne o que já foi aprovado no PRD e no `docs/DESIGN.md`.
+Status: Aprovada pelo usuário em 26/12/2026
 
 ## Why
 O AplicaAi precisa ser usado no celular como um app (essencial), e a v1 só mostra o que funciona.

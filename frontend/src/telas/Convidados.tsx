@@ -398,7 +398,7 @@ function LinhaDePessoa({ pessoa, aoMudar, aoGerarLink, aoConfirmar }: PropsDaLin
           // Painel embaixo no celular, janela no centro no computador.
           className="-mb-4 w-[calc(100%+32px)]! self-end rounded-[28px]! rounded-b-none! bg-superficie-cartao! lg:mb-0 lg:w-[460px]! lg:self-center lg:rounded-[32px]!"
         >
-          <div className="grid gap-6 px-5 pt-8 pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9">
+          <div className="grid gap-6 lados-5 pt-8 pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9">
             <div>
               <h2
                 id={idDoTitulo}

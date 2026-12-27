@@ -3,6 +3,7 @@ import { Alerta } from '@/componentes/Acesso'
 import { ExcluirConta } from '@/componentes/ExcluirConta'
 import { usePessoa } from '@/componentes/MenuConta'
 import { PainelDeCargos, Xis } from '@/componentes/PainelDeCargos'
+import { PassosParaInstalar } from '@/componentes/PassosParaInstalar'
 import { Painel } from '@/componentes/ui/Bloco'
 import { Botao } from '@/componentes/ui/Botao'
 import { Campo, CampoLista, Erro } from '@/componentes/ui/Campo'
@@ -14,11 +15,12 @@ import { type Cargo, MAXIMO_DE_CARGOS, MAXIMO_DE_ESCRITOS } from '@/dominio/carg
 import type { Recusa } from '@/estado/acesso'
 import { type Tema, useAparencia } from '@/estado/aparencia'
 import { textoDaRecusa } from '@/estado/envio'
+import { useComoInstalar, useInstalacao } from '@/estado/instalacao'
 import { useLoja } from '@/estado/loja'
 import { type DadosDoPerfil, type ErrosDoPerfil, oQueFalta, type Perfil as PerfilSalvo, precisaDeCidade, usePerfil } from '@/estado/perfil'
 import { comAMesmaConta, sairOuAvisar, useDono } from '@/estado/sessao'
 import { cn } from '@/lib/cn'
-import { useUmPorVez } from '@/lib/um-por-vez'
+import { engolirSegundoToque, useUmPorVez } from '@/lib/um-por-vez'
 
 const SEM_INTERNET = 'Sem internet. O perfil não foi salvo. Tente de novo quando a conexão voltar.'
 // Sem resposta, o perfil pode ter sido salvo: não afirme o contrário.
@@ -41,6 +43,8 @@ const HORAS = [...Array(24).keys()].map((hora) => (
 ))
 
 const BOTAO_DE_EXCLUIR = 'excluir-conta'
+const BOTAO_DE_INSTALAR = 'instalar'
+const TITULO_DA_CONTA = 'titulo-da-conta'
 const TITULO_DOS_CARGOS = 'titulo-dos-cargos'
 /** Os campos que mostram erro, na ordem da tela, e quem recebe o foco em cada um. */
 const FOCO = [
@@ -56,7 +60,7 @@ const atualizar = () => comAMesmaConta(() => usePerfil.getState().buscar())
 const semData = ({ salvo_em: _, ...dados }: PerfilSalvo): DadosDoPerfil => dados
 
 const Titulo = ({ children, id }: { children: ReactNode; id?: string }) => (
-  <h2 id={id} className="text-texto-principal titulo-card">
+  <h2 id={id} tabIndex={-1} className="text-texto-principal outline-none titulo-card">
     {children}
   </h2>
 )
@@ -67,7 +71,9 @@ export default function Perfil() {
   // Fica aqui, e não em "Sua conta", que é outra quando o perfil chega: o diálogo fecharia sozinho.
   // `null`: sem diálogo. `false`: o diálogo está fechando.
   const [excluindo, setExcluindo] = useState<boolean | null>(null)
-  const suaConta = <SuaConta aoExcluir={() => setExcluindo(true)} />
+  // Como `excluindo`.
+  const [instalando, setInstalando] = useState<boolean | null>(null)
+  const suaConta = <SuaConta aoExcluir={() => setExcluindo(true)} aoVerPassos={() => setInstalando(true)} />
 
   // Antes de desenhar: o que a loja guardou da última visita pode estar velho.
   useLayoutEffect(() => {
@@ -101,6 +107,17 @@ export default function Perfil() {
           aoFechado={() => {
             setExcluindo(null)
             document.getElementById(BOTAO_DE_EXCLUIR)?.focus()
+          }}
+        />
+      )}
+      {instalando !== null && (
+        <PassosParaInstalar
+          aberto={instalando}
+          origem={document.getElementById(BOTAO_DE_INSTALAR)}
+          aoFechar={() => setInstalando(false)}
+          aoFechado={() => {
+            setInstalando(null)
+            document.getElementById(BOTAO_DE_INSTALAR)?.focus()
           }}
         />
       )}
@@ -341,15 +358,15 @@ const TEMAS = [
 ] as const satisfies { valor: Tema | ''; nome: string }[]
 
 /** Uma linha para cada coisa da conta: as próximas entram aqui. */
-function SuaConta({ aoExcluir }: { aoExcluir(): void }) {
+function SuaConta({ aoExcluir, aoVerPassos }: { aoExcluir(): void; aoVerPassos(): void }) {
   const { nome } = usePessoa()
   const dono = useDono()
   const tema = useAparencia((s) => s.tema)
   const mudarTema = useAparencia((s) => s.mudarTema)
   return (
     <Painel className="p-5 lg:p-6">
-      <Titulo id="titulo-da-conta">Sua conta</Titulo>
-      <ul aria-labelledby="titulo-da-conta" className="mt-2 divide-y divide-linha">
+      <Titulo id={TITULO_DA_CONTA}>Sua conta</Titulo>
+      <ul aria-labelledby={TITULO_DA_CONTA} className="mt-2 divide-y divide-linha">
         <LinhaDaConta nome={nome}>
           <Botao tipo="fantasma" onClick={() => void sairOuAvisar()}>
             Sair
@@ -370,6 +387,7 @@ function SuaConta({ aoExcluir }: { aoExcluir(): void }) {
             ))}
           </Seletor>
         </LinhaDaConta>
+        <LinhaDeInstalar aoVerPassos={aoVerPassos} />
         {dono ? (
           <LinhaDaConta nome="Você é o dono do app. A conta do dono não pode ser excluída." />
         ) : (
@@ -381,6 +399,33 @@ function SuaConta({ aoExcluir }: { aoExcluir(): void }) {
         )}
       </ul>
     </Painel>
+  )
+}
+
+/** Só onde dá para instalar. Pode aparecer com o Perfil já aberto: o Chrome só oferece depois de algum uso. */
+function LinhaDeInstalar({ aoVerPassos }: { aoVerPassos(): void }) {
+  const como = useComoInstalar()
+  if (!como) return null
+  async function instalar() {
+    await useInstalacao.getState().instalar()
+    // A linha some com a resposta, e o foco não pode sumir junto.
+    if (document.activeElement === document.body) document.getElementById(TITULO_DA_CONTA)?.focus()
+  }
+  return (
+    <LinhaDaConta nome="AplicaAi na tela inicial">
+      <Botao
+        id={BOTAO_DE_INSTALAR}
+        tipo="escuro"
+        aria-haspopup={como === 'passos' ? 'dialog' : undefined}
+        onClick={(clique) => {
+          engolirSegundoToque(clique)
+          if (como === 'navegador') return void instalar()
+          aoVerPassos()
+        }}
+      >
+        Instalar
+      </Botao>
+    </LinhaDaConta>
   )
 }
 
