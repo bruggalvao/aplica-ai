@@ -34,7 +34,9 @@ O service worker é o arquivo `sw.js`, que o navegador guarda e usa para mostrar
 2. Publique, com a autorização de sempre.
 3. Deixe no ar até a próxima versão boa. Cada aparelho se limpa quando abre o app.
 
-O teste do nome do cache falha com essa troca, porque ele confere o `sw.js` normal. Resolva isso no PR da emergência, sem apagar o teste.
+Os testes de `sw.js` em `service-worker.test.ts` falham com essa troca, porque conferem o `sw.js` normal. Resolva isso no PR da emergência, sem apagar os testes.
+
+Depois de voltar ao `sw.js` normal, quem estava com outra aba do app aberta pode só ter a tela sem internet de volta na segunda abertura.
 
 ## Trocar o ícone
 

@@ -95,6 +95,10 @@ function Formulario({ aoAvisar }: { aoAvisar(recado: Recado): void }) {
   )
 }
 
+/** O canto do botão de tema, fora do recorte com o celular em pé e deitado. */
+const CANTO =
+  'absolute top-[max(16px,env(safe-area-inset-top))] right-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] rounded-full bg-superficie-cartao'
+
 export default function Entrar() {
   const situacao = useSessao((s) => s.situacao)
   const carregar = useSessao((s) => s.carregar)
@@ -104,7 +108,7 @@ export default function Entrar() {
   if (recado)
     return (
       <>
-        <BotaoTema className="absolute top-4 right-4 rounded-full bg-superficie-cartao" />
+        <BotaoTema className={CANTO} />
         <Aviso {...RECADOS[recado]} tituloRef={focar}>
           <Botao tipo="escuro" tamanho="g" className="w-full" onClick={() => setRecado(null)}>
             Voltar para Entrar
@@ -115,7 +119,7 @@ export default function Entrar() {
 
   return (
     <>
-      <BotaoTema className="absolute top-4 right-4 rounded-full bg-superficie-cartao" />
+      <BotaoTema className={CANTO} />
       <Acesso chamada={CHAMADA}>
         {situacao === 'carregando' ? (
           <p role="status" className={`${CARTAO} py-16 text-center text-texto-apagado texto-corpo`}>

@@ -99,10 +99,12 @@ const problema = (status: number, detail: string, resto: object = {}, cabecalhos
 }
 const senhaIncorreta = problema(422, 'Confira os campos.', { codigo: 'validacao_falhou', campos: [{ campo: 'senha', mensagem: 'Senha incorreta.' }] })
 
-const abrirPerfil = async () => {
+/** "Sua conta" é montada de novo quando o perfil chega: sem esperar por ele, o toque pode cair no botão antigo. */
+const abrirPerfil = async (perfilPronto = true) => {
   history.replaceState(null, '', '/#perfil')
   render(<App />)
   await screen.findByRole('heading', { name: 'Sua conta' })
+  if (perfilPronto) await screen.findByRole('group', { name: /^Cargos/ })
 }
 const linha = () => screen.getByRole('button', { name: 'Excluir minha conta', hidden: true })
 const dialogo = () => screen.getByRole('dialog', { name: 'Excluir sua conta?' })
@@ -110,8 +112,8 @@ const semDialogo = () => waitFor(() => expect(screen.queryByRole('dialog')).not.
 const campo = () => screen.getByLabelText('Sua senha atual')
 const cancelar = () => screen.getByRole('button', { name: 'Cancelar' })
 const confirmar = () => dialogo().querySelector('[type=submit]') as HTMLButtonElement
-const abrirDialogo = async () => {
-  await abrirPerfil()
+const abrirDialogo = async (perfilPronto = true) => {
+  await abrirPerfil(perfilPronto)
   await userEvent.click(linha())
 }
 const excluir = async (senha = SENHA) => {
@@ -280,7 +282,7 @@ describe('excluir a conta', () => {
   it('o perfil que termina de carregar não fecha o diálogo nem perde a senha', async () => {
     const perfil = adiada()
     simular('GET /v1/profile', perfil.simulada)
-    await abrirDialogo()
+    await abrirDialogo(false)
     await userEvent.type(campo(), SENHA)
     await act(async () => perfil.responder(200, SALVO))
     expect(await screen.findByRole('group', { name: /^Cargos/, hidden: true })).toBeInTheDocument()

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { recarregarUmaVez } from '@/lib/recarga'
 
 const ler = (arquivo: string) => readFileSync(arquivo, 'utf8').replaceAll('\r\n', '\n')
@@ -16,6 +17,19 @@ describe('sw.js', () => {
     expect(sw).not.toMatch(/console|\.put\(|postMessage|addAll|clients\.(matchAll|openWindow)/)
     expect(sw.match(/request\.url/g)).toHaveLength(1)
     expect(sw.match(/cache\.add\(/g)).toHaveLength(1)
+  })
+  it.each([
+    ['/', 'navigate', true],
+    ['/v1/account', 'navigate', false],
+    ['/v1/account', 'cors', false],
+    ['/assets/index.js', 'no-cors', false],
+  ])('só responde à abertura de página, e nunca à API (%s, %s)', (caminho, mode, responde) => {
+    const ouvintes = new Map<string, (evento: object) => void>()
+    const self = { addEventListener: (nome: string, ouvinte: (evento: object) => void) => ouvintes.set(nome, ouvinte) }
+    runInNewContext(sw, { self, URL, caches: {}, fetch: () => Promise.resolve() })
+    const respondWith = vi.fn()
+    ouvintes.get('fetch')?.({ request: { mode, url: `https://exemplo.com${caminho}` }, respondWith })
+    expect(respondWith).toHaveBeenCalledTimes(responde ? 1 : 0)
   })
   it('o que o desliga está pronto e fora da publicação', () => {
     expect(existsSync('sw-desligar.js')).toBe(true)

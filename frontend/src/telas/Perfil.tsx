@@ -418,8 +418,8 @@ function LinhaDeInstalar({ aoVerPassos }: { aoVerPassos(): void }) {
         tipo="escuro"
         aria-haspopup={como === 'passos' ? 'dialog' : undefined}
         onClick={(clique) => {
-          if (como === 'navegador') return void instalar()
           engolirSegundoToque(clique)
+          if (como === 'navegador') return void instalar()
           aoVerPassos()
         }}
       >

@@ -70,7 +70,7 @@ export function VagaInteira({ titulo, situacao, naoExiste, conhecida, etiqueta, 
         acao="voltar"
         aria-label={voltar}
         onClick={aoVoltar}
-        className="-ml-1 size-11 bg-superficie-cartao max-lg:mt-[max(16px,env(safe-area-inset-top))] max-lg:mb-4 lg:hidden"
+        className="-ml-1 size-11 bg-superficie-cartao max-lg:landscape:ml-0 max-lg:mt-[max(16px,env(safe-area-inset-top))] max-lg:mb-4 lg:hidden"
       />
       {sozinha && situacao !== 'nao-existe' && (
         <Botao tipo="fantasma" onClick={aoVoltar} className="-ml-3 mt-5 mb-3 self-start pr-4 pl-3 max-lg:hidden">

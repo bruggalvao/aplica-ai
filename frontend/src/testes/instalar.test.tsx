@@ -104,6 +104,16 @@ describe('a oferta do navegador', () => {
     expect(linha()).toBeNull()
     expect(screen.getByRole('heading', { name: 'Sua conta' })).toHaveFocus()
   })
+  it('o segundo toque de um toque duplo não cai em "Excluir minha conta", que sobe para o lugar da linha', async () => {
+    render(<Perfil />)
+    const { responder } = oferecer()
+    // Longe do canto, onde caem os toques dos outros testes: o que eles engolem não vale aqui.
+    const lugar = { clientX: 200, clientY: 200 }
+    fireEvent.click(botao(), { ...lugar, detail: 1 })
+    await responder('dismissed')
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir minha conta' }), { ...lugar, detail: 2 })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
   it('depois de recusar, uma oferta nova traz a linha de volta', async () => {
     render(<Perfil />)
     const { responder } = oferecer()

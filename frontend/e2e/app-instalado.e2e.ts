@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { SALVO, vaga } from './api'
+import { idDaVaga, SALVO, vaga } from './api'
 import { expect, type Site, test } from './site'
 
 const CODIGO = 'codigo-que-ninguem-pode-guardar'
@@ -67,6 +67,20 @@ test('sem internet, os links de convite e de senha mostram a tela própria e vol
     await aba.close()
   }
   expect(JSON.stringify(site.pedidos)).not.toContain(CODIGO)
+})
+
+test('sem internet duas vezes no mesmo minuto, a tela ainda não aberta cai na tela própria, e não em branco', async ({ page, site }) => {
+  dentro(site)
+  await abrirComServiceWorker(page, site)
+  for (const tela of ['Candidaturas', 'Perfil']) {
+    await expect(portal(page)).toBeVisible()
+    await site.desligar()
+    await irPara(page, tela)
+    await expect(semInternet(page)).toBeVisible()
+    await site.ligar()
+    await page.getByRole('button', { name: 'Tentar de novo' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: tela })).toBeVisible()
+  }
 })
 
 test('entrar, usar, sair e entrar com outra conta só deixa a página sem internet guardada', async ({ page, site }) => {
@@ -214,13 +228,31 @@ test('nada fica embaixo do recorte nem da barra do aparelho', async ({ page, con
   test.skip(project.name !== 'android', 'só o Chrome deixa simular a área segura')
   const cdp = await context.newCDPSession(page)
   const recorte = (insets: object) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
-  await recorte({ top: 59, bottom: 34 })
+  const emPe = { top: 59, bottom: 34, left: 0, right: 0 }
+  const deitado = { top: 0, bottom: 21, left: 59, right: 59 }
+  const telaEmPe = page.viewportSize() ?? { width: 0, height: 0 }
+
+  // O botão de tema de Entrar, no formulário e no recado, em pé e deitado.
+  const tema = page.getByRole('button', { name: /^Usar tema/ })
+  await page.goto(site.url)
+  for (const recado of [false, true]) {
+    if (recado) await page.getByRole('button', { name: 'Esqueci minha senha' }).click()
+    await recorte(emPe)
+    await expect.poll(async () => (await tema.boundingBox())?.y).toBeGreaterThanOrEqual(59)
+    await page.setViewportSize({ width: 852, height: 393 })
+    await recorte(deitado)
+    await expect.poll(async () => tema.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(852 - 59)
+    await page.setViewportSize(telaEmPe)
+  }
+
+  await recorte(emPe)
   dentro(site)
   await page.addInitScript(() => localStorage.setItem('aplicaai:tutorial-arrastar', '1'))
   const itens = Array.from({ length: 12 }, (_, n) => vaga(n + 1))
   site.api.set('GET /v1/jobs', { status: 200, json: { itens, total: itens.length, tem_mais: false } })
+  site.api.set(`GET /v1/jobs/${idDaVaga(1)}`, { status: 200, json: vaga(1) })
+  site.api.set(`POST /v1/jobs/${idDaVaga(1)}/seen`, { status: 204 })
   await page.goto(site.url)
-  const altura = page.viewportSize()?.height ?? 0
   const caixa = async (seletor: string) => {
     const c = await page.locator(seletor).evaluate((el) => el.getBoundingClientRect().toJSON())
     return c as DOMRect
@@ -228,7 +260,7 @@ test('nada fica embaixo do recorte nem da barra do aparelho', async ({ page, con
   const abas = 'nav[aria-label="Abas"]'
   await expect(page.getByText('Cargo 12')).toBeAttached()
   expect((await caixa('header h1')).top).toBeGreaterThanOrEqual(59)
-  expect((await caixa(abas)).bottom).toBe(altura - 34)
+  expect((await caixa(abas)).bottom).toBe(telaEmPe.height - 34)
   // Rolado até o fim, o último cartão para acima das abas.
   await page.locator('main').evaluate((el) => el.scrollTo(0, el.scrollHeight))
   expect((await caixa('main')).bottom).toBeLessThanOrEqual((await caixa(abas)).top)
@@ -238,8 +270,10 @@ test('nada fica embaixo do recorte nem da barra do aparelho', async ({ page, con
 
   // Deitado, o recorte fica dos lados.
   await page.setViewportSize({ width: 852, height: 393 })
-  await recorte({ left: 59, right: 59, bottom: 21 })
+  await recorte(deitado)
   expect((await caixa('header a')).left).toBeGreaterThanOrEqual(59)
   expect((await caixa(abas)).left).toBe(59)
   expect((await caixa(abas)).right).toBe(852 - 59)
+  await page.getByRole('link', { name: 'Cargo 1', exact: true }).click()
+  await expect.poll(async () => (await page.getByRole('button', { name: 'Voltar para Vagas' }).boundingBox())?.x).toBeGreaterThanOrEqual(59)
 })

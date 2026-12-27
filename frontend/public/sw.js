@@ -3,7 +3,7 @@
 // O endereço deste arquivo nunca muda. Para desligar, veja docs/app-instalavel.md: apagar não resolve.
 const PAGINA = '/sem-internet.html'
 // O fim é o começo do SHA-256 da página. Um teste recalcula.
-const CACHE = 'aplicaai-c6b5af1c'
+const CACHE = 'aplicaai-2ba674ce'
 
 self.addEventListener('install', (evento) => {
   self.skipWaiting()
