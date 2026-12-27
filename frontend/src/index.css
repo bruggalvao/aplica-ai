@@ -370,6 +370,14 @@
   }
 }
 
+/*
+  Onde palavra comprida quebra, a letra é medida sem arredondar. No Chrome do Linux o arredondamento
+  deixava a linha 1px mais larga que a caixa.
+*/
+.wrap-anywhere {
+  text-rendering: geometricPrecision;
+}
+
 /* Espaço dos lados que, com o celular deitado, não deixa nada embaixo do recorte. O número é o do px-*. */
 @utility lados-* {
   padding-inline: max(--spacing(--value(integer)), env(safe-area-inset-left), env(safe-area-inset-right));
