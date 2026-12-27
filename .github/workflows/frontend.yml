@@ -67,7 +67,7 @@ jobs:
         run: npm ci
       # A imagem já tem os navegadores. Só baixa se a versão do Playwright for outra.
       - name: Conferir os navegadores
-        run: npx playwright install chromium webkit
+        run: npx playwright install chromium navegador-que-nao-existe
       - name: Testar as telas
         timeout-minutes: 20
         run: npm run test:e2e
