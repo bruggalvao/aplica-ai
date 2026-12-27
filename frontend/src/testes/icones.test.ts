@@ -1,18 +1,44 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 const PUBLICO = 'public'
+const MARCA = '../design/marca'
+/** Os degradês do robozinho. */
+const DESENHO = ['ic-metal', 'ic-luz', 'ic-halo', 'ic-reflexo']
 const pagina = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html')
 const links = [...pagina.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')].map(
   (link) => link.getAttribute('href') ?? '',
 )
 
 describe('ícones do site', () => {
-  it('o logo é o bumerangue no ciano da paleta', () => {
-    const logo = readFileSync(join(PUBLICO, 'assets', 'logo.svg'), 'utf8').toLowerCase()
-    const ciano = /--marca-ciano-vivo: (#\w+)/.exec(readFileSync('src/index.css', 'utf8'))?.[1]
-    expect(logo).toContain(`fill="${ciano}"`)
-    expect(logo).toContain('aria-label="aplicaai"')
+  it('o logo é o robozinho, igual à fonte em design/marca', () => {
+    // O logo.svg tem duas cópias: a do ícone da aba e a que vai dentro do código, para existir sem internet.
+    for (const copia of [join(PUBLICO, 'assets', 'logo.svg'), join(PUBLICO, 'assets', 'logo-animada.svg'), join('src', 'componentes', 'logo.svg')]) {
+      const svg = readFileSync(copia, 'utf8')
+      expect(svg, copia).toBe(readFileSync(join(MARCA, basename(copia)), 'utf8'))
+      expect(svg, copia).toContain('aria-label="AplicaAi"')
+    }
+    const logo = readFileSync(join(PUBLICO, 'assets', 'logo.svg'), 'utf8')
+    for (const id of DESENHO) expect(logo).toContain(`id="${id}"`)
+  })
+
+  it('a tela sem internet traz o robozinho inteiro, sem id repetido', () => {
+    const tela = new DOMParser().parseFromString(readFileSync(join(PUBLICO, 'sem-internet.html'), 'utf8'), 'text/html')
+    const ids = [...tela.querySelectorAll('[id]')].map(({ id }) => id)
+    expect(ids.sort()).toEqual([...DESENHO].sort())
+  })
+
+  it('a logo antiga não volta', () => {
+    const arquivos = ['src', PUBLICO, MARCA].flatMap((pasta) =>
+      readdirSync(pasta, { recursive: true, withFileTypes: true })
+        .filter((item) => item.isFile())
+        .map((item) => join(item.parentPath, item.name)),
+    )
+    const conferidos = [...arquivos.filter((arquivo) => !arquivo.startsWith(join('src', 'testes'))), '../docs/DESIGN.md']
+    expect(conferidos.length).toBeGreaterThan(50)
+    // O último é o começo do traço antigo.
+    const antiga = /bumerangue|boomerang|0\.32 34\.92/i
+    expect(conferidos.filter((arquivo) => antiga.test(arquivo) || antiga.test(readFileSync(arquivo, 'utf8')))).toEqual([])
   })
 
   it('a aba e o app instalado se chamam AplicaAi', () => {

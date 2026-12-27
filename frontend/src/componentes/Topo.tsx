@@ -22,7 +22,7 @@ export function Topo({ rota = 'vagas' }: { rota?: Rota }) {
       )}
     >
       <a href="#vagas" aria-label="AplicaAi, ir para Vagas" className="lg:hidden">
-        <Marca />
+        <Marca animada />
       </a>
 
       <div className="min-w-0 flex-1">

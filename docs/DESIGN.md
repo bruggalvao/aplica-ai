@@ -5,7 +5,7 @@ Status: Aprovado (2026-12-22, pelo usuário), com a mudança de favoritar, arras
 Como as telas da v1 devem parecer e se comportar. Só muda com aprovação do usuário. Telas de exemplo: `docs/visuals/design-v1/` (visão geral em `1-visao-geral.png`). Favoritar, arrastar e "Candidatar": `docs/visuals/favoritar-candidatar/`; a lista e a vaga aberta de lá valem sobre as de `design-v1`. Acesso por convite: `docs/visuals/APAI-1/` (resumo em `telas-resumo.png`); Entrar, Criar conta e Convidados de lá valem sobre as de `design-v1`.
 
 ## Principles
-- A identidade atual fica: bumerangue, bloco ciano, Outfit e Geist, blocos de cor sem borda e sem degradê.
+- A identidade atual fica: robozinho ciano no bloco preto, Outfit e Geist, blocos de cor sem borda e sem degradê. O degradê só existe dentro do desenho da logo.
 - Amarelo é só a ação principal, uma por tela.
 - Celular primeiro: tudo se faz com um polegar. Arrastar é atalho, nunca o único caminho: toda ação tem botão, na lista ou na vaga aberta.
 - O cargo vem antes da empresa.
@@ -25,7 +25,7 @@ Fonte: `frontend/src/index.css`. Os marcados com **novo** ainda não existem no 
 | suave | #3a3a3a | #c4c4c4 | Texto longo |
 | apagado | #5c5c5c | #a6a6a6 | Texto de apoio |
 | amarelo | #ffce00 | #ffce00 | Ação principal, com texto #111111 |
-| ciano-vivo | #00effb | #00effb | Só o bloco do logo |
+| ciano-vivo | #00effb | #00effb | Só dentro do desenho da logo |
 | marca-ciano | #00a9d5 | #00a9d5 | Opção escolhida, com texto #111111 |
 | ciano-chip | #d9f1f8 | #0d3440 | Fundo da etiqueta "Nova" |
 | verde-fundo | #ddf4e7 | #13301f | Fundo da etiqueta "Sua nota" |
@@ -94,9 +94,10 @@ Campos usam 16, para o iPhone não dar zoom.
 - **Vazio:** diz quando é a próxima busca e leva ao Perfil. em Favoritas, ensina a arrastar para a direita (celular) ou a abrir a vaga e clicar em Favoritar (computador).
 - **Carregando:** blocos no formato da lista.
 - **Falha na busca:** diz o que houve e quando tenta de novo; as vagas antigas continuam.
-- **Sem internet:** tela própria com "Tentar de novo". Não mostra vagas guardadas.
-- **Instalar:** passo a passo no iPhone, botão no Android; entrada pelo Perfil.
+- **Sem internet:** tela própria com "Tentar de novo". Não mostra vagas guardadas. Usa a fonte do sistema, porque só esse arquivo fica guardado no aparelho.
+- **Instalar:** passo a passo no iPhone, botão no Android; entrada pelo Perfil. O passo a passo do iPhone abre em painel, e o botão no Perfil é cinza.
 - **Tema:** segue o aparelho; dá para trocar no Perfil.
+- **Logo:** anima uma vez quando o app abre ou recarrega e depois fica parada. Trocar de tela não repete. Com "reduzir movimento", fica sempre parada.
 
 ## Accessibility
 - Contraste mínimo 4,5 no texto e 3 no contorno de foco, nos dois temas.
@@ -111,9 +112,5 @@ Para virar tarefa depois da aprovação.
 | O que há hoje | O que fazer |
 |---|---|
 | Texto ciano, verde e de erro no tema claro com contraste de 1,7 a 2,6 | Usar os tokens novos |
-| Ícones com cantos transparentes | Ícone quadrado cheio no iPhone e versão "maskable" no Android |
-| Sem service worker nem tela sem internet | Criar; guardar só arquivos do app, nunca dados |
-| Fontes vindas do Google | Servir de `design/fonts` |
-| Fundo do manifest #f4f4f4 | #f3f3f0 |
 | Textos de 10 e 11px, botões de 34 e 36px | Mínimo 12 e, no celular, 44 |
 | O robô corta a descrição da vaga em 6.000 caracteres | Guardar e mostrar a descrição inteira |

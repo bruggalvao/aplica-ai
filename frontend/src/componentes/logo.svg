@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="AplicaAi">
+<defs>
+<linearGradient id="ic-metal" gradientUnits="userSpaceOnUse" x1="110" y1="125" x2="290" y2="390"><stop stop-color="#9dfaff"/><stop offset=".38" stop-color="#00effb"/><stop offset=".66" stop-color="#00effb"/><stop offset="1" stop-color="#00b4d2"/></linearGradient>
+<radialGradient id="ic-luz" cx=".4" cy=".36" r=".7"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#00effb"/></radialGradient>
+<radialGradient id="ic-halo"><stop stop-color="#00effb" stop-opacity=".75"/><stop offset=".5" stop-color="#00effb" stop-opacity=".28"/><stop offset="1" stop-color="#00effb" stop-opacity="0"/></radialGradient>
+<radialGradient id="ic-reflexo" gradientUnits="userSpaceOnUse" cx="104" cy="130" r="110"><stop stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1024" height="1024" rx="296" fill="#111"/>
+<g transform="translate(512 512) scale(2.2) rotate(5) translate(-198 -222)">
+<circle cx="92" cy="86" r="58" fill="url(#ic-halo)"/>
+<path d="M124 165C120 138 112 118 98 96" fill="none" stroke="#00effb" stroke-width="17" stroke-linecap="round"/>
+<circle cx="92" cy="86" r="27" fill="url(#ic-luz)"/>
+<path d="M200 132C272 132 300 135 319 152C336 169 338 200 338 253C338 306 336 337 319 354C300 371 272 374 200 374C128 374 100 371 81 354C64 337 62 306 62 253C62 200 64 169 81 152C100 135 128 132 200 132Z" fill="url(#ic-metal)"/>
+<path d="M200 132C272 132 300 135 319 152C336 169 338 200 338 253C338 306 336 337 319 354C300 371 272 374 200 374C128 374 100 371 81 354C64 337 62 306 62 253C62 200 64 169 81 152C100 135 128 132 200 132Z" fill="url(#ic-reflexo)"/>
+<ellipse cx="149" cy="256" rx="25" ry="36" fill="#111"/>
+<path transform="translate(249 256) scale(-.7 .7) translate(-92 -90)" d="M33 48C36 42 48 42 60 43C100 46 148 56 148 76C148 96 108 122 84 135C76 139 71 132 76 125C82 113 102 100 101 89C100 78 62 66 42 56C36 53 32 51 33 48Z" fill="#111"/>
+</g></svg>
