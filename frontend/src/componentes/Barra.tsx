@@ -96,7 +96,7 @@ export function Barra({ rota }: { rota: Rota }) {
       <nav
         aria-label="Abas"
         className={cn(
-          'fixed inset-x-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-30 flex h-[76px] items-center justify-between rounded-[30px] bg-superficie-lateral px-1.5 py-2.5 sombra-flutuante lg:hidden',
+          'fixed inset-x-[max(16px,env(safe-area-inset-left),env(safe-area-inset-right))] bottom-[max(16px,env(safe-area-inset-bottom))] z-30 flex h-[76px] items-center justify-between rounded-[30px] bg-superficie-lateral px-1.5 py-2.5 sombra-flutuante lg:hidden',
           comVagaAberta && 'invisible',
         )}
       >

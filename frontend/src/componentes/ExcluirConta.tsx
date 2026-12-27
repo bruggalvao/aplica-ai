@@ -89,7 +89,7 @@ export function ExcluirConta({ aberto, origem, aoFechar, aoFechado }: Props) {
         <form
           noValidate
           onSubmit={aoEnviar}
-          className="grid min-h-0 gap-6 overflow-y-auto overscroll-contain px-5 pt-8 pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9"
+          className="grid min-h-0 gap-6 overflow-y-auto overscroll-contain lados-5 pt-8 pb-[max(28px,env(safe-area-inset-bottom))] lg:p-9"
         >
           <div>
             <h2 id="titulo-de-excluir" className="font-titulo text-[30px] leading-[1.15] font-medium tracking-[-0.6px] text-texto-principal">

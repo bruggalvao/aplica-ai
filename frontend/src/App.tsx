@@ -59,11 +59,14 @@ function Portal() {
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user" transition={{ type: 'spring', stiffness: 420, damping: 36 }}>
-        <div className="flex h-full bg-superficie-lateral">
+        <div className="flex h-full bg-superficie-lateral lg:pt-[env(safe-area-inset-top)] lg:pb-[env(safe-area-inset-bottom)]">
           <Barra rota={rota} />
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-superficie-fundo lg:my-2.5 lg:mr-2.5 lg:rounded-cartao">
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-superficie-fundo max-lg:lados-0 lg:my-2.5 lg:mr-2.5 lg:rounded-cartao">
             <Topo rota={rota} />
-            <main ref={rolagem} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto max-lg:mb-[108px]">
+            <main
+              ref={rolagem}
+              className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto max-lg:mb-[calc(92px+max(16px,env(safe-area-inset-bottom)))]"
+            >
               <AnimatePresence mode="wait" initial={false}>
                 <m.div
                   key={rota}

@@ -7,7 +7,7 @@ export const CARTAO = 'grid content-start gap-[18px] rounded-[32px] bg-superfici
 /** Moldura das telas de acesso. Com `chamada`, duas colunas no computador; sem ela, uma coluna. */
 export function Acesso({ chamada, children }: { chamada?: { titulo: ReactNode; texto: string }; children: ReactNode }) {
   return (
-    <main className="h-full overflow-y-auto bg-superficie-fundo px-6 py-10 lg:px-20 lg:py-12 [&_:focus-visible]:outline-foco [&_input:focus-visible]:shadow-[0_0_0_2px_var(--foco)]">
+    <main className="h-full overflow-y-auto bg-superficie-fundo lados-6 pt-[max(40px,env(safe-area-inset-top))] pb-[max(40px,env(safe-area-inset-bottom))] lg:px-20 lg:py-12 [&_:focus-visible]:outline-foco [&_input:focus-visible]:shadow-[0_0_0_2px_var(--foco)]">
       <div
         className={cn(
           'mx-auto grid min-h-full content-center',

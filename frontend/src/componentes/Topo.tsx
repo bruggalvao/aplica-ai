@@ -14,7 +14,7 @@ export function Topo({ rota = 'vagas' }: { rota?: Rota }) {
   return (
     <header
       className={cn(
-        'relative z-20 flex items-center gap-x-2.5 px-4 pt-4 pb-4 lg:items-start lg:gap-x-4 lg:px-8 lg:pt-6 lg:pb-6',
+        'relative z-20 flex items-center gap-x-2.5 px-4 pt-[max(16px,env(safe-area-inset-top))] pb-4 lg:items-start lg:gap-x-4 lg:px-8 lg:pt-6 lg:pb-6',
         // No celular a vaga cobre a tela: o que fica atrás sai do teclado e do leitor de tela.
         comVagaAberta && 'max-lg:invisible',
         // No computador, "Voltar para Candidaturas" fica no lugar do título.

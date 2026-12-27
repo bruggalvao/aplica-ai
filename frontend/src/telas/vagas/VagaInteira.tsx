@@ -58,7 +58,7 @@ export function VagaInteira({ titulo, situacao, naoExiste, conhecida, etiqueta, 
     <article
       aria-label="Vaga aberta"
       className={cn(
-        'overflow-y-auto max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:bg-superficie-fundo max-lg:px-5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))]',
+        'overflow-y-auto max-lg:fixed max-lg:inset-0 max-lg:z-40 max-lg:bg-superficie-fundo max-lg:lados-5 max-lg:pb-[max(20px,env(safe-area-inset-bottom))]',
         // No celular, o espaço embaixo é o do botão fixo.
         sozinha ? 'max-lg:pb-[calc(94px+max(20px,env(safe-area-inset-bottom)))] lg:absolute lg:inset-0 lg:flex lg:flex-col lg:px-8 lg:pb-8' : FOLHA,
       )}

@@ -8,6 +8,7 @@ const endereco = enderecoExterno || `http://localhost:${PORTA}`
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/montar.ts',
   // Com .e2e no nome, o Vitest não pega estes arquivos.
   testMatch: '*.e2e.ts',
   // No GitHub, um .only esquecido falha em vez de esconder os outros testes.

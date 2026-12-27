@@ -154,7 +154,7 @@ export function PainelDeCargos({ aberto, origem, lista, escolhidos, escritos, ao
         style={{ paddingBottom: teclado }}
         className="flex min-h-0 flex-1 flex-col [&_:focus-visible]:outline-foco [&_input:focus-visible]:shadow-[0_0_0_2px_var(--foco)]"
       >
-        <header className="grid gap-3.5 px-5 pt-6 pb-3.5 lg:px-8 lg:pt-8 lg:pb-4">
+        <header className="grid gap-3.5 lados-5 pt-6 pb-3.5 lg:px-8 lg:pt-8 lg:pb-4">
           <h2 id="titulo-do-painel" className="font-titulo text-[24px] leading-tight font-medium text-texto-principal lg:text-[28px]">
             Adicionar cargo
           </h2>
@@ -189,11 +189,11 @@ export function PainelDeCargos({ aberto, origem, lista, escolhidos, escritos, ao
             {limite && <p className="mt-3.5 rounded-bloco bg-superficie-elevada p-4 text-[14px] leading-[1.45] text-texto-suave">{limite}</p>}
           </div>
         </header>
-        <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 lg:px-6 lg:pb-5">
+        <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto overscroll-contain lados-3 pb-4 lg:px-6 lg:pb-5">
           {achou ? grupos.map((grupo) => <Grupo key={grupo.nome} {...grupo} emDuasColunas={!procurado} />) : semResultado()}
           {!procurado && !cheio && <p className="px-2 pt-4 pb-1 text-texto-apagado texto-legenda">Não achou? Escreva o nome do cargo no campo acima.</p>}
         </div>
-        <footer className="flex items-center justify-between gap-3 border-t border-superficie-divisor px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:px-8 lg:pt-4 lg:pb-5">
+        <footer className="flex items-center justify-between gap-3 border-t border-superficie-divisor lados-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:px-8 lg:pt-4 lg:pb-5">
           <p role="status" className="text-texto-principal texto-rotulo-medio tabular-nums">
             {total} de {MAXIMO_DE_CARGOS} cargos
           </p>
