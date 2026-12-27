@@ -45,7 +45,12 @@ jobs:
   telas:
     name: Telas do portal
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Preparação até 15 min + testes até 20 min.
+    timeout-minutes: 35
+    # Já traz os pacotes do Linux: baixar pelo apt chegou a levar 10 min. Mesma versão do Playwright do package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7
+      options: --user 1001 --init --ipc=host
     defaults:
       run:
         working-directory: frontend
@@ -60,9 +65,11 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Instalar dependências
         run: npm ci
-      - name: Instalar os navegadores
-        run: npx playwright install --with-deps chromium webkit
+      # A imagem já tem os navegadores. Só baixa se a versão do Playwright for outra.
+      - name: Conferir os navegadores
+        run: npx playwright install chromium webkit
       - name: Testar as telas
+        timeout-minutes: 20
         run: npm run test:e2e
       # O repositório é público: os testes só usam dados de exemplo, com a API simulada.
       - name: Guardar o que falhou
