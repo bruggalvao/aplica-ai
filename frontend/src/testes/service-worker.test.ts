@@ -36,7 +36,10 @@ describe('sw.js', () => {
     expect(existsSync('public/sw-desligar.js')).toBe(false)
   })
   it('a página sem internet não busca nada fora dela', () => {
-    expect(ler('public/sem-internet.html')).not.toMatch(/https?:|\ssrc=|<link|url\(/)
+    // `url(#...)` aponta para dentro da própria página: são os degradês da logo.
+    const deFora = /https?:|\ssrc=|<link|url\((?!#)/
+    for (const endereco of ['url(/x.png)', 'url("/x.png")', 'url(https://x)', 'url(//x)', 'url( /x.png)']) expect(endereco).toMatch(deFora)
+    expect(ler('public/sem-internet.html')).not.toMatch(deFora)
   })
 })
 

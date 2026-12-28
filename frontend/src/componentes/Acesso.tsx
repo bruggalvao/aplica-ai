@@ -16,7 +16,7 @@ export function Acesso({ chamada, children }: { chamada?: { titulo: ReactNode; t
       >
         <div>
           <p className="flex items-center gap-3 text-texto-principal titulo-marca">
-            <Marca />
+            <Marca animada />
             AplicaAi
           </p>
           {chamada && (

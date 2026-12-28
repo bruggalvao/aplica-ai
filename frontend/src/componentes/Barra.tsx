@@ -60,7 +60,7 @@ export function Barra({ rota }: { rota: Rota }) {
     <>
       <aside className="hidden w-[248px] shrink-0 flex-col gap-0.5 px-4 pt-6 pb-4 lg:flex">
         <a href="#vagas" aria-label="AplicaAi, ir para Vagas" className="mb-0 flex items-center gap-3 px-2 pb-5">
-          <Marca />
+          <Marca animada />
           <span className="text-texto-principal titulo-marca">AplicaAi</span>
         </a>
         <nav aria-label="Principal" className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1">

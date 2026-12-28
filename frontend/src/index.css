@@ -50,7 +50,6 @@
   --color-marca-ciano-escuro: var(--marca-ciano-escuro);
   --color-marca-ciano-profundo: var(--marca-ciano-profundo);
   --color-marca-ciano-chip: var(--marca-ciano-chip);
-  --color-marca-ciano-vivo: var(--marca-ciano-vivo);
   --color-marca-amarelo: var(--marca-amarelo);
   --color-marca-violeta: var(--marca-violeta);
   --color-marca-violeta-fundo: var(--marca-violeta-fundo);
@@ -118,7 +117,6 @@
   --marca-ciano-escuro: #0a8aaf;
   --marca-ciano-profundo: light-dark(#d4eef6, #11353f);
   --marca-ciano-chip: light-dark(#d9f1f8, #0d3440);
-  --marca-ciano-vivo: #00effb;
   --marca-amarelo: #ffce00;
   --marca-violeta: #ae9fff;
   --marca-violeta-fundo: light-dark(#ece8ff, #241f3f);

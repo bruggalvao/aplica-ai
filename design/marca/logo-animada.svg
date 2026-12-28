@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="11 6 378 378" class="robo" role="img" aria-label="AplicaAi">
+<style>
+.robo{--a:#9dfaff;--b:#00effb;--c:#00b4d2;--o:#111;--d:#0a7885;--e:#fff;--f:#00effb;--r:#fff;}
+.robo *{transform-box:view-box}
+.robo .corpo{transform-origin:200px 374px;animation:rb-corpo 6s ease-in-out infinite}
+.robo .antena{transform-origin:112px 150px;animation:rb-antena 6s ease-in-out infinite}
+.robo .luz{animation:rb-luz 6s linear infinite}
+.robo .onda{transform-origin:80px 64px;animation:rb-onda 6s ease-out infinite}
+.robo .olhoE{transform-origin:158px 256px;animation:rb-pisca 6s linear infinite}
+.robo .olhoD{transform-origin:242px 256px;animation:rb-olhoD 6s linear infinite}
+.robo .riscoE{opacity:0;transform-origin:158px 256px;animation:rb-riscoE 6s linear infinite}
+.robo .risco{transform-origin:242px 256px;opacity:0;animation:rb-risco 6s linear infinite}
+@keyframes rb-luz{0%,12%{opacity:0}13%{opacity:1}14.5%{opacity:.1}16%,60%{opacity:1}61%{opacity:.2}62%{opacity:.9}63.5%,100%{opacity:0}}
+@keyframes rb-onda{0%,15%{opacity:0;transform:scale(.6)}20%,56%{opacity:1;transform:scale(1)}61%,100%{opacity:0;transform:scale(1.15)}}
+@keyframes rb-antena{0%,11%{transform:rotate(0)}14%{transform:rotate(-9deg)}18%{transform:rotate(7deg)}22%{transform:rotate(-4deg)}26%,33%{transform:rotate(0)}37%{transform:rotate(-7deg)}46%{transform:rotate(3deg)}52%,100%{transform:rotate(0)}}
+@keyframes rb-corpo{0%,100%{transform:none}14%{transform:scale(1.03,.97)}18%{transform:scale(.98,1.03)}23%,32%{transform:none}35%,42%{transform:rotate(5deg)}48%,70%{transform:none}85%{transform:scale(1.015,.985)}}
+@keyframes rb-pisca{0%{opacity:1;transform:none}74.8%{opacity:1;transform:none}76.0%{opacity:1;transform:scaleY(.35)}76.1%{opacity:0;transform:scale(.8)}77.4%{opacity:0;transform:scale(1.08)}78.4%,84%{opacity:0;transform:none}84.1%{opacity:1;transform:scaleY(.35)}85.5%{opacity:1;transform:none}100%{opacity:1;transform:none}}
+@keyframes rb-olhoD{0%{opacity:1;transform:none}32.8%{opacity:1;transform:none}34.0%{opacity:1;transform:scaleY(.35)}34.1%{opacity:0;transform:scale(.8)}35.4%{opacity:0;transform:scale(1.08)}36.4%,43%{opacity:0;transform:none}43.1%{opacity:1;transform:scaleY(.35)}44.5%{opacity:1;transform:none}74.8%{opacity:1;transform:none}76.0%{opacity:1;transform:scaleY(.35)}76.1%{opacity:0;transform:scale(.8)}77.4%{opacity:0;transform:scale(1.08)}78.4%,84%{opacity:0;transform:none}84.1%{opacity:1;transform:scaleY(.35)}85.5%{opacity:1;transform:none}100%{opacity:1;transform:none}}
+@keyframes rb-riscoE{0%{opacity:0;transform:none}74.8%{opacity:0;transform:none}76.0%{opacity:0;transform:scaleY(.35)}76.1%{opacity:1;transform:scale(.8)}77.4%{opacity:1;transform:scale(1.08)}78.4%,84%{opacity:1;transform:none}84.1%{opacity:0;transform:scaleY(.35)}85.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+@keyframes rb-risco{0%{opacity:0;transform:none}32.8%{opacity:0;transform:none}34.0%{opacity:0;transform:scaleY(.35)}34.1%{opacity:1;transform:scale(.8)}35.4%{opacity:1;transform:scale(1.08)}36.4%,43%{opacity:1;transform:none}43.1%{opacity:0;transform:scaleY(.35)}44.5%{opacity:0;transform:none}74.8%{opacity:0;transform:none}76.0%{opacity:0;transform:scaleY(.35)}76.1%{opacity:1;transform:scale(.8)}77.4%{opacity:1;transform:scale(1.08)}78.4%,84%{opacity:1;transform:none}84.1%{opacity:0;transform:scaleY(.35)}85.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+@media(prefers-reduced-motion:reduce){.robo *{
+/* biome-ignore lint/complexity/noImportantStyles: precisa vencer cada animation do desenho */
+animation:none!important}}
+</style>
+<defs>
+<path id="rb-cabeca" d="M200 132C272 132 300 135 319 152C336 169 338 200 338 253C338 306 336 337 319 354C300 371 272 374 200 374C128 374 100 371 81 354C64 337 62 306 62 253C62 200 64 169 81 152C100 135 128 132 200 132Z"/>
+<linearGradient id="rb-metal" gradientUnits="userSpaceOnUse" x1="110" y1="125" x2="290" y2="390"><stop offset="0" style="stop-color:var(--a)"/><stop offset=".38" style="stop-color:var(--b)"/><stop offset=".66" style="stop-color:var(--b)"/><stop offset="1" style="stop-color:var(--c)"/></linearGradient>
+<radialGradient id="rb-apagada" cx=".35" cy=".3" r=".9"><stop offset="0" style="stop-color:var(--d)"/><stop offset="1" style="stop-color:var(--d)"/></radialGradient>
+<radialGradient id="rb-acesa" cx=".4" cy=".36" r=".7"><stop offset="0" style="stop-color:var(--e)"/><stop offset=".35" style="stop-color:var(--e)"/><stop offset="1" style="stop-color:var(--f)"/></radialGradient>
+<radialGradient id="rb-halo"><stop offset="0" style="stop-color:var(--f)" stop-opacity=".75"/><stop offset=".45" style="stop-color:var(--f)" stop-opacity=".3"/><stop offset="1" style="stop-color:var(--f)" stop-opacity="0"/></radialGradient>
+<radialGradient id="rb-reflexo" gradientUnits="userSpaceOnUse" cx="100" cy="128" r="110"><stop offset="0" style="stop-color:var(--r)" stop-opacity=".9"/><stop offset="1" style="stop-color:var(--r)" stop-opacity="0"/></radialGradient>
+</defs>
+<g class="corpo">
+<g class="antena">
+<circle class="luz" cx="80" cy="64" r="50" fill="url(#rb-halo)"/>
+<path d="M118 165C112 130 102 104 84 74" fill="none" style="stroke:var(--b)" stroke-width="13" stroke-linecap="round"/>
+<circle cx="80" cy="64" r="22" fill="url(#rb-apagada)"/>
+<circle class="luz" cx="80" cy="64" r="22" fill="url(#rb-acesa)"/>
+<path class="onda" d="M44 40Q31 64 44 88M116 40Q129 64 116 88" fill="none" style="stroke:var(--b)" stroke-width="9" stroke-linecap="round"/>
+</g>
+<use href="#rb-cabeca" fill="url(#rb-metal)"/><use class="luz" href="#rb-cabeca" fill="url(#rb-reflexo)"/>
+<g class="olhar" style="fill:var(--o)">
+<ellipse class="olhoE" cx="158" cy="256" rx="20" ry="29"/>
+<ellipse class="olhoD" cx="242" cy="256" rx="20" ry="29"/>
+<g class="riscoE"><path transform="translate(158 256) scale(.54) translate(-92 -90)" d="M33 48C36 42 48 42 60 43C100 46 148 56 148 76C148 96 108 122 84 135C76 139 71 132 76 125C82 113 102 100 101 89C100 78 62 66 42 56C36 53 32 51 33 48Z"/></g>
+<g class="risco"><path transform="translate(242 256) scale(-.54 .54) translate(-92 -90)" d="M33 48C36 42 48 42 60 43C100 46 148 56 148 76C148 96 108 122 84 135C76 139 71 132 76 125C82 113 102 100 101 89C100 78 62 66 42 56C36 53 32 51 33 48Z"/></g>
+</g></g></svg>

@@ -42,7 +42,7 @@ Depois de voltar ao `sw.js` normal, quem estava com outra aba do app aberta pode
 
 As fontes dos ícones com fundo inteiro ficam em `design/marca/`. As imagens usadas ficam em `frontend/public/assets/`.
 
-- **Antes da primeira publicação:** basta trocar as imagens, com os mesmos nomes e tamanhos. A APAI-34 deve entrar nesta fase.
+- **Antes da primeira publicação:** basta trocar as imagens, com os mesmos nomes e tamanhos.
 - **Depois dela, no Android:** use um nome de arquivo novo no manifesto. Com o mesmo nome, o Chrome 144 ou mais novo entende que nada mudou. A pessoa pode ter de aceitar a troca ([Chrome](https://developer.chrome.com/blog/improvements-to-web-app-updates)).
 - **Depois dela, no iPhone:** segundo relatos, o ícone antigo fica até a pessoa remover o app e adicionar de novo ([WebKit](https://bugs.webkit.org/show_bug.cgi?id=216197)). Falta conferir em aparelho.
 
@@ -66,4 +66,4 @@ Os testes automáticos usam aparelhos simulados. **Esta lista ainda não foi fei
 | `/assets/*` | O mesmo. Não use `immutable`: ícones de nome fixo ficam na mesma pasta |
 | `/v1/*` | `no-store`, que a API já manda nas rotas da conta |
 
-A CSP (regra que diz quais scripts podem rodar) precisa autorizar os scripts que ficam dentro de `index.html` e de `sem-internet.html`, inclusive o `onclick` do botão "Tentar de novo".
+A CSP (regra que diz o que a página pode rodar ou abrir) precisa autorizar os scripts que ficam dentro de `index.html` e de `sem-internet.html` e incluir `img-src 'self' data:` (só para imagens, nunca para scripts), por causa da logo parada embutida no código.
