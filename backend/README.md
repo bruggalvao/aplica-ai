@@ -146,7 +146,8 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 
 | Variável | Obrigatória | Para que serve |
 |---|---|---|
-| `API_ENDERECO` | Sim | Endereço e porta em que a API escuta, como `127.0.0.1:8080` |
+| `API_ENDERECO` | Sem `PORT` | Endereço e porta em que a API escuta, como `127.0.0.1:8080`. Vence a `PORT` |
+| `PORT` | Sem `API_ENDERECO` | Só a porta. Quem define é a hospedagem, como a Vercel |
 | `API_NIVEL_LOG` | Não | `debug`, `info`, `warn` ou `error`. O padrão é `info` |
 | `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao` |
 | `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |

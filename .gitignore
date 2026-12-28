@@ -11,3 +11,4 @@
 # Gerados
 node_modules/
 dist/
+.vercel/
