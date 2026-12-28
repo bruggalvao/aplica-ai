@@ -66,4 +66,4 @@ Os testes automáticos usam aparelhos simulados. **Esta lista ainda não foi fei
 | `/assets/*` | O mesmo. Não use `immutable`: ícones de nome fixo ficam na mesma pasta |
 | `/v1/*` | `no-store`, que a API já manda nas rotas da conta |
 
-A CSP (regra que diz quais scripts podem rodar) precisa autorizar os scripts que ficam dentro de `index.html` e de `sem-internet.html`, inclusive o `onclick` do botão "Tentar de novo".
+A CSP (regra que diz o que a página pode rodar ou abrir) precisa autorizar os scripts que ficam dentro de `index.html` e de `sem-internet.html` e incluir `img-src 'self' data:` (só para imagens, nunca para scripts), por causa da logo parada embutida no código.

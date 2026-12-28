@@ -37,6 +37,15 @@ describe('Marca', () => {
     expect(parada(container)).not.toBeNull()
   })
 
+  it('enquanto a animação carrega, o bloco dela não cobre a logo parada', async () => {
+    const Marca = await abrirPagina()
+    const { container } = render(<Marca animada />)
+    const [animacao] = animacoes(container)
+    expect(animacao.parentElement).toHaveClass('invisible')
+    fireEvent.load(animacao)
+    expect(animacao.parentElement).not.toHaveClass('invisible')
+  })
+
   it('depois do fim, outra tela não anima de novo', async () => {
     const Marca = await abrirPagina()
     const primeira = render(<Marca animada />)

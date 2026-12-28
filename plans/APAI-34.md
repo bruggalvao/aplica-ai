@@ -4,7 +4,7 @@ Spec: nenhuma · Card: APAI-34 (decisões no comentário) · Branch: `feat/APAI-
 ## Goal
 O bumerangue some do portal, dos ícones e dos arquivos de design. No lugar entra o robozinho do kit, sem redesenho. Ele se anima uma vez quando o app abre ou recarrega e depois fica parado. Um PR só, sem mexer na API nem no robô de busca.
 
-Kit: `C:\Users\Bruno\OpenBot\Shared\aplica-ai\kit-logo\conteudo\robozinho-ciano\`. Usar `robozinho-icone.svg` e `robozinho-animado.svg`. `pagina-de-teste.html` e `outros-olhos/` não entram no repositório.
+Kit: pasta `robozinho-ciano/`, recebida fora do repositório. Usar `robozinho-icone.svg` e `robozinho-animado.svg`. `pagina-de-teste.html` e `outros-olhos/` não entram no repositório.
 
 ## Success criteria
 1. Nenhuma logo antiga nas telas, na tela sem internet, na aba do navegador, no manifesto e nos ícones de iPhone e Android.
