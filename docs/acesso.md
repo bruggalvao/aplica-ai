@@ -77,6 +77,10 @@ O dono não pode excluir a própria conta: a tela explica no lugar do botão. El
 
 As cópias de segurança do banco podem guardar os dados por mais algumas horas.
 
+## O que fica guardado de quem erra
+
+Para travar quem insiste, o app guarda por pouco tempo um resumo (hash) do endereço de rede de quem errou a senha ou abriu um link que não vale. Ele não guarda o endereço aberto, não liga o resumo a uma conta e não o escreve no log. **O resumo não é anônimo:** quem tiver o banco pode descobrir o endereço testando todos. Depois de 30 minutos ele é apagado, assim que alguém usar uma dessas telas.
+
 ## Se der errado
 
 | O que aparece | O que fazer |
@@ -89,5 +93,7 @@ As cópias de segurança do banco podem guardar os dados por mais algumas horas.
 | "Não deu para confirmar", ao gerar o link de nova senha | Gere de novo: o anterior pode não valer |
 | "Seu acesso está bloqueado", ao entrar | Fale com o dono. Essa tela só aparece para quem acerta a senha |
 | "Não deu para confirmar", ao gerar o convite | Se o convite aparecer na lista, gere de novo para receber o link |
-| "Foram muitas tentativas", ao entrar ou excluir a conta | Dez senhas erradas em 15 minutos, somando os dois lugares, travam o e-mail por 15 minutos. Espere |
+| "Foram muitas tentativas", ao entrar ou excluir a conta | Dez senhas erradas em 15 minutos, somando os dois lugares, travam o e-mail por 15 minutos. Ao entrar, 30 erros na mesma rede, em qualquer e-mail, travam a entrada por essa rede por 15 minutos. Espere, ou entre por outra rede |
+| "Muitas tentativas", ao abrir um convite ou um link de nova senha | Dez links que não valem, em 15 minutos, travam essa rede por 15 minutos. O link certo continua valendo: espere e abra de novo |
+| "Muitos pedidos ao mesmo tempo" | Espere alguns segundos e tente de novo |
 | "Não deu para confirmar", ao excluir a conta | A conta ainda pode existir. Tente de novo |

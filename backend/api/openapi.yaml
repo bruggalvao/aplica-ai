@@ -2456,8 +2456,8 @@ components:
         Nada foi gasto: o link continua valendo. Espere o `Retry-After` e repita o pedido. Acontece em dois casos:
 
         - Dez respostas `410` deste IP em 15 minutos bloqueiam a rota por 15 minutos, mesmo com um link que vale. Este
-          contador é separado do login e do convite.
-        - 4 senhas já estão sendo calculadas na API.
+          contador é separado do login e do convite. Vale em todas as instâncias da API.
+        - 4 senhas já estão sendo calculadas nesta instância da API, ou 2 deste IP.
       headers:
         Retry-After:
           description: Segundos até poder tentar de novo.
@@ -2500,12 +2500,14 @@ components:
             codigo: credenciais_invalidas
     LimiteDoLogin:
       description: |
-        O `Retry-After` separa os dois casos:
+        O `Retry-After` separa os casos:
 
         - Até 900: dez senhas erradas em 15 minutos para este e-mail, com ou sem conta, somando os erros de
           entrar e de excluir a conta. Novas tentativas ficam bloqueadas por 15 minutos a partir da décima, mesmo com a
           senha certa. Vale em todas as instâncias da API.
-        - 1: 4 senhas já estão sendo calculadas na API. Nada foi contado. Repita o pedido.
+        - Até 900, só ao entrar: 30 senhas erradas deste IP em 15 minutos, em qualquer e-mail, contando as tentativas em
+          e-mail já bloqueado. A entrada por este IP fica bloqueada por 15 minutos. Vale em todas as instâncias da API.
+        - 1: 4 senhas já estão sendo calculadas nesta instância da API, ou 2 deste IP. Nada foi contado. Repita o pedido.
       headers:
         Retry-After:
           description: Segundos até poder tentar de novo.
@@ -2527,8 +2529,9 @@ components:
         Nada foi gasto: o convite continua valendo. Espere o `Retry-After` e repita o pedido. Acontece em dois casos:
 
         - Dez respostas `410` deste IP em 15 minutos, somando conferir convite e criar conta, bloqueiam as duas rotas
-          por 15 minutos, mesmo com um convite que vale. Este contador é separado do login.
-        - Só em criar conta: 4 senhas já estão sendo calculadas na API.
+          por 15 minutos, mesmo com um convite que vale. Este contador é separado do login. Vale em todas as instâncias
+          da API.
+        - Só em criar conta: 4 senhas já estão sendo calculadas nesta instância da API, ou 2 deste IP.
       headers:
         Retry-After:
           description: Segundos até poder tentar de novo.

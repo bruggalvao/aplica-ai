@@ -104,6 +104,13 @@ type LoginFailure struct {
 	FailedAt  time.Time
 }
 
+type OriginAttempt struct {
+	ID         int64
+	Scope      string
+	OriginHash []byte
+	CreatedAt  time.Time
+}
+
 type PasswordReset struct {
 	AccountID string
 	TokenHash []byte

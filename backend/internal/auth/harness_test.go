@@ -93,8 +93,11 @@ type browser struct {
 	t      *testing.T
 	api    *testAPI
 	client *http.Client
+	// address is where the requests come from, unless a test sends another X-Forwarded-For.
+	address string
 }
 
+// browser has an address of its own, as a person in another network does.
 func (a *testAPI) browser(t *testing.T) *browser {
 	t.Helper()
 	jar, err := cookiejar.New(nil)
@@ -104,7 +107,7 @@ func (a *testAPI) browser(t *testing.T) *browser {
 	return &browser{t, a, &http.Client{
 		Jar:           jar,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+	}, newAddress()}
 }
 
 func (b *browser) do(method, path string, headers ...string) *http.Response {
@@ -118,6 +121,7 @@ func (b *browser) send(method, path, body string, headers ...string) *http.Respo
 	if err != nil {
 		b.t.Fatal(err)
 	}
+	request.Header.Set("X-Forwarded-For", b.address)
 	for i := 0; i+1 < len(headers); i += 2 {
 		request.Header.Set(headers[i], headers[i+1])
 	}

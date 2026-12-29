@@ -43,12 +43,17 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		request.RefuseFields(w, wrong)
 		return
 	}
-	release, free := a.hashing.take()
+	origin := a.origin(r)
+	release, free := a.hashing.take(origin)
 	if !free {
 		refuseBusy(w)
 		return
 	}
-	found, matches, wait, err := a.attemptPassword(r.Context(), release, email, password)
+	defer release()
+	// One deadline for everything that happens with the slot taken.
+	checking, stop := context.WithTimeout(r.Context(), saveTimeout)
+	defer stop()
+	attempt, wait, err := a.reserveOrigin(checking, loginLimit, origin)
 	if err != nil {
 		request.Fail(w, r, a.log, err)
 		return
@@ -57,8 +62,20 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		tooMany(w, wait, blockedPasswordLogin)
 		return
 	}
+	defer a.settle(r.Context(), attempt)
+	found, matches, wait, err := a.attemptPassword(checking, release, email, password)
+	if err != nil {
+		request.Fail(w, r, a.log, err)
+		return
+	}
+	if wait > 0 {
+		// Still a mistake of the origin, or trying blocked emails would cost it nothing.
+		attempt.mistake = true
+		tooMany(w, wait, blockedPasswordLogin)
+		return
+	}
 	if !matches {
-		request.Fail(w, r, a.log, errWrongCredentials)
+		a.failAttempt(w, r, attempt, errWrongCredentials)
 		return
 	}
 
@@ -96,11 +113,11 @@ func (a *Auth) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
-		request.Fail(w, r, a.log, err)
+		a.failAttempt(w, r, attempt, err)
 		return
 	}
 	if changed {
-		request.Fail(w, r, a.log, errWrongCredentials)
+		a.failAttempt(w, r, attempt, errWrongCredentials)
 		return
 	}
 	if blocked {
@@ -129,11 +146,14 @@ func readCredentials(body request.Fields) (email, password string, wrong []probl
 	return email, password, wrong
 }
 
-// attemptPassword counts the attempt and then checks the password. It frees the calculation slot of the caller.
+// attemptPassword counts the attempt and then checks the password. It frees the calculation slot of the caller,
+// which a slow database does not hold for more than saveTimeout.
 func (a *Auth) attemptPassword(ctx context.Context, release func(), email, password string) (
 	found queries.FindPasswordAccountRow, matches bool, wait time.Duration, err error,
 ) {
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, saveTimeout)
+	defer cancel()
 	wait, err = a.reserveAttempt(ctx, email)
 	if err != nil || wait > 0 {
 		return found, false, wait, err

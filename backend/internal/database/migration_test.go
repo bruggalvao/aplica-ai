@@ -3,6 +3,7 @@ package database_test
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"testing"
 
@@ -492,6 +493,36 @@ func TestJobMigrationGoesUpDownAndUpKeepingTheAccounts(t *testing.T) {
 	}
 	if jobs != 1 || others != 1 || total != 1 {
 		t.Errorf("%d jobs, %d marks of who stayed and %d in all, want 1 of each", jobs, others, total)
+	}
+}
+
+func TestOriginAttemptMigrationGoesUpDownAndUpKeepingTheAccounts(t *testing.T) {
+	provider, db := migrationsAt(t, 10)
+	accountWithData(t, db, "owner", "email, password_hash, owner", "'ana@x.com', 'hash', true")
+	before := everyRow(t, db)
+	const attempt = `INSERT INTO origin_attempt (scope, origin_hash, created_at) VALUES ('%s', '\x00', now())`
+
+	for range 2 {
+		if _, err := provider.UpTo(t.Context(), 11); err != nil {
+			t.Fatal(err)
+		}
+		for _, scope := range []string{"login", "convite", "senha"} {
+			run(t, db, fmt.Sprintf(attempt, scope))
+		}
+		wantViolation(t, db, checkViolation, fmt.Sprintf(attempt, "outro"))
+		if _, err := provider.DownTo(t.Context(), 10); err != nil {
+			t.Fatal(err)
+		}
+		var left bool
+		if err := db.QueryRowContext(t.Context(), `SELECT to_regclass('origin_attempt') IS NOT NULL`).Scan(&left); err != nil {
+			t.Fatal(err)
+		}
+		if left {
+			t.Error("the table is still there")
+		}
+		if after := everyRow(t, db); after != before {
+			t.Errorf("the data changed:\n%s\nwant:\n%s", after, before)
+		}
 	}
 }
 

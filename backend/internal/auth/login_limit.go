@@ -12,7 +12,10 @@ import (
 )
 
 // The login counts wrong passwords per email, in the database: a restart or another instance gives no new tries.
-// The limits are the ones of attempts.go. The database keeps a hash of the email, never the email.
+// It comes after the count of the origin, in origin_limit.go, so that a blocked origin spends no try of anybody's email.
+// The database keeps a hash of the email, never the email.
+
+const maxFailures = 10
 
 const blockedPasswordLogin = "Foram muitas tentativas. Espere 15 minutos para tentar de novo."
 

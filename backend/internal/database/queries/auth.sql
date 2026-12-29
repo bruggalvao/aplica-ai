@@ -78,6 +78,37 @@ WHERE id IN (
     FOR UPDATE SKIP LOCKED
 );
 
+-- The same as for the emails: two attempts of one origin go one at a time, in every instance.
+-- name: LockOrigin :exec
+SELECT pg_advisory_xact_lock(@key::bigint);
+
+-- After the lock and with clock_timestamp(), for the reasons in CountLoginFailures.
+-- name: CountOriginAttempts :one
+SELECT count(*) AS total, COALESCE(EXTRACT(EPOCH FROM clock_timestamp() - max(created_at)), 0)::float8 AS seconds_since_last
+FROM origin_attempt
+WHERE scope = @scope AND origin_hash = @origin_hash;
+
+-- name: AddOriginAttempt :one
+INSERT INTO origin_attempt (scope, origin_hash, created_at) VALUES (@scope, @origin_hash, clock_timestamp())
+RETURNING id;
+
+-- name: DeleteOldOriginAttempts :exec
+DELETE FROM origin_attempt
+WHERE scope = @scope AND origin_hash = @origin_hash
+    AND created_at <= clock_timestamp() - make_interval(secs => @age_seconds::float8);
+
+-- name: DeleteOriginAttempt :exec
+DELETE FROM origin_attempt WHERE id = @id;
+
+-- name: SweepOriginAttempts :exec
+DELETE FROM origin_attempt
+WHERE id IN (
+    SELECT id FROM origin_attempt
+    WHERE created_at <= (SELECT clock_timestamp()) - make_interval(secs => @age_seconds::float8)
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+);
+
 -- name: FindPasswordAccount :one
 SELECT id, password_hash, owner, created_at
 FROM account

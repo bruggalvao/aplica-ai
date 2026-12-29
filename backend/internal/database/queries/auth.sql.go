@@ -19,6 +19,23 @@ func (q *Queries) AddLoginFailure(ctx context.Context, emailHash []byte) error {
 	return err
 }
 
+const addOriginAttempt = `-- name: AddOriginAttempt :one
+INSERT INTO origin_attempt (scope, origin_hash, created_at) VALUES ($1, $2, clock_timestamp())
+RETURNING id
+`
+
+type AddOriginAttemptParams struct {
+	Scope      string
+	OriginHash []byte
+}
+
+func (q *Queries) AddOriginAttempt(ctx context.Context, arg AddOriginAttemptParams) (int64, error) {
+	row := q.db.QueryRow(ctx, addOriginAttempt, arg.Scope, arg.OriginHash)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const blockAccount = `-- name: BlockAccount :execrows
 UPDATE account SET blocked_at = COALESCE(blocked_at, now()) WHERE id = $1 AND NOT owner
 `
@@ -48,6 +65,30 @@ type CountLoginFailuresRow struct {
 func (q *Queries) CountLoginFailures(ctx context.Context, emailHash []byte) (CountLoginFailuresRow, error) {
 	row := q.db.QueryRow(ctx, countLoginFailures, emailHash)
 	var i CountLoginFailuresRow
+	err := row.Scan(&i.Total, &i.SecondsSinceLast)
+	return i, err
+}
+
+const countOriginAttempts = `-- name: CountOriginAttempts :one
+SELECT count(*) AS total, COALESCE(EXTRACT(EPOCH FROM clock_timestamp() - max(created_at)), 0)::float8 AS seconds_since_last
+FROM origin_attempt
+WHERE scope = $1 AND origin_hash = $2
+`
+
+type CountOriginAttemptsParams struct {
+	Scope      string
+	OriginHash []byte
+}
+
+type CountOriginAttemptsRow struct {
+	Total            int64
+	SecondsSinceLast float64
+}
+
+// After the lock and with clock_timestamp(), for the reasons in CountLoginFailures.
+func (q *Queries) CountOriginAttempts(ctx context.Context, arg CountOriginAttemptsParams) (CountOriginAttemptsRow, error) {
+	row := q.db.QueryRow(ctx, countOriginAttempts, arg.Scope, arg.OriginHash)
+	var i CountOriginAttemptsRow
 	err := row.Scan(&i.Total, &i.SecondsSinceLast)
 	return i, err
 }
@@ -188,6 +229,32 @@ type DeleteOldLoginFailuresParams struct {
 
 func (q *Queries) DeleteOldLoginFailures(ctx context.Context, arg DeleteOldLoginFailuresParams) error {
 	_, err := q.db.Exec(ctx, deleteOldLoginFailures, arg.EmailHash, arg.AgeSeconds)
+	return err
+}
+
+const deleteOldOriginAttempts = `-- name: DeleteOldOriginAttempts :exec
+DELETE FROM origin_attempt
+WHERE scope = $1 AND origin_hash = $2
+    AND created_at <= clock_timestamp() - make_interval(secs => $3::float8)
+`
+
+type DeleteOldOriginAttemptsParams struct {
+	Scope      string
+	OriginHash []byte
+	AgeSeconds float64
+}
+
+func (q *Queries) DeleteOldOriginAttempts(ctx context.Context, arg DeleteOldOriginAttemptsParams) error {
+	_, err := q.db.Exec(ctx, deleteOldOriginAttempts, arg.Scope, arg.OriginHash, arg.AgeSeconds)
+	return err
+}
+
+const deleteOriginAttempt = `-- name: DeleteOriginAttempt :exec
+DELETE FROM origin_attempt WHERE id = $1
+`
+
+func (q *Queries) DeleteOriginAttempt(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteOriginAttempt, id)
 	return err
 }
 
@@ -522,6 +589,16 @@ func (q *Queries) LockLoginEmail(ctx context.Context, key int64) error {
 	return err
 }
 
+const lockOrigin = `-- name: LockOrigin :exec
+SELECT pg_advisory_xact_lock($1::bigint)
+`
+
+// The same as for the emails: two attempts of one origin go one at a time, in every instance.
+func (q *Queries) LockOrigin(ctx context.Context, key int64) error {
+	_, err := q.db.Exec(ctx, lockOrigin, key)
+	return err
+}
+
 const renewSession = `-- name: RenewSession :execrows
 UPDATE session SET expires_at = now() + make_interval(secs => $1::float8)
 WHERE id = $2 AND expires_at > now()
@@ -642,6 +719,21 @@ WHERE id IN (
 // Rows of any email that no block can still need. A few at a time, and skipping the ones another request holds.
 func (q *Queries) SweepLoginFailures(ctx context.Context, ageSeconds float64) error {
 	_, err := q.db.Exec(ctx, sweepLoginFailures, ageSeconds)
+	return err
+}
+
+const sweepOriginAttempts = `-- name: SweepOriginAttempts :exec
+DELETE FROM origin_attempt
+WHERE id IN (
+    SELECT id FROM origin_attempt
+    WHERE created_at <= (SELECT clock_timestamp()) - make_interval(secs => $1::float8)
+    LIMIT 100
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+func (q *Queries) SweepOriginAttempts(ctx context.Context, ageSeconds float64) error {
+	_, err := q.db.Exec(ctx, sweepOriginAttempts, ageSeconds)
 	return err
 }
 

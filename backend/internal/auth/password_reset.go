@@ -124,16 +124,8 @@ func (a *Auth) findPasswordChange(ctx context.Context, value string) (passwordCh
 	return change, err
 }
 
-// failPasswordChange counts a dead code against the address that sent it, and answers.
-func (a *Auth) failPasswordChange(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, errDeadLink) {
-		a.resetAttempts.fail(a.origin(r))
-	}
-	request.Fail(w, r, a.log, err)
-}
-
 // changePassword sets the new password of whoever holds a live link. It opens no session: the person logs in.
-func (a *Auth) changePassword(w http.ResponseWriter, r *http.Request) {
+func (a *Auth) changePassword(w http.ResponseWriter, r *http.Request, attempt *originAttempt) {
 	body, ok := request.Body(w, r)
 	if !ok {
 		return
@@ -155,14 +147,14 @@ func (a *Auth) changePassword(w http.ResponseWriter, r *http.Request) {
 	// The link is checked first, so that a dead one costs no password hashing.
 	change, err := a.findPasswordChange(r.Context(), value)
 	if err != nil {
-		a.failPasswordChange(w, r, err)
+		a.failAttempt(w, r, attempt, err)
 		return
 	}
 	if message := passwordProblem(password); message != "" {
 		request.RefuseFields(w, []problem.Field{{Name: passwordField, Message: message}})
 		return
 	}
-	hash, free := a.newPasswordHash(password)
+	hash, free := a.newPasswordHash(a.origin(r), password)
 	if !free {
 		refuseBusy(w)
 		return
@@ -171,7 +163,7 @@ func (a *Auth) changePassword(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), saveTimeout)
 	defer cancel()
 	if err := a.savePassword(ctx, change, hash); err != nil {
-		a.failPasswordChange(w, r, err)
+		a.failAttempt(w, r, attempt, err)
 		return
 	}
 	if change.emergency {

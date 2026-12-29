@@ -164,13 +164,26 @@ Se algo faltar ou estiver errado, a API não sobe e diz qual variável arrumar.
 
 ### Bloqueio por tentativas
 
-Entrar com e-mail e senha conta por e-mail, e não por IP: dez senhas erradas em 15 minutos bloqueiam aquele e-mail por 15 minutos, tenha ele conta ou não, mesmo com a senha certa. A senha certa, antes do bloqueio, zera a contagem. Essa contagem fica no banco: reiniciar a API não zera, e vale em todas as instâncias. O banco guarda um resumo (hash) do e-mail, nunca o e-mail. Ainda não há limite por IP nessa rota. A senha pedida para excluir a conta soma na mesma contagem.
+Todas as contagens ficam no banco: reiniciar a API não zera, e valem em todas as cópias dela. Quem está bloqueado recebe 429 com o tempo de espera, mesmo com a senha ou o link certo.
 
-Conferir convite e criar conta têm um contador próprio, por IP, somado entre as duas rotas: dez links recusados em 15 minutos bloqueiam o IP nas duas por 15 minutos, mesmo com um link que vale. Usar um link válido não zera a contagem, e quem já está logado continua usando. Essa contagem fica na memória de cada instância: reiniciar a API zera e, com mais de uma cópia rodando, cada uma conta a sua. Trocar a senha pelo link (`POST /v1/auth/password`) tem outro contador, igual e separado. Também há um teto de 4 senhas sendo calculadas ao mesmo tempo em cada instância da API, somando criar conta, entrar, trocar a senha e excluir a conta; quem passa dele recebe 429 e pode repetir o pedido em seguida.
+| O que conta | Por quem | Limite | Bloqueio |
+|---|---|---|---|
+| Senha errada ao entrar ou ao excluir a conta | E-mail, com ou sem conta | 10 em 15 min | 15 min |
+| Senha errada ao entrar, também em e-mail já bloqueado | Origem | 30 em 15 min | 15 min |
+| Convite que não vale, somando conferir e criar conta | Origem | 10 em 15 min | 15 min |
+| Link de nova senha que não vale | Origem | 10 em 15 min | 15 min |
+
+- **Origem** é o endereço de rede de onde veio o pedido. Em IPv6, uma casa inteira (`/64`) é uma origem só. As três contagens por origem são separadas.
+- **Senha certa** zera os erros do e-mail. Na origem, acertar não apaga os erros anteriores: senão, uma conta própria serviria para tentar as dos outros sem fim.
+- **Não contam na origem:** campo inválido, resposta de "ocupado", acesso bloqueado pelo dono e falha da API.
+- **Cada pedido conta antes de ser conferido** e é devolvido no fim. Por isso, muitos pedidos certos ao mesmo tempo, do mesmo e-mail ou da mesma origem, podem receber 429 por um instante.
+- **O banco guarda só um resumo (hash)** do e-mail e da origem. O da origem é apagado em um pedido futuro, quando passa de 30 minutos. O resumo não torna o endereço anônimo: quem tem o banco pode testar todos.
+
+Também há um teto de 4 senhas sendo calculadas ao mesmo tempo, somando criar conta, entrar, trocar a senha e excluir a conta. Uma origem usa no máximo 2, para sobrar lugar para as outras. Quem passa disso recebe 429 e pode repetir o pedido em seguida. **Este teto fica na memória e vale para cada cópia da API**, não para a soma delas.
 
 **Antes de publicar**, confira duas coisas:
 
-- **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras. Com um número maior, dá para inventar o endereço.
+- **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras. Com um número maior, dá para inventar o endereço. Se o endereço não puder ser lido, a API avisa no log, sem mostrar o endereço.
 - **Sem acesso direto à API por fora do portal.** Por ele, dá para inventar o `X-Forwarded-For` e escapar do bloqueio.
 
 ## Pastas
