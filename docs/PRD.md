@@ -63,7 +63,7 @@ Nota por IA, currículo, CPF, telefone, importar ou exportar dados (todos fora d
 - Mostrar também vagas do LinkedIn com candidatura no site da empresa, além de "Candidatura simplificada" (proposta do PM: sim) — usuário — antes da spec da busca.
 - Trocar parte das empresas monitoradas (hoje pendem para startups de fora) por brasileiras — Architect — antes da spec da busca.
 - Rodar a busca 1x por dia, por 5 dias, no Render, para ver se o LinkedIn bloqueia — usuário — antes de construir a busca.
-- API em Go na Vercel, ainda não testada — Architect — antes da primeira publicação.
+- API em Go na Vercel: testada na APAI-17 com dados de exemplo ([ADR 0013](../adrs/0013-portal-e-api-no-mesmo-projeto.md)); falta conferir o app completo — Architect — na primeira publicação (APAI-45).
 - Travar a publicação quando um teste falhar — Architect — quando o GitHub for desbloqueado.
 - Notificação de vaga nova no celular (proposta do PM: entrega 2) — usuário — antes da spec da entrega 2.
 - O que o Muse aceita conectar — Architect — antes do tutorial de agentes.
@@ -78,3 +78,4 @@ Nota por IA, currículo, CPF, telefone, importar ou exportar dados (todos fora d
 - [0007 E-mail pelo Gmail](../adrs/0007-email-gmail-smtp.md)
 - [0008 Testes no PC, GitHub depois](../adrs/0008-testes-locais-depois-github.md)
 - [0010 V1 sem envio de e-mail](../adrs/0010-v1-sem-email.md)
+- [0013 Portal e API no mesmo projeto da Vercel](../adrs/0013-portal-e-api-no-mesmo-projeto.md)
