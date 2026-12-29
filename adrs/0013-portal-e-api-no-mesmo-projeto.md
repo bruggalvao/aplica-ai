@@ -4,7 +4,7 @@ Status: Accepted · Date: 2026-12-29 · Jira: [APAI-17](https://projectsbgg.atla
 
 ## Context
 - A API precisa ver o endereço real do visitante para limitar tentativas.
-- O ADR 0002 previa dois projetos. Assim, a API ganha um endereço próprio, que dá para chamar por fora do portal, e a segunda parada reescreve o cabeçalho com o endereço do visitante.
+- O ADR 0002 previa dois projetos. Assim, a API ganha um endereço próprio, que dá para chamar por fora do portal, e a segunda parada reescreve o `X-Forwarded-For`: o endereço do visitante se perde.
 - Em 29/12/2026 medimos um projeto só, com [Services](https://vercel.com/docs/services) e [Go](https://vercel.com/docs/functions/runtimes/go), no plano grátis, com banco temporário e sem dado real.
 
 | O que | Medido |
@@ -35,8 +35,8 @@ O valor é `2` porque a Vercel acrescenta um endereço interno depois do endere�
 - `vercel.json` fica na raiz, e portal e API são sempre publicados juntos.
 - `API_PROXIES=2` vale só para esta montagem. Se ela mudar (outro domínio, CDN na frente, plano B), medir de novo antes de confiar no valor.
 - A proteção dos endereços gerados é uma configuração do projeto na Vercel. Ela precisa ficar ligada.
-- **Contagem na memória não vale entre cópias da API.** Cada cópia conta sozinha; um limite de verdade precisa ficar no banco (APAI-18).
-- **Logins certos ao mesmo tempo na mesma conta podem receber 429.** A API reserva a tentativa antes de conferir a senha, e o limite é de 10 (APAI-18).
+- **Contagem na memória não vale entre cópias da API.** O limite de login por e-mail já fica no banco e vale em todas. Os limites por origem, em convite, criar conta e trocar a senha pelo link, ficam na memória, e cada cópia conta sozinha. Um limite por origem que valha para todas precisa ficar no banco (APAI-18).
+- **Logins certos ao mesmo tempo na mesma conta podem receber 429.** A API reserva a tentativa antes de conferir a senha, e o limite é de 10 por e-mail. Cada cópia também calcula no máximo 4 senhas por vez. A medição não separou as duas causas (APAI-18).
 - **Na troca de versão,** portal e API podem responder em versões diferentes por alguns segundos. Uma mudança na API precisa aceitar o portal anterior (APAI-45).
 - **O banco pode demorar a acordar.** O Neon levou 3,2 s em uma medição, e a API desiste de conectar em 5 s. Se passar disso, a primeira abertura falha (APAI-45).
 - Se o beta mudar, o plano B é a segunda opção acima; depois dela, a terceira, com um novo ADR.
