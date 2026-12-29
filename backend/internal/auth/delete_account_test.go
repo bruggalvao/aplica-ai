@@ -43,9 +43,9 @@ func (b *browser) wantLoggedOut() {
 	wantProblem(b.t, b.do(http.MethodGet, accountPath), http.StatusUnauthorized, "sem_sessao")
 }
 
-// through is the same browser, cookies included, talking to another instance of the API.
+// through is the same browser, cookies and address included, talking to another instance of the API.
 func (b *browser) through(other *testAPI) *browser {
-	return &browser{b.t, other, b.client}
+	return &browser{b.t, other, b.client, b.address}
 }
 
 func wantWrongPassword(t *testing.T, response *http.Response) {
@@ -123,6 +123,7 @@ func TestDeletingTheAccountErasesEverythingOfThePersonAndNothingElse(t *testing.
 	api := newAPI(t)
 	bia := api.guestBrowser(t, "bia@x.com")
 	api.fill(t, "bia@x.com")
+	api.exec(t, `INSERT INTO origin_attempt (scope, origin_hash, created_at) VALUES ('login', 'some network', now())`)
 	before := api.everyRow(t)
 
 	ana := api.guestBrowser(t, blockedAna)
@@ -131,8 +132,9 @@ func TestDeletingTheAccountErasesEverythingOfThePersonAndNothingElse(t *testing.
 	id := api.accountID(t, blockedAna)
 	api.fill(t, blockedAna)
 	for table, rows := range api.everyRow(t) {
-		// The job belongs to everybody.
-		if table != "job" && len(rows) <= len(before[table]) {
+		// The job belongs to everybody. An attempt of an origin belongs to nobody: it knows only the network, and
+		// TestOriginAttemptsKeepNeitherThePersonNorTheOpenAddress keeps it that way.
+		if table != "job" && table != "origin_attempt" && len(rows) <= len(before[table]) {
 			t.Errorf("%s has nothing of the person: teach fill about it, and make sure that deleting erases it", table)
 		}
 	}

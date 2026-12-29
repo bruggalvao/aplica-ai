@@ -112,6 +112,38 @@ func TestSimultaneousRequestsWithOneInviteStayUnderTheHashingCeiling(t *testing.
 	}
 }
 
+// Whoever insists from one address leaves two places, where the others still get in.
+func TestOneAddressTakesAtMostHalfOfTheHashingCeiling(t *testing.T) {
+	const requests = 10
+	api := withAccount(t)
+	api.invite(t, "bia@x.com", inviteToken, time.Hour)
+	held := holdHashing(t, api)
+	attacker := api.browser(t)
+	answers := make(chan *http.Response, requests)
+	for range requests {
+		held.requests.Go(func() { answers <- attacker.create(inviteToken, goodSecret) })
+	}
+	for range requests - hashingCeiling/2 {
+		wantBusy(t, receive(t, answers))
+	}
+
+	// The same places for everything that computes a password.
+	wantBusy(t, attacker.enter("ana@x.com", goodSecret))
+	if response := api.browser(t).enter("ana@x.com", goodSecret); response.StatusCode != http.StatusOK {
+		t.Errorf("another address answered %d", response.StatusCode)
+	}
+
+	held.release()
+	for range hashingCeiling / 2 {
+		receive(t, answers)
+	}
+	held.mu.Lock()
+	defer held.mu.Unlock()
+	if held.peak != hashingCeiling/2 {
+		t.Errorf("%d hashes ran at once, want %d", held.peak, hashingCeiling/2)
+	}
+}
+
 // The refusal comes before anything is spent, so the same link works a moment later.
 func TestBusyAnswerKeepsTheInviteValid(t *testing.T) {
 	api := newAPI(t)

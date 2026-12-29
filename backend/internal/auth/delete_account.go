@@ -38,7 +38,7 @@ func (a *Auth) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		request.RefuseFields(w, []problem.Field{missingCurrentPassword})
 		return
 	}
-	release, free := a.hashing.take()
+	release, free := a.hashing.take(a.origin(r))
 	if !free {
 		refuseBusy(w)
 		return
