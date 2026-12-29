@@ -177,7 +177,7 @@ Todas as contagens ficam no banco: reiniciar a API não zera, e valem em todas a
 - **Senha certa** zera os erros do e-mail. Na origem, acertar não apaga os erros anteriores: senão, uma conta própria serviria para tentar as dos outros sem fim.
 - **Não contam na origem:** campo inválido, resposta de "ocupado", acesso bloqueado pelo dono e falha da API.
 - **Cada pedido conta antes de ser conferido** e é devolvido no fim. Por isso, muitos pedidos certos ao mesmo tempo, do mesmo e-mail ou da mesma origem, podem receber 429 por um instante.
-- **O banco guarda só um resumo (hash)** do e-mail e da origem. O da origem é apagado em um pedido futuro, quando passa de 30 minutos. O resumo não torna o endereço anônimo: quem tem o banco pode testar todos.
+- **O banco guarda só um resumo (hash)** do e-mail e da origem. Cada registro da origem deixa de contar em 15 minutos e é apagado na primeira limpeza depois de 30 minutos, quando chega outra tentativa. Excluir a conta não apaga essas linhas, porque elas não têm ligação com ela. O resumo não torna o endereço anônimo: quem tem o banco pode testar todos.
 
 Também há um teto de 4 senhas sendo calculadas ao mesmo tempo, somando criar conta, entrar, trocar a senha e excluir a conta. Uma origem usa no máximo 2, para sobrar lugar para as outras. Quem passa disso recebe 429 e pode repetir o pedido em seguida. **Este teto fica na memória e vale para cada cópia da API**, não para a soma delas.
 

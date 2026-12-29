@@ -74,7 +74,7 @@ erDiagram
 
 - `hashing_test.go`: os 40 pedidos vinham de uma origem e esperavam pico de 4. Passam a vir de várias, com o **mesmo teto de 4**. Acrescentar: uma origem só chega a 2.
 - `invite_limit_test.go`: mesmas regras, agora no banco. Nenhuma expectativa afrouxa.
-- `delete_account_test.go`: a tabela nova não tem `account_id`. Confirmar que ele continua passando sem exceção. **Mudou na implementação:** o teste exige uma linha da pessoa em cada tabela, e `origin_attempt` não é de pessoa nenhuma. Ela fica fora só dessa exigência, e outro teste trava as colunas dela.
+- `delete_account_test.go`: `origin_attempt` fica ao lado de `job` na checagem de que toda tabela tem linha da pessoa, porque não guarda conta nem e-mail. Um teste novo trava as colunas em `id`, `scope`, `origin_hash` e `created_at`. As outras comparações continuam valendo para todas as tabelas. Senha errada em excluir conta usa a vaga por origem, mas não conta em `login`.
 - Testes que falham o login muitas vezes da mesma origem podem precisar de endereços diferentes. Não aumentar o limite para o teste passar.
 
 ## Proibido

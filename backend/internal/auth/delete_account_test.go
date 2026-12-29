@@ -123,6 +123,7 @@ func TestDeletingTheAccountErasesEverythingOfThePersonAndNothingElse(t *testing.
 	api := newAPI(t)
 	bia := api.guestBrowser(t, "bia@x.com")
 	api.fill(t, "bia@x.com")
+	api.exec(t, `INSERT INTO origin_attempt (scope, origin_hash, created_at) VALUES ('login', 'some network', now())`)
 	before := api.everyRow(t)
 
 	ana := api.guestBrowser(t, blockedAna)

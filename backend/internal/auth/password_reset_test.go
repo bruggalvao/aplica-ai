@@ -491,6 +491,7 @@ func TestLoginCheckedWithThePasswordThatIsBeingReplacedOpensNoSession(t *testing
 	if counted := api.count(t, "login_failure"); counted != 1 {
 		t.Errorf("%d errors counted, want the one of this login", counted)
 	}
+	api.wantOriginAttempts(t, 1)
 }
 
 func TestPasswordChangeArrivingWhileALoginIsBeingSavedEndsTheNewSession(t *testing.T) {

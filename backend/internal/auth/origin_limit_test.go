@@ -1,9 +1,15 @@
 package auth_test
 
 import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -326,6 +332,41 @@ func TestSlowDatabaseGivesTheCalculationPlacesBack(t *testing.T) {
 	}
 }
 
+// Who closes the page in the middle of a correct login made no mistake.
+func TestLoginGivenUpHalfwayCountsNothing(t *testing.T) {
+	api := withAccount(t)
+	release := api.hold(t, `LOCK TABLE session IN SHARE MODE`)
+	ctx, giveUp := context.WithCancel(t.Context())
+	defer giveUp()
+	body := object(t, map[string]any{"email": "ana@x.com", "senha": goodSecret})
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, api.url+passwordLoginPath, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := api.browser(t)
+	request.Header.Set("X-Forwarded-For", b.address)
+	ended := make(chan error, 1)
+	go func() {
+		response, err := b.client.Do(request)
+		if err == nil {
+			_ = response.Body.Close()
+		}
+		ended <- err
+	}()
+	api.waitForLocks(t, 1)
+	api.wantOriginAttempts(t, 1)
+	giveUp()
+	if err := receive(t, ended); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the request ended with %v instead of being given up", err)
+	}
+
+	for deadline := time.Now().Add(5 * time.Second); api.count(t, "origin_attempt") > 0 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	api.wantOriginAttempts(t, 0)
+	release()
+}
+
 func TestPanicDuringTheCheckGivesThePlaceAndTheAttemptBack(t *testing.T) {
 	api := withAccount(t)
 	var broken atomic.Bool
@@ -375,5 +416,16 @@ func TestOriginAttemptsKeepNeitherThePersonNorTheOpenAddress(t *testing.T) {
 	api.wantOriginAttempts(t, 2)
 	if everything := fmt.Sprint(api.everyRow(t)) + api.logs.String(); strings.Contains(everything, b.address) {
 		t.Error("the open address is in the database or in the log")
+	}
+	// The column keeps bytes, which the search above shows as hexadecimal.
+	raw := netip.MustParseAddr(b.address).AsSlice()
+	for _, stored := range api.list(t, `SELECT encode(origin_hash, 'hex') FROM origin_attempt`) {
+		hash, err := hex.DecodeString(stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hash) != sha256.Size || bytes.Contains(hash, []byte(b.address)) || bytes.Contains(hash, raw) {
+			t.Errorf("%q is not a hash of the address", hash)
+		}
 	}
 }

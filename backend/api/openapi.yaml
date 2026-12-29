@@ -168,7 +168,7 @@ paths:
         Uma conta bloqueada só fica sabendo do bloqueio com a senha certa (`acesso_bloqueado`). Nenhuma sessão é
         aberta, e a que este navegador já tinha continua como estava.
 
-        As senhas erradas daqui somam com as de `POST /v1/account/delete` no mesmo limite.
+        As senhas erradas daqui somam com as de `POST /v1/account/delete` no mesmo limite por e-mail.
       requestBody:
         required: true
         content:
@@ -353,7 +353,7 @@ paths:
         Senha errada responde 422, e não 401: a sessão continua valendo. O 401 diz que a sessão acabou, e também vem
         quando a senha foi trocada, a pessoa foi bloqueada ou a conta já foi excluída durante o pedido.
 
-        As senhas erradas daqui somam com as de `POST /v1/auth/login` no mesmo limite.
+        As senhas erradas daqui somam com as de `POST /v1/auth/login` no mesmo limite por e-mail.
       security:
         - sessao: []
       requestBody:

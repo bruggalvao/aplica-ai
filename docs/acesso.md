@@ -79,7 +79,7 @@ As cópias de segurança do banco podem guardar os dados por mais algumas horas.
 
 ## O que fica guardado de quem erra
 
-Para travar quem insiste, o app guarda por pouco tempo um resumo (hash) do endereço de rede de quem errou a senha ou abriu um link que não vale. Ele não guarda o endereço aberto, não liga o resumo a uma conta e não o escreve no log. **O resumo não é anônimo:** quem tiver o banco pode descobrir o endereço testando todos. Depois de 30 minutos ele é apagado, assim que alguém usar uma dessas telas.
+Para travar quem insiste, o app guarda por pouco tempo um resumo (hash) do endereço de rede de quem errou a senha ou abriu um link que não vale. Ele não guarda o endereço aberto, não liga o resumo a uma conta e não o escreve no log. **O resumo não é anônimo:** quem tiver o banco pode descobrir o endereço testando todos. Cada registro deixa de contar em 15 minutos e é apagado na primeira limpeza depois de 30 minutos, quando chega outra tentativa. Excluir a conta não apaga essas linhas, porque elas não têm ligação com ela.
 
 ## Se der errado
 
