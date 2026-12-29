@@ -146,13 +146,14 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 
 | Variável | Obrigatória | Para que serve |
 |---|---|---|
-| `API_ENDERECO` | Sim | Endereço e porta em que a API escuta, como `127.0.0.1:8080` |
+| `API_ENDERECO` | Sem `PORT` | Endereço e porta em que a API escuta, como `127.0.0.1:8080`. Vence a `PORT` |
+| `PORT` | Sem `API_ENDERECO` | Só a porta. Quem define é a hospedagem, como a Vercel |
 | `API_NIVEL_LOG` | Não | `debug`, `info`, `warn` ou `error`. O padrão é `info` |
 | `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao` |
 | `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |
 | `PORTAL_URL` | Sim | Endereço do portal, usado nos links de convite e de nova senha |
 | `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
-| `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0` |
+| `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0`. Na Vercel, `2`, valor medido no [ADR 0013](../adrs/0013-portal-e-api-no-mesmo-projeto.md) |
 | `DONO_EMAIL` | Com `DONO_CODIGO` | E-mail da conta do dono, usado no primeiro acesso |
 | `DONO_CODIGO` | Com `DONO_EMAIL` | Código secreto do primeiro acesso, com 32 caracteres ou mais: letras sem acento, números, `-` e `_` |
 | `DONO_CODIGO_SENHA` | Não | Código de emergência para o [dono que esqueceu a senha](#perdi-a-senha-do-dono), com as mesmas regras do `DONO_CODIGO` e diferente dele. Vazio desliga |
@@ -169,7 +170,7 @@ Conferir convite e criar conta têm um contador próprio, por IP, somado entre a
 
 **Antes de publicar**, confira duas coisas:
 
-- **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras.
+- **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras. Com um número maior, dá para inventar o endereço.
 - **Sem acesso direto à API por fora do portal.** Por ele, dá para inventar o `X-Forwarded-For` e escapar do bloqueio.
 
 ## Pastas

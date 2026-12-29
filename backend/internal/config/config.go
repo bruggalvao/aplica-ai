@@ -15,6 +15,8 @@ import (
 const (
 	VarEndereco = "API_ENDERECO"
 	VarNivelLog = "API_NIVEL_LOG"
+	// VarPort comes from the hosting, which picks the port. VarEndereco wins over it.
+	VarPort = "PORT"
 
 	VarEnvironment = "API_AMBIENTE"
 	VarPublicURL   = "API_URL_PUBLICA"
@@ -66,13 +68,16 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 	}
 	reject := func(format string, args ...any) { erros = append(erros, fmt.Errorf(format, args...)) }
 
-	cfg.Endereco = obrigatoria(VarEndereco)
-	_, port, err := net.SplitHostPort(cfg.Endereco)
-	if err == nil {
-		_, err = strconv.ParseUint(port, 10, 16)
-	}
-	if err != nil && cfg.Endereco != "" {
-		reject("a variável %s deve ter endereço e porta, como 127.0.0.1:8080", VarEndereco)
+	hostingPort, _ := buscar(VarPort)
+	if address, _ := buscar(VarEndereco); address == "" && hostingPort != "" {
+		cfg.Endereco = ":" + hostingPort
+		if !isPort(hostingPort) {
+			reject("a variável %s deve ser um número de porta, como 8080", VarPort)
+		}
+	} else if cfg.Endereco = obrigatoria(VarEndereco); cfg.Endereco != "" {
+		if _, port, err := net.SplitHostPort(cfg.Endereco); err != nil || !isPort(port) {
+			reject("a variável %s deve ter endereço e porta, como 127.0.0.1:8080", VarEndereco)
+		}
 	}
 	if nivel, _ := buscar(VarNivelLog); nivel != "" {
 		if err := cfg.NivelLog.UnmarshalText([]byte(nivel)); err != nil {
@@ -139,6 +144,11 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 		reject("a variável %s deve ter pelo menos 32 caracteres, só letras sem acento, números, - e _, e ser diferente de %s", VarOwnerPasswordCode, VarOwnerCode)
 	}
 	return cfg, errors.Join(erros...)
+}
+
+func isPort(value string) bool {
+	_, err := strconv.ParseUint(value, 10, 16)
+	return err == nil
 }
 
 func isOrigin(u *url.URL) bool {

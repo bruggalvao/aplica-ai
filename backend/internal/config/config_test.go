@@ -84,6 +84,26 @@ func TestCarregarDizOQueEstaErradoSemMostrarValores(t *testing.T) {
 	}
 }
 
+func TestListensOnTheHostingPortWhenThereIsNoAddress(t *testing.T) {
+	for name, test := range map[string]struct {
+		address, port, want string
+	}{
+		"only the port":    {"", "3000", ":3000"},
+		"only the address": {"127.0.0.1:8080", "", "127.0.0.1:8080"},
+		"the address wins": {"127.0.0.1:8080", "3000", "127.0.0.1:8080"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := Carregar(ambiente(productionWith(map[string]string{VarEndereco: test.address, VarPort: test.port})))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Endereco != test.want {
+				t.Fatalf("address = %q, want %q", cfg.Endereco, test.want)
+			}
+		})
+	}
+}
+
 func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 	const secret = "valor-secreto"
 	for name, test := range map[string]struct {
@@ -98,6 +118,8 @@ func TestInvalidValuesAreRefusedWithoutBeingShown(t *testing.T) {
 		"address without a port":     {productionWith(map[string]string{VarEndereco: secret}), VarEndereco},
 		"port is not a number":       {productionWith(map[string]string{VarEndereco: "127.0.0.1:" + secret}), VarEndereco},
 		"port out of range":          {productionWith(map[string]string{VarEndereco: ":70000"}), VarEndereco},
+		"PORT is not a number":       {productionWith(map[string]string{VarEndereco: "", VarPort: secret}), VarPort},
+		"PORT out of range":          {productionWith(map[string]string{VarEndereco: "", VarPort: "70000"}), VarPort},
 		"proxies is negative":        {productionWith(map[string]string{VarProxies: "-1"}), VarProxies},
 		"hosts differ":               {developmentWith(map[string]string{VarPortalURL: "http://127.0.0.1:5173"}), VarPortalURL},
 		"production without https": {productionWith(map[string]string{
