@@ -1,6 +1,6 @@
 # ADR 0002 — API em Go, na Vercel
 
-Status: Accepted · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
+Status: Accepted, substituído em parte pelo [0013](0013-portal-e-api-no-mesmo-projeto.md) · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
 
 ## Context
 - A API em Go já existe, com testes, contrato OpenAPI, sqlc e goose.

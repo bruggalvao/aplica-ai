@@ -88,7 +88,7 @@ Default to surfacing uncertainty, not hiding it.
   | Part | Choice | ADR |
   |---|---|---|
   | Portal (`frontend/`) | React 19 + TypeScript + Vite + Tailwind, PWA, on Vercel | [0001](adrs/0001-portal-react-pwa.md) |
-  | API (`backend/`) | Go, on Vercel (not tested there yet) | [0002](adrs/0002-api-go-na-vercel.md) |
+  | API (`backend/`) | Go, on Vercel, same project as the portal | [0002](adrs/0002-api-go-na-vercel.md), [0013](adrs/0013-portal-e-api-no-mesmo-projeto.md) |
   | Database | PostgreSQL 18 on Neon, sqlc, goose migrations | [0003](adrs/0003-banco-postgres-neon.md) |
   | Search robot (`apply_automation/`) | Node.js 22+, on Render free | [0004](adrs/0004-robo-node-no-render.md) |
   | Search schedule | Hourly Vercel clock, times per person in the database | [0005](adrs/0005-agendamento-da-busca.md) |

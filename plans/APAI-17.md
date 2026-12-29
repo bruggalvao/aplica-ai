@@ -53,7 +53,7 @@ Vercel: [Services](https://vercel.com/docs/services), [Go](https://vercel.com/do
 1. Teste primeiro: `PORT` sozinho, `API_ENDERECO` sozinho, os dois (vale `API_ENDERECO`), nenhum e porta inválida. Implementar.
 2. Criar o `vercel.json` da raiz e um teste que confere: região `gru1`, `/v1` antes da regra geral, nenhum endereço externo.
 3. **Primeira parada: montar.** Publicar com `npx vercel` a partir de uma cópia limpa do repositório, sem `.env`. Se não montar com Services, parar e testar o plano B.
-4. Configurar, passando os valores por `stdin`: `API_AMBIENTE=producao`, `API_URL_PUBLICA` e `PORTAL_URL` com o mesmo `https`, `BANCO_URL` com `-pooler`, `API_PROXIES=1`. Sem `DONO_*`.
+4. Configurar, passando os valores por `stdin`: `API_AMBIENTE=producao`, `API_URL_PUBLICA` e `PORTAL_URL` com o mesmo `https`, `BANCO_URL` com `-pooler`, `API_PROXIES=2` (o plano previa `1`; a medição mostrou `2`, ver [ADR 0013](../adrs/0013-portal-e-api-no-mesmo-projeto.md)). Sem `DONO_*`.
 5. Medir:
 
    | O que | Como | Passa quando |
@@ -78,6 +78,8 @@ Vercel: [Services](https://vercel.com/docs/services), [Go](https://vercel.com/do
 2. **API fora da Vercel.** Novo ADR e conversa com o usuário, porque muda custo ou espera.
 
 ## ADR 0013, rascunho
+
+O texto final, com os números, está em [`adrs/0013`](../adrs/0013-portal-e-api-no-mesmo-projeto.md).
 
 > **ADR 0013 — Portal e API no mesmo projeto da Vercel** · Status: Proposed · Jira: APAI-17 · Substitui em parte o 0002
 > **Context:** a API precisa ver o endereço real do visitante para limitar tentativas. Com dois projetos, a API tem endereço próprio e a segunda parada reescreve o cabeçalho.
