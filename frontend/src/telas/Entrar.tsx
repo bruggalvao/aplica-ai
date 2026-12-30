@@ -26,7 +26,7 @@ const CHAMADA = {
 const RECADOS = {
   bloqueado: {
     titulo: 'Seu acesso está bloqueado',
-    texto: 'Para voltar, fale com quem convidou você. Seus dados continuam guardados, e a busca de vagas está parada.',
+    texto: 'Para voltar, fale com quem convidou você. Seus dados continuam guardados.',
   },
   esqueceu: {
     titulo: 'Esqueceu a senha?',

@@ -44,7 +44,7 @@ Em **Convidados**, na lista **Pessoas**. Só o dono faz, e ele mesmo não pode s
 
 O servidor recusa os pedidos da pessoa bloqueada na hora, mas uma tela já aberta só volta para **Entrar** quando a página é recarregada.
 
-A tela fala que a busca de vagas da pessoa para. **A busca automática ainda não existe**: o bloqueio só fica marcado, para ela respeitar quando existir.
+**A busca automática ainda não existe**: o bloqueio só fica marcado, para ela respeitar quando existir.
 
 ## Senha esquecida
 

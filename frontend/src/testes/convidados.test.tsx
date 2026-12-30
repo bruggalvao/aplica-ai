@@ -512,7 +512,7 @@ describe('bloquear uma pessoa', () => {
   it('pergunta antes, dizendo o que acontece, com o foco em Cancelar e sem pedir nada', async () => {
     await abrirTela()
     await tocarEmBloquear()
-    expect(pergunta()).toHaveTextContent('A pessoa perde o acesso, e a busca de vagas dela para. Os dados ficam guardados, e você pode desbloquear depois.')
+    expect(pergunta()).toHaveTextContent('A pessoa perde o acesso. Os dados ficam guardados, e você pode desbloquear depois.')
     expect(within(pergunta()).getByRole('button', { name: 'Cancelar' })).toHaveFocus()
     expect(pedidos(BLOQUEAR)).toHaveLength(0)
   })
