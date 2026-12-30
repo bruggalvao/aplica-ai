@@ -3,7 +3,7 @@
 Um app para receber vagas de emprego que combinam com você e acompanhar suas candidaturas. O acesso será só por convite.
 
 > [!IMPORTANT]
-> **Em construção.** Nada foi publicado na internet: por enquanto, o AplicaAi só roda no computador de quem baixa o código. O roteiro para publicar está em [docs/publicar.md](docs/publicar.md).
+> **Em construção.** Só o ambiente de teste (DEV, com dados fictícios) está no ar; a versão oficial (PROD) ainda não foi publicada. O roteiro e a situação atual estão em [docs/publicar.md](docs/publicar.md).
 
 ## O que já existe
 

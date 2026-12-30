@@ -3,7 +3,7 @@
 A entrada no AplicaAi é só por convite, com e-mail e senha. O **dono** é quem convida.
 
 > [!IMPORTANT]
-> Nada foi publicado na internet. O link de convite aponta para o endereço configurado em `PORTAL_URL`: se ele for `localhost`, só abre no computador onde o app está rodando.
+> Só o ambiente de teste (DEV, com dados fictícios) está no ar; a versão oficial (PROD) ainda não foi publicada. O link de convite aponta para o endereço configurado em `PORTAL_URL`: se ele for `localhost`, só abre no computador onde o app está rodando.
 
 ## Primeiro acesso (conta do dono)
 

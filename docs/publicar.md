@@ -26,7 +26,7 @@ Como pôr uma versão no ar, guardar cópia do banco e voltar atrás.
 | Dados | Só de teste | Reais |
 
 > [!CAUTION]
-> **Reserve o endereço antes de usar.** `aplica-ai-app.vercel.app` foi aprovado, mas ainda não é nosso. Ele só entra em `PORTAL_URL`, em `API_URL_PUBLICA` ou em um convite depois de aparecer como válido em **Domains**, no projeto `aplica-ai`. O mesmo vale para o de DEV.
+> **Reserve o endereço antes de usar.** `aplica-ai-app.vercel.app` foi aprovado, mas ainda não é nosso. Ele só entra em `PORTAL_URL`, em `API_URL_PUBLICA` ou em um convite depois de aparecer como válido em **Domains**, no projeto `aplica-ai`. O endereço de DEV (`aplica-ai-dev.vercel.app`) já está reservado; o de PROD ainda não.
 >
 > **`aplica-ai.vercel.app` é de outro site.** Nunca use esse endereço: quem digitasse a senha lá entregaria a senha a estranhos.
 
@@ -143,7 +143,7 @@ vercel rollback
 
 - Volta portal e API juntos, com as variáveis que valiam antes.
 - No plano grátis, só para a versão imediatamente anterior.
-- Depois disso, a publicação seguinte não assume o endereço sozinha: é preciso rodar `vercel promote <endereço da publicação>`. Se uma publicação nova não aparecer no endereço, confira na Vercel se `autoAssignCustomDomains` ficou desligado: **em DEV estava**, e nenhuma publicação assumiria o endereço.
+- Depois disso, a publicação seguinte não assume o endereço sozinha: é preciso rodar `vercel promote <endereço da publicação>`. Se uma publicação nova não aparecer no endereço, confira na Vercel se `autoAssignCustomDomains` (a opção que aponta o endereço para a versão nova) ficou desligado: **em DEV estava**, e nenhuma publicação assumiria o endereço.
 - O banco não volta. É por isso que a migração precisa aceitar a versão anterior.
 - **Na primeira publicação não há versão anterior.** Se falhar, pause o projeto: `vercel project pause aplica-ai`.
 
@@ -196,7 +196,7 @@ Em cada projeto, antes de publicar (em DEV, menos a regra do firewall):
 
 1. Use o projeto `aplica-ai-dev`, que já existe: a APAI-17 o deixou pausado e sem publicação. Confira se continua assim, reserve `aplica-ai-dev.vercel.app`, confira e cadastre todas as [variáveis](#variáveis) e ligue as [proteções](#proteções-na-vercel), menos a regra do firewall, que entra no passo 5. **Ainda não ligue ao GitHub:** ligar pode publicar na hora.
 2. [Migre](#migrar) o banco `dev`, inclusive a `00011`.
-3. Tire a pausa do projeto e ligue ao GitHub, com `main` como branch de produção. Confira também que `gitProviderOptions.createDeployments` está `enabled`: desligado, nem a `main` publica, e a prova do passo 4 não prova nada. Confira que a montagem achou `cmd/api`, e não `cmd/migrar`. **Visto em DEV:** achou `cmd/api`, em `gru1` (São Paulo), e ligar ao GitHub não publicou sozinho. A primeira publicação foi pedida à mão, a partir da `main`.
+3. Tire a pausa do projeto e ligue ao GitHub, com `main` como branch de produção. Confira também que `gitProviderOptions.createDeployments` (a publicação automática pelo GitHub) está `enabled`: desligado, nem a `main` publica, e a prova do passo 4 não prova nada. Confira que a montagem achou `cmd/api`, e não `cmd/migrar`. **Visto em DEV:** achou `cmd/api`, em `gru1` (São Paulo), e ligar ao GitHub não publicou sozinho. A primeira publicação foi pedida à mão, a partir da `main`.
 4. **Prove que só a `main` publica:** abra uma PR, que pode ser a próxima PR de verdade. Nenhuma publicação pode aparecer no projeto, nem como teste. Se aparecer, desligue o projeto do GitHub e corrija antes de seguir. **Visto em DEV:** a PR #45 não gerou publicação nenhuma.
 5. Crie a conta de teste do dono, com os passos 1 a 4 do [primeiro acesso](#primeiro-acesso-em-prod), mas com os valores de DEV e um e-mail inventado. Faça a [conferência](#conferir) e a prova de [origem real](#origem-real). Depois ligue a regra do firewall e teste.
 6. Com contas de teste: convite, login, nova senha, Perfil e excluir conta.
@@ -246,9 +246,9 @@ flowchart TD
 ### Primeiro acesso em PROD
 
 1. Gere o código direto em um arquivo local, sem mostrar na tela: `openssl rand -hex 32 > ~/codigo-dono.txt`.
-2. Cadastre `DONO_CODIGO` a partir do arquivo (`tr -d '\r\n' < ~/codigo-dono.txt | vercel env add DONO_CODIGO production`) e `DONO_EMAIL`. Publique de novo.
+2. Cadastre `DONO_CODIGO` a partir do arquivo (`tr -d '\r\n' < ~/codigo-dono.txt | vercel env add DONO_CODIGO production --sensitive`) e `DONO_EMAIL`, também com `--sensitive`. Publique de novo.
 3. O dono abre `<endereço>/#convite/<código>` e cria a conta.
-4. Apague as duas variáveis (`vercel env rm DONO_EMAIL production` e `vercel env rm DONO_CODIGO production`), publique de novo e apague o arquivo. **Visto em DEV:** a Vercel não deixou um agente apagar as variáveis, nem com `--yes`: pediu a confirmação de uma pessoa. Quem confirma é o dono, no terminal ou no painel. Enquanto as duas existirem, não exclua a conta do dono: o código voltaria a valer.
+4. Apague as duas variáveis (`vercel env rm DONO_EMAIL production` e `vercel env rm DONO_CODIGO production`), publique de novo e apague o arquivo. **Visto em DEV:** a Vercel não deixou um agente apagar as variáveis, nem com `--yes`: pediu a confirmação de uma pessoa. Quem confirma é o dono, no terminal ou no painel. O app não deixa excluir a conta do dono. Mas, se ela sumir do banco enquanto as duas existirem, o código volta a valer. `vercel rollback` também traz de volta as variáveis da versão anterior: só volte para uma versão publicada depois de apagar as duas.
 5. Convide uma pessoa de teste, entre pelo celular, troque a senha e exclua essa conta.
 6. Antes do primeiro convidado, saia da conta do Neon no terminal.
 
