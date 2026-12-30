@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
 	"github.com/lucasmarujo/FastApply/backend/internal/app"
@@ -41,7 +42,7 @@ func executar() error {
 	defer parar()
 	context.AfterFunc(ctx, parar)
 
-	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	pool, err := openDatabase(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -52,4 +53,11 @@ func executar() error {
 		return fmt.Errorf("abrir a porta: %w", err)
 	}
 	return servidor.Executar(ctx, servidor.Novo(registro, app.Routes(cfg, pool, registro)...), ouvinte, registro)
+}
+
+func openDatabase(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
+	if cfg.Production {
+		return database.OpenMigrated(ctx, cfg.DatabaseURL)
+	}
+	return database.Open(ctx, cfg.DatabaseURL)
 }

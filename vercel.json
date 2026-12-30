@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["gru1"],
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
   "services": {
     "portal": { "root": "frontend/", "framework": "vite" },
     "api": { "root": "backend/", "framework": "go" }
@@ -8,5 +9,27 @@
   "rewrites": [
     { "source": "/v1/(.*)", "destination": { "service": "api" } },
     { "source": "/(.*)", "destination": { "service": "portal" } }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-PEqCLLRysp+pxvuOx9WnMVAZK7GwfcisnkJU5ZqQse4=' 'sha256-RJnllkMessOoyMP3s73rLr0XHIJwwnQiT4JFm03U5HE='; style-src 'self' 'sha256-2noxGR/hqAqR1A+YGifwhN7fo8FfoaQpeGX9WZhdVBw='; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Permissions-Policy", "value": "camera=(), geolocation=(), microphone=(), payment=(), usb=()" }
+      ]
+    },
+    {
+      "source": "/((?!v1/).*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+    },
+    {
+      "source": "/v1/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    }
   ]
 }

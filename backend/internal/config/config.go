@@ -41,6 +41,8 @@ const (
 type Config struct {
 	Endereco string
 	NivelLog slog.Level
+	// Production only checks the migrations. Development applies them when the API starts.
+	Production bool
 
 	// PublicURL is the API address as the browser sees it, not the one it listens on.
 	PublicURL   *url.URL
@@ -92,6 +94,7 @@ func Carregar(buscar func(string) (string, bool)) (Config, error) {
 	if environment != development && environment != production {
 		reject("a variável %s deve ser %s ou %s", VarEnvironment, development, production)
 	}
+	cfg.Production = environment != development
 
 	address := func(name string) *url.URL {
 		raw := obrigatoria(name)

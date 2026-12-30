@@ -1,5 +1,7 @@
+import { readdirSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, idDaVaga, simular, simularCandidaturas, simularVagas, test, tutorialVisto, vaga } from './api'
+import { MONTADO } from './publicado'
 
 const conta = { id: '1', email: 'lia@exemplo.com', dono: false, criada_em: '2026-12-22T00:00:00Z' }
 const COMPRIDA = 'Desenvolvimento'.repeat(20)
@@ -291,7 +293,8 @@ test('sem internet, avisa e carrega quando a conexão volta', async ({ page, con
   await abrir(page, '/#candidaturas')
   await expect(page.getByText('Nenhuma candidatura ainda.')).toBeVisible()
   // A tela é baixada antes de a conexão cair; os pedidos simulados não passam pela rede.
-  await page.evaluate(() => import('/src/telas/Vagas.tsx' as string))
+  const tela = readdirSync(`${MONTADO}/assets`).find((arquivo) => /^Vagas-.*\.js$/.test(arquivo))
+  await page.evaluate((endereco) => import(endereco), `/assets/${tela}`)
   await context.setOffline(true)
   const semRede = (rota: { abort(motivo: string): Promise<void> }) => rota.abort('internetdisconnected')
   await page.route('**/v1/jobs?*', semRede)

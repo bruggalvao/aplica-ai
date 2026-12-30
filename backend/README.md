@@ -33,7 +33,7 @@ cd backend
 go run ./cmd/api
 ```
 
-As tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/healthz: a resposta é `{"status":"ok"}`. Para parar a API, aperte `Ctrl+C`: ela termina os pedidos em andamento antes de sair.
+Em desenvolvimento, as tabelas são criadas sozinhas. Para conferir, abra http://localhost:8080/healthz: a resposta é `{"status":"ok"}`. Para parar a API, aperte `Ctrl+C`: ela termina os pedidos em andamento antes de sair.
 
 > Use sempre `localhost`, e não `127.0.0.1`: o cookie do login só vale no endereço em que ele começou.
 
@@ -101,7 +101,7 @@ Para tirar o acesso de alguém, o dono toca em **Bloquear** na linha da pessoa, 
 Cada convidado exclui só a própria conta, em **Perfil** (na API, `POST /v1/account/delete`, com a senha atual em `senha`). Tudo some na hora, em uma transação: ou apaga tudo, ou não apaga nada. A vaga em si fica, porque é de todos. O mesmo e-mail só volta com um convite novo. O dono recebe 409.
 
 - **Tabela nova com dado de pessoa:** ligue à conta com `ON DELETE CASCADE` e ponha uma linha dela no teste de exclusão (`fill`, em `internal/auth/delete_account_test.go`). Sem isso, o teste falha.
-- **Cópias de segurança:** as do banco podem guardar os dados por mais algumas horas depois da exclusão. A API não apaga cópias.
+- **Cópias de segurança:** as do banco podem guardar os dados por até 30 dias depois da exclusão. A API não apaga cópias.
 
 ### Usar as candidaturas e as entrevistas
 
@@ -149,10 +149,11 @@ A API lê variáveis de ambiente. O arquivo `.env` é só uma ajuda para desenvo
 | `API_ENDERECO` | Sem `PORT` | Endereço e porta em que a API escuta, como `127.0.0.1:8080`. Vence a `PORT` |
 | `PORT` | Sem `API_ENDERECO` | Só a porta. Quem define é a hospedagem, como a Vercel |
 | `API_NIVEL_LOG` | Não | `debug`, `info`, `warn` ou `error`. O padrão é `info` |
-| `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao` |
+| `API_AMBIENTE` | Não | `desenvolvimento` ou `producao`. O padrão é `producao`. Só em `desenvolvimento` a API muda as tabelas ao abrir; em `producao`, ela não abre se faltar migração |
 | `API_URL_PUBLICA` | Sim | Endereço da API visto pelo navegador, sem caminho |
 | `PORTAL_URL` | Sim | Endereço do portal, usado nos links de convite e de nova senha |
 | `BANCO_URL` | Sim | Endereço do PostgreSQL 18 ou mais novo |
+| `BANCO_URL_DIRETA` | Só no `migrar` | Conexão direta (sem `-pooler`) do banco a migrar. A API não lê, e o `migrar` não lê o `.env` |
 | `API_PROXIES` | Em produção | Quantos servidores nossos repassam o pedido até a API e acrescentam o IP no `X-Forwarded-For`. Sem nenhum, `0`. Na Vercel, `2`, valor medido no [ADR 0013](../adrs/0013-portal-e-api-no-mesmo-projeto.md) |
 | `DONO_EMAIL` | Com `DONO_CODIGO` | E-mail da conta do dono, usado no primeiro acesso |
 | `DONO_CODIGO` | Com `DONO_EMAIL` | Código secreto do primeiro acesso, com 32 caracteres ou mais: letras sem acento, números, `-` e `_` |
@@ -181,7 +182,7 @@ Todas as contagens ficam no banco: reiniciar a API não zera, e valem em todas a
 
 Também há um teto de 4 senhas sendo calculadas ao mesmo tempo, somando criar conta, entrar, trocar a senha e excluir a conta. Uma origem usa no máximo 2, para sobrar lugar para as outras. Quem passa disso recebe 429 e pode repetir o pedido em seguida. **Este teto fica na memória e vale para cada cópia da API**, não para a soma delas.
 
-**Antes de publicar**, confira duas coisas:
+**Antes de publicar**, siga o [roteiro](../docs/publicar.md) e confira duas coisas:
 
 - **`API_PROXIES` certa.** Com um número menor que o real, todo mundo divide o mesmo limite, e uma pessoa bloqueia as outras. Com um número maior, dá para inventar o endereço. Se o endereço não puder ser lido, a API avisa no log, sem mostrar o endereço.
 - **Sem acesso direto à API por fora do portal.** Por ele, dá para inventar o `X-Forwarded-For` e escapar do bloqueio.
@@ -192,6 +193,7 @@ Também há um teto de 4 senhas sendo calculadas ao mesmo tempo, somando criar c
 |---|---|
 | `api/` | O contrato OpenAPI e a conferência dele nos testes |
 | `cmd/api/` | O começo do programa: lê a configuração e liga as peças |
+| `cmd/migrar/` | Mostra as migrações que faltam em um banco e só aplica com `--aplicar` |
 | `internal/app/` | Monta as rotas a partir da configuração |
 | `internal/application/` | Candidaturas: criar, listar, mudar de etapa, anotar e arquivar |
 | `internal/auth/` | Contas por convite, login, sessões e a proteção das rotas |
@@ -210,13 +212,15 @@ Cada assunto novo ganha a própria pasta em `internal/`, com os testes ao lado d
 
 ### Mudar o banco
 
-1. Crie uma migração nova em `internal/database/migrations/`, com o próximo número. Nunca mude uma que já está na `main`.
+1. Crie uma migração nova em `internal/database/migrations/`, com o próximo número. Nunca mude uma que já está na `main`. Ela precisa funcionar também com a versão anterior do app.
 2. Escreva a consulta em `internal/database/queries/*.sql`.
 3. Gere o código Go com o [sqlc](https://sqlc.dev/). Os arquivos `.go` dessa pasta são gerados: não mude na mão.
 
 ```sh
 docker run --rm -v "$(pwd):/src" -w /src sqlc/sqlc:1.31.1 generate
 ```
+
+Em desenvolvimento, a API aplica a migração ao abrir. Publicada, ela só confere, e quem aplica é o comando `migrar` ([como migrar](../docs/publicar.md#migrar)).
 
 ### Mudar uma rota
 

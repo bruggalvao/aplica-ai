@@ -1,11 +1,9 @@
-import { fileURLToPath } from 'node:url'
+import type { FullConfig } from '@playwright/test'
 import { build } from 'vite'
+import { MONTADO, servirMontado } from './publicado'
 
-/** O site como vai para o ar. Só ele tem o service worker. */
-export const MONTADO = fileURLToPath(new URL('../node_modules/.site-montado', import.meta.url))
-
-/** Uma vez, antes de tudo: o Vite recusa duas montagens juntas. */
-export default async function montar() {
+/** Uma vez, antes de tudo: o Vite recusa duas montagens juntas. Devolve o que desliga o servidor no fim. */
+export default async function montar(config: FullConfig) {
   const antes = process.env.NODE_ENV
   process.env.NODE_ENV = 'production'
   try {
@@ -14,4 +12,6 @@ export default async function montar() {
     if (antes === undefined) delete process.env.NODE_ENV
     else process.env.NODE_ENV = antes
   }
+  const { porta } = config.metadata as { porta?: number }
+  return porta ? servirMontado(porta) : undefined
 }

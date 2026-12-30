@@ -158,6 +158,12 @@ describe('entrar', () => {
     expect(screen.getByRole('button', { name: 'Esqueci minha senha' })).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(/discord/i)
   })
+  it('a chamada só promete o que o app já faz', async () => {
+    abrir()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Um lugar só para suas vagas e candidaturas$/)
+    expect(screen.getByText('Você escolhe onde se candidatar.')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/piloto automático|todo dia/i)
+  })
   it('entra com e-mail e senha, sem tirar espaços da senha', async () => {
     simular('/v1/auth/login', json(200, conta))
     abrir()

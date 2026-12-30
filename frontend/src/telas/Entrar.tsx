@@ -17,10 +17,10 @@ const TEXTOS = {
 const CHAMADA = {
   titulo: (
     <>
-      Sua busca por vagas <span className="block text-texto-ciano">no piloto automático.</span>
+      Um lugar só para <span className="block text-texto-ciano">suas vagas e candidaturas</span>
     </>
   ),
-  texto: 'O AplicaAi procura vagas todo dia. Você escolhe onde se candidatar.',
+  texto: 'Você escolhe onde se candidatar.',
 }
 
 const RECADOS = {

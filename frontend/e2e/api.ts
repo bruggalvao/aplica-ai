@@ -1,10 +1,11 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test as publicado } from './publicado'
 
 /**
  * Nenhum pedido sai para uma API de verdade: o que o teste não simular é recusado e derruba o teste.
- * Sem isso, o Vite repassa o pedido para a porta 8080, onde pode haver outra API ligada.
+ * Sem isso, com `E2E_URL`, o pedido chegaria à API daquele endereço.
  */
-export const test = base.extend<{ semApiDeVerdade: undefined }>({
+export const test = publicado.extend<{ semApiDeVerdade: undefined }>({
   semApiDeVerdade: [
     async ({ context }, usar) => {
       const semSimulacao: string[] = []

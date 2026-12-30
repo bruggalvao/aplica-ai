@@ -49,6 +49,28 @@ func TestCarregar(t *testing.T) {
 	}
 }
 
+// Production decides whether the API may change the tables: a missing variable must fall on the safe side.
+func TestOnlyDevelopmentIsNotProduction(t *testing.T) {
+	without := productionWith(nil)
+	delete(without, VarEnvironment)
+	for name, c := range map[string]struct {
+		values map[string]string
+		want   bool
+	}{
+		"missing":         {without, true},
+		"producao":        {productionWith(map[string]string{VarEnvironment: "producao"}), true},
+		"desenvolvimento": {developmentWith(nil), false},
+	} {
+		cfg, err := Carregar(ambiente(c.values))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Production != c.want {
+			t.Errorf("%s: Production = %v, want %v", name, cfg.Production, c.want)
+		}
+	}
+}
+
 func TestCarregarUsaInfoQuandoNaoHaNivel(t *testing.T) {
 	cfg, err := Carregar(ambiente(productionWith(nil)))
 	if err != nil {
