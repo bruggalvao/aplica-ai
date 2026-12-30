@@ -1,8 +1,12 @@
 package database_test
 
 import (
+	"context"
 	"errors"
+	"net"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -66,10 +70,10 @@ func TestADatabaseMissingOnlyTheLastMigrationIsRefusedAndNotChanged(t *testing.T
 		t.Fatal(err)
 	}
 	if len(pending) != 1 {
-		t.Errorf("got %v, want only the last migration", pending)
+		t.Fatalf("got %v, want only the last migration", pending)
 	}
-	if _, err := database.OpenMigrated(t.Context(), url); !errors.Is(err, database.ErrPending) {
-		t.Errorf("got %v, want ErrPending", err)
+	if _, err := database.OpenMigrated(t.Context(), url); !errors.Is(err, database.ErrPending) || !strings.Contains(err.Error(), pending[0]) {
+		t.Errorf("got %v, want ErrPending with the name of the missing migration", err)
 	}
 	if again, err := database.Pending(t.Context(), pool); err != nil || len(again) != 1 {
 		t.Errorf("got %v and %v: the check applied something", again, err)
@@ -106,5 +110,49 @@ func TestAConnectionThatFallsLaterAlsoHidesTheAddress(t *testing.T) {
 	}
 	if err := database.Migrate(t.Context(), pool); !errors.Is(err, database.ErrUnreachable) || strings.Contains(err.Error(), "secret") {
 		t.Errorf("Migrate: got %v, want only ErrUnreachable", err)
+	}
+}
+
+// droppable is a connection whose network can be cut after it is open.
+type droppable struct {
+	net.Conn
+	cut *atomic.Bool
+}
+
+func (c droppable) Read(b []byte) (int, error) {
+	if c.cut.Load() {
+		return 0, &net.OpError{Op: "read", Net: "tcp", Source: c.LocalAddr(), Addr: c.RemoteAddr(), Err: syscall.ECONNRESET}
+	}
+	return c.Conn.Read(b)
+}
+
+// A connection cut in the middle of a question brings the network addresses of both sides.
+func TestAConnectionCutHalfwayHidesTheNetworkAddresses(t *testing.T) {
+	cfg, err := pgxpool.ParseConfig(databasetest.URL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cut atomic.Bool
+	cfg.ConnConfig.DialFunc = func(ctx context.Context, network, address string) (net.Conn, error) {
+		conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+		return droppable{conn, &cut}, err
+	}
+	for name, use := range map[string]func(*pgxpool.Pool) error{
+		"Pending": func(pool *pgxpool.Pool) error { _, err := database.Pending(t.Context(), pool); return err },
+		"Migrate": func(pool *pgxpool.Pool) error { return database.Migrate(t.Context(), pool) },
+	} {
+		cut.Store(false)
+		pool, err := pgxpool.NewWithConfig(t.Context(), cfg.Copy())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.Ping(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		cut.Store(true)
+		if err := use(pool); !errors.Is(err, database.ErrUnreachable) || strings.Contains(err.Error(), cfg.ConnConfig.Host) {
+			t.Errorf("%s: got %v, want only ErrUnreachable", name, err)
+		}
+		pool.Close()
 	}
 }

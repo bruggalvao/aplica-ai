@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"path"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -45,7 +47,7 @@ func OpenMigrated(ctx context.Context, url string) (*pgxpool.Pool, error) {
 			return fmt.Errorf("conferir as migrações: %w", err)
 		}
 		if len(pending) > 0 {
-			return ErrPending
+			return fmt.Errorf("%w (%s)", ErrPending, strings.Join(pending, ", "))
 		}
 		return nil
 	})
@@ -120,10 +122,11 @@ func Pending(ctx context.Context, pool *pgxpool.Pool) (pending []string, err err
 	return pending, hideAddress(err)
 }
 
-// hideAddress covers a connection that falls after Connect: its error carries the same data.
+// hideAddress covers a connection that falls after Connect: its error carries the user and the host, or the addresses of both sides.
 func hideAddress(err error) error {
 	var refused *pgconn.ConnectError
-	if errors.As(err, &refused) {
+	var dropped *net.OpError
+	if errors.As(err, &refused) || errors.As(err, &dropped) {
 		return ErrUnreachable
 	}
 	return err

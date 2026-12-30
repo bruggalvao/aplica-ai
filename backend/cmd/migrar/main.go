@@ -42,8 +42,8 @@ func run(ctx context.Context, out io.Writer, args []string, getenv func(string) 
 	}
 	address := getenv(varDirectURL)
 	target, err := pgconn.ParseConfig(address)
-	// An empty address would silently use the local defaults.
-	if err != nil || address == "" {
+	// A blank address would silently use the local defaults.
+	if err != nil || strings.TrimSpace(address) == "" {
 		return errAddress
 	}
 	hosts := []string{target.Host}

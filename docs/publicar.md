@@ -41,8 +41,11 @@ As mesmas nos dois projetos, cada um com os seus valores. Marque **só o ambient
 | `API_PROXIES` | `2` nos dois. Se mudar o domínio, puser uma CDN (servidor intermediário) na frente ou trocar o tipo de servidor, [meça de novo](#origem-real) |
 | `BANCO_URL` | Conexão compartilhada do Neon (com `-pooler`) do banco daquele ambiente |
 | `DONO_EMAIL` e `DONO_CODIGO` | Só durante o [primeiro acesso](#primeiro-acesso-em-prod) |
+| `DONO_CODIGO_SENHA` | Vazia. Só para o dono que esqueceu a senha, e apagada depois do uso ([backend/README.md](../backend/README.md)) |
 
 A API não usa `BANCO_URL_DIRETA`: essa fica só com quem roda o `migrar`, e nunca vai para a Vercel.
+
+Marque `BANCO_URL` e os códigos do dono como **Sensitive** no painel da Vercel, para o valor não poder ser lido depois. **Confirmar em DEV.**
 
 Para cadastrar, use o painel da Vercel ou este comando, que pede o valor sem deixar no histórico:
 
@@ -176,26 +179,27 @@ Na primeira publicação de cada ambiente, e de novo se mudar o domínio, a CDN 
 1. De duas redes diferentes (casa e 4G), erre o convite até travar uma. A outra precisa continuar livre.
 2. Repita da rede travada com um `X-Forwarded-For` inventado. **Ela precisa continuar travada.** Se destravar, pause o projeto: qualquer pessoa escaparia do limite.
 3. Espere os 15 minutos do bloqueio. Não anote os endereços de rede em lugar nenhum.
+4. **Só em DEV, antes de ligar a regra do firewall:** do PC, mande 40 logins ao mesmo tempo, com e-mails inventados. Enquanto isso, entre pelo celular, no 4G, com uma conta de teste. **O celular precisa entrar.** A rede do PC pode ficar travada por 15 minutos: é o esperado.
 
 ## Proteções na Vercel
 
-Em cada projeto, antes de publicar:
+Em cada projeto, antes de publicar (em DEV, menos a regra do firewall):
 
 - **Endereços gerados pedem login da Vercel** (Deployment Protection, `ssoProtection` em `all_except_custom_domains`). Um endereço gerado precisa responder 302. **Nunca desligue para testar no celular:** use o endereço do ambiente.
 - **Nenhuma chave de bypass** (Protection Bypass for Automation). Quem tiver a chave entra sem login.
 - **Git Fork Protection ligada,** em DEV: PR de fora não publica sem autorização.
-- **Firewall:** uma regra, por endereço de rede, de 30 pedidos por minuto, para `POST` em `/v1/auth/login`, `/v1/accounts`, `/v1/invites/check` e `/v1/auth/password`.
+- **Firewall:** uma regra, por endereço de rede, de 30 pedidos por minuto, para `POST` em `/v1/auth/login`, `/v1/accounts`, `/v1/invites/check` e `/v1/auth/password`. Em DEV, ligue logo depois da prova de origem real. Em PROD, antes de publicar.
 
 ## Roteiro DEV
 
 **O time faz; o dono entra na Vercel e no Neon quando o terminal pedir.**
 
-1. Crie o projeto `aplica-ai-dev`, reserve `aplica-ai-dev.vercel.app`, cadastre as [variáveis](#variáveis) e ligue as [proteções](#proteções-na-vercel). **Ainda não ligue ao GitHub:** ligar pode publicar na hora.
+1. Use o projeto `aplica-ai-dev`, que já existe: a APAI-17 o deixou pausado e sem publicação. Confira se continua assim, reserve `aplica-ai-dev.vercel.app`, confira e cadastre todas as [variáveis](#variáveis) e ligue as [proteções](#proteções-na-vercel), menos a regra do firewall, que entra no passo 5. **Ainda não ligue ao GitHub:** ligar pode publicar na hora.
 2. [Migre](#migrar) o banco `dev`, inclusive a `00011`.
-3. Ligue ao GitHub, com `main` como branch de produção. Confira que a montagem achou `cmd/api`, e não `cmd/migrar`. **Confirmar em DEV.**
+3. Tire a pausa do projeto e ligue ao GitHub, com `main` como branch de produção. Confira que a montagem achou `cmd/api`, e não `cmd/migrar`. **Confirmar em DEV.**
 4. **Prove que só a `main` publica:** abra uma PR de teste, com uma mudança sem importância. Nenhuma publicação pode aparecer no projeto, nem como teste. Feche a PR sem juntar. Se aparecer, desligue o projeto do GitHub e corrija antes de seguir.
-5. Faça a [conferência](#conferir), a prova de [origem real](#origem-real) e o teste da regra do firewall.
-6. Com contas de teste: primeiro acesso, convite, login, nova senha, Perfil e excluir conta.
+5. Crie a conta de teste do dono, como no [primeiro acesso](#primeiro-acesso-em-prod), mas com os valores de DEV. Faça a [conferência](#conferir) e a prova de [origem real](#origem-real). Depois ligue a regra do firewall e teste.
+6. Com contas de teste: convite, login, nova senha, Perfil e excluir conta.
 7. Siga o [roteiro de aparelho real](app-instalavel.md#conferir-em-aparelho-de-verdade), em um iPhone e um Android.
 8. Ensaie a volta: publique outra versão, rode `vercel rollback`, confira e use `vercel promote` para retomar.
 9. Ensaie a cópia: copie o `dev`, restaure e conte as linhas.
@@ -231,9 +235,9 @@ flowchart TD
 ### Primeiro acesso em PROD
 
 1. Gere o código direto em um arquivo local, sem mostrar na tela: `openssl rand -hex 32 > ~/codigo-dono.txt`.
-2. Cadastre `DONO_CODIGO` a partir do arquivo (`tr -d '\n' < ~/codigo-dono.txt | vercel env add DONO_CODIGO production`) e `DONO_EMAIL`. Publique de novo.
+2. Cadastre `DONO_CODIGO` a partir do arquivo (`tr -d '\r\n' < ~/codigo-dono.txt | vercel env add DONO_CODIGO production`) e `DONO_EMAIL`. Publique de novo.
 3. O dono abre `<endereço>/#convite/<código>` e cria a conta.
-4. Apague as duas variáveis (`vercel env rm`), publique de novo e apague o arquivo.
+4. Apague as duas variáveis (`vercel env rm DONO_EMAIL production` e `vercel env rm DONO_CODIGO production`), publique de novo e apague o arquivo.
 5. Convide uma pessoa de teste, entre pelo celular, troque a senha e exclua essa conta.
 6. Antes do primeiro convidado, saia da conta do Neon no terminal.
 

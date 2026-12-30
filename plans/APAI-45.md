@@ -30,7 +30,7 @@ O AplicaAi está no ar, com DEV e PROD separados, e qualquer publicação pode s
 | | DEV | PROD |
 |---|---|---|
 | Projeto na Vercel | `aplica-ai-dev` | `aplica-ai` |
-| Endereço | `aplica-ai-dev.vercel.app` | **A confirmar** (decisão 1) |
+| Endereço | `aplica-ai-dev.vercel.app` | `aplica-ai-app.vercel.app`, aprovado em 29/12/2026 e **ainda não reservado** (decisão 1) |
 | Publica | Sozinho, a cada merge na `main` | À mão, a partir de uma tag `vX.Y.Z` |
 | Ligado ao GitHub | Sim, só a `main` | Não |
 | Neon | `dev` | `production` |
@@ -38,16 +38,16 @@ O AplicaAi está no ar, com DEV e PROD separados, e qualquer publicação pode s
 
 1. **Dois projetos,** porque o plano grátis não deixa criar um terceiro ambiente dentro de um só. Nomes escolhidos pelo usuário em 26/12/2026: `aplica-ai` e `aplica-ai-dev`.
    - **O endereço `aplica-ai.vercel.app` já é de outro site,** com o título "AplicaAI", e não está na conta do usuário. Conferido de novo em 26/12/2026. O projeto pode se chamar `aplica-ai`, mas esse endereço não será nosso.
-   - Sugestão: projeto `aplica-ai` com o endereço `aplica-ai-app.vercel.app`, acrescentado em Domains. Ele e `aplica-ai-dev.vercel.app` responderam como livres no mesmo dia. Só vira certeza ao reservar.
+   - **Endereço aprovado pelo usuário em 29/12/2026:** `aplica-ai-app.vercel.app`, acrescentado em Domains no projeto `aplica-ai`. Só vira certeza ao reservar. Se não estiver livre, parar e perguntar ao usuário.
    - **Nunca escrever `aplica-ai.vercel.app`** em convite, documento, variável ou teste. Quem digitasse a senha lá entregaria a senha a outro site.
    - `PORTAL_URL`, `API_URL_PUBLICA` e os links de convite usam o endereço que ficou reservado de verdade.
 2. **Sem publicação por PR.** Isso difere da regra geral da fábrica, e o ADR 0014 registra o motivo. O repositório é público, e uma PR de fora não pode ganhar servidor nem acesso ao banco. No `vercel.json`: `"git": { "deploymentEnabled": { "**": false, "main": true } }`. **Conferir com uma PR de teste**, porque a Vercel publica se qualquer regra que combine for verdadeira.
-3. **As duas usam `API_AMBIENTE=producao`,** para DEV testar as mesmas travas. `API_URL_PUBLICA` e `PORTAL_URL` são o endereço de cada uma, e `API_PROXIES` é o medido na APAI-17.
+3. **As duas usam `API_AMBIENTE=producao`,** para DEV testar as mesmas travas. `API_URL_PUBLICA` e `PORTAL_URL` são o endereço de cada uma, e `API_PROXIES=2`, medido na APAI-17 (ADR 0013).
 
 ### Migração separada (ADR 0014)
 
 4. **Comando novo, `backend/cmd/migrar`.** Lê `BANCO_URL_DIRETA`, recusa endereço com `-pooler`, mostra o que falta aplicar e só aplica com `--aplicar`. Diz o nome do banco e do servidor, nunca usuário ou senha.
-5. **Em produção, a API só confere.** Se faltar migração, não abre e escreve o motivo no log. Em desenvolvimento, continua migrando ao abrir. Separar `Open` em conectar, conferir e migrar. Para conferir, usar `HasPending` do goose, que não prende trava de sessão e por isso funciona com `-pooler`.
+5. **Em produção, a API só confere.** Se faltar migração, não abre e escreve o motivo no log. Em desenvolvimento, continua migrando ao abrir. Separar `Open` em conectar, conferir e migrar. Para conferir, olhar antes com `to_regclass` se a tabela do goose existe: sem ela, tudo está pendente; com ela, usar `Status`. No goose v3.30.2, `HasPending` e `Status` criam essa tabela quando ela falta.
 6. **Toda migração precisa funcionar com a versão anterior do app.** Voltar a versão não desfaz o banco. Apagar ou renomear coluna leva duas publicações.
 
 ### Copiar e voltar
@@ -61,7 +61,7 @@ O AplicaAi está no ar, com DEV e PROD separados, e qualquer publicação pode s
 
 ### Segurança
 
-10. **Cabeçalhos no `vercel.json`:** `Content-Security-Policy` (só o próprio site, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` fechada. Os scripts escritos dentro do `index.html` e do `sem-internet.html` entram por resumo (hash), e um teste recalcula. **Sem `unsafe-inline` em script.** Se o `motion` precisar de estilo inline, liberar só estilo e explicar na PR.
+10. **Cabeçalhos no `vercel.json`:** `Content-Security-Policy` (só o próprio site, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`, `img-src 'self' data:` só para imagens, por causa da logo da APAI-34), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` fechada. Os scripts escritos dentro do `index.html` e do `sem-internet.html` entram por resumo (hash), e um teste recalcula. **Sem `unsafe-inline` em script.** Se o `motion` precisar de estilo inline, liberar só estilo e explicar na PR.
 11. **Cache:** `/v1` nunca fica guardado. `sw.js`, `index.html` e `/assets/*` não recebem cache longo. Os ícones têm nome fixo e ficariam velhos.
 12. **Firewall:** uma regra por projeto, por endereço, 30 pedidos por minuto, nos `POST` de `/v1/auth/login`, `/v1/accounts`, `/v1/invites/check` e `/v1/auth/password`. É a camada de fora da APAI-18.
 13. **Segredos** entram por `stdin` com `vercel env add NOME --environment production --type secret`. Nunca no chat, em print, no card ou no histórico do terminal.
@@ -87,11 +87,9 @@ O AplicaAi está no ar, com DEV e PROD separados, e qualquer publicação pode s
    > - Before each production release: green checks, a verified `pg_dump` outside the repo and a Neon snapshot.
    > - A migration must work with the previous app version. Production releases and database restores need the user's OK.
 
-   Trocar também a linha antiga sobre `frontend/vercel.json`.
-
 ## Roteiro: DEV
 
-1. Ligar `aplica-ai-dev` ao GitHub, configurar, migrar `dev`, publicar.
+1. Usar o projeto `aplica-ai-dev`, que já existe e está pausado: configurar, migrar `dev`, tirar a pausa, ligar ao GitHub e publicar.
 2. Passar o roteiro inteiro com contas de teste, inclusive instalar no iPhone e no Android de verdade (APAI-31).
 3. Ensaiar: voltar a versão e restaurar o `pg_dump` em um banco vazio e local, em porta própria. Contar as linhas.
 
@@ -125,13 +123,9 @@ flowchart TD
 - [ ] `docs/acesso.md`, e qualquer tela que fale de cópias, diz "até 30 dias". Nada mais velho no PC nem no Neon.
 - [ ] Nenhum link aponta para `aplica-ai.vercel.app`.
 
-## ADR 0014, rascunho
+## ADR 0014
 
-> **ADR 0014 — Migração separada da abertura da API em produção** · Status: Proposed · Jira: APAI-45 · Substitui em parte o 0003
-> **Context:** na Vercel, a API abre várias vezes e em várias cópias. Migrar nessa hora atrasa a entrada, pede conexão direta e altera o banco sem ninguém acompanhar.
-> **Options:** migrar ao abrir (nenhum passo a mais; altera dado sem controle) · migrar na montagem da Vercel (automático; a montagem ganha acesso total ao banco) · comando separado (um passo a mais; cópia antes, conexão certa, alguém olhando).
-> **Decision:** comando `migrar`, pela conexão direta, `dev` antes de `production`. A API publicada só confere. PR não gera publicação, porque o repositório é público e ela alcançaria o banco `dev`.
-> **Consequences:** publicar exige ordem, e a API não abre com migração pendente. Em DEV, uma PR com migração precisa migrar `dev` antes do merge, ou DEV fica fora do ar até alguém migrar.
+O texto final está em [adrs/0014](../adrs/0014-migracao-separada-da-abertura.md).
 
 ## Testes que mudam
 
@@ -147,11 +141,10 @@ Busca de vagas · e-mail (v2) · endereço próprio · publicação automática 
 
 ## Precisa do usuário
 
-**Aprovado em 26/12/2026:** nomes `aplica-ai` e `aplica-ai-dev`, cópias por 30 dias no PC e o título novo da entrada.
+**Aprovado em 26/12/2026:** nomes `aplica-ai` e `aplica-ai-dev`, cópias por 30 dias no PC e o título novo da entrada. Em 29/12/2026: endereço de PROD `aplica-ai-app.vercel.app`.
 
 **Falta:**
 
-- **O endereço de PROD,** porque `aplica-ai.vercel.app` já tem dono. Sugestão: `aplica-ai-app.vercel.app`. Só trava a parte de PROD.
 - OK final para publicar em PROD, na hora, com DEV conferido.
 - Entrar na Vercel e no Neon pelo terminal.
 - Um iPhone e um Android para o teste final.

@@ -1,6 +1,6 @@
 # ADR 0014 — Migração separada da abertura da API em produção
 
-Status: Proposed · Date: 2026-12-29 · Jira: [APAI-45](https://projectsbgg.atlassian.net/browse/APAI-45) · Substitui em parte o [0003](0003-banco-postgres-neon.md)
+Status: Accepted · Date: 2026-12-29 · Jira: [APAI-45](https://projectsbgg.atlassian.net/browse/APAI-45) · Substitui em parte o [0003](0003-banco-postgres-neon.md)
 
 ## Context
 - Na Vercel, a API abre várias vezes e em várias cópias.
@@ -15,9 +15,10 @@ Status: Proposed · Date: 2026-12-29 · Jira: [APAI-45](https://projectsbgg.atla
 | Comando separado | Cópia antes, conexão certa, alguém olhando | Um passo a mais |
 
 ## Decision
-Comando `backend/cmd/migrar`, pela conexão direta, em `dev` antes de `production`. A API publicada só confere. PR não gera publicação: só a `main` publica, e só em DEV.
+Comando `backend/cmd/migrar`, pela conexão direta, em `dev` antes de `production`. A API publicada só confere. PR não gera publicação: só a `main` publica, e só em DEV. PROD sai à mão, de uma tag, com o OK do usuário.
 
 ## Consequences
+- Do ADR 0003 mudam dois pontos: a API publicada não aplica mais migrações ao iniciar, e não há publicação de teste por PR com ramificação própria no Neon. O resto continua valendo.
 - Publicar exige ordem, e a API não abre com migração pendente.
 - Em DEV, uma PR com migração precisa migrar `dev` antes do merge, ou DEV fica fora do ar até alguém migrar.
 - Toda migração precisa funcionar com a versão anterior do app.

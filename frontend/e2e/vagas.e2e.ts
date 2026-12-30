@@ -294,6 +294,7 @@ test('sem internet, avisa e carrega quando a conexão volta', async ({ page, con
   await expect(page.getByText('Nenhuma candidatura ainda.')).toBeVisible()
   // A tela é baixada antes de a conexão cair; os pedidos simulados não passam pela rede.
   const tela = readdirSync(`${MONTADO}/assets`).find((arquivo) => /^Vagas-.*\.js$/.test(arquivo))
+  expect(tela).toBeDefined()
   await page.evaluate((endereco) => import(endereco), `/assets/${tela}`)
   await context.setOffline(true)
   const semRede = (rota: { abort(motivo: string): Promise<void> }) => rota.abort('internetdisconnected')

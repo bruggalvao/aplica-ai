@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
@@ -115,6 +116,15 @@ func TestErrorsNeverShowTheUserOrThePassword(t *testing.T) {
 		}
 		if !strings.Contains(said, varDirectURL) {
 			t.Errorf("%s: %q does not name %s", name, said, varDirectURL)
+		}
+	}
+}
+
+// Without this refusal, the command would try the default database of whoever runs it.
+func TestABlankAddressIsRefusedWithoutTryingToConnect(t *testing.T) {
+	for _, address := range []string{"", " ", "\r\n"} {
+		if _, err := call(t, address, "--aplicar"); !errors.Is(err, errAddress) {
+			t.Errorf("%q: got %v, want errAddress", address, err)
 		}
 	}
 }
