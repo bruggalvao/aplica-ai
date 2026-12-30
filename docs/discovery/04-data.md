@@ -22,7 +22,7 @@ None
 - Descartadas e vencidas: guardar só o identificador, para a busca não trazê-las de volta.
 - Candidatura guarda uma cópia da vaga; a tabela atual aceita só 5 plataformas e precisa aceitar as demais.
 - Entidades a mais: sessões, pedidos de nova senha (uso único, com validade), histórico das buscas, empresas monitoradas e marca de dono.
-- "Excluir minha conta" apaga também sessões, convites e pedidos de senha; o dono não se exclui sem passar o papel. Cópias de segurança do banco podem durar algumas horas.
+- "Excluir minha conta" apaga também sessões, convites e pedidos de senha; o dono não se exclui sem passar o papel. Cópias de segurança do banco podem durar até 30 dias.
 - Antes de publicar (decisão do usuário, 2026-12-22): tudo aponta para a infra nova, sem estrutura antiga. `frontend/vercel.json` ainda aponta para o servidor do FastApply na Railway, e há outras referências antigas no código. O crédito no `LICENSE` fica.
 
 ## Skipped

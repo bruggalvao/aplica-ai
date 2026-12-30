@@ -1,28 +1,13 @@
-import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { extname, join, normalize } from 'node:path'
-import { test as base, expect } from '@playwright/test'
 import { CARGOS, NUNCA_SALVO } from './api'
-import { MONTADO } from './montar'
-
-const TIPOS: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.ttf': 'font/ttf',
-  '.webmanifest': 'application/manifest+json',
-}
+import { cabecalhosDe, expect, lerMontado, test as publicado, tipoDe } from './publicado'
 
 type Resposta = { status: number; json?: unknown }
 
 /**
  * O site montado, com servidor próprio: o teste liga, desliga e publica outra versão.
  * A API é simulada aqui, e não com `page.route`: no WebKit, o pedido de uma página com service worker passa por fora da simulação.
- * Nunca use `vite preview`: ele repassa `/v1` para a porta 8080, onde pode haver uma API de verdade.
  */
 async function abrirSite() {
   const site = {
@@ -58,14 +43,12 @@ async function abrirSite() {
       const simulada = site.api.get(`${pedido.method} ${pathname}`)
       if (!simulada) site.semSimulacao.push(`${pedido.method} ${pathname}`)
       const { status, json } = simulada ?? { status: 404 }
-      return resposta.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(json && JSON.stringify(json))
+      return resposta.writeHead(status, { ...cabecalhosDe(pathname), 'content-type': 'application/json' }).end(json && JSON.stringify(json))
     }
     const arquivo = pathname === '/' ? '/index.html' : pathname
-    const conteudo = site.sumidos?.test(arquivo) ? null : (site.trocados.get(arquivo) ?? (await readFile(join(MONTADO, normalize(arquivo))).catch(() => null)))
-    if (conteudo === null) return resposta.writeHead(404).end()
-    resposta
-      .writeHead(200, { 'content-type': TIPOS[extname(arquivo)] ?? 'application/octet-stream', 'cache-control': 'max-age=0, must-revalidate' })
-      .end(conteudo)
+    const conteudo = site.sumidos?.test(arquivo) ? null : (site.trocados.get(arquivo) ?? (await lerMontado(arquivo)))
+    if (conteudo === null) return resposta.writeHead(404, cabecalhosDe(pathname)).end()
+    resposta.writeHead(200, { ...cabecalhosDe(pathname), 'content-type': tipoDe(arquivo) }).end(conteudo)
   })
   // Na primeira vez, qualquer porta livre. Depois de desligar, a mesma.
   let porta = 0
@@ -77,7 +60,8 @@ async function abrirSite() {
 
 export type Site = Awaited<ReturnType<typeof abrirSite>>
 
-export const test = base.extend<{ site: Site }>({
+export const test = publicado.extend<{ site: Site }>({
+  serviceWorkers: 'allow',
   // biome-ignore lint/correctness/noEmptyPattern: o Playwright exige o primeiro parâmetro desmontado.
   site: async ({}, usar) => {
     const site = await abrirSite()

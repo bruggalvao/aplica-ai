@@ -1,4 +1,4 @@
-import { type FocusEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type FocusEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { type Aviso, useLoja } from '@/estado/loja'
 import { useVagaAberta } from '@/estado/rota'
@@ -18,7 +18,8 @@ export function Avisos() {
   const camada = useRef<HTMLDivElement>(null)
   const comDesfazer = aviso?.desfazer ? aviso : null
 
-  useEffect(() => {
+  // Antes dos efeitos: o IslandToast mede o texto em um deles, e fechado mediria zero e cortaria o aviso.
+  useLayoutEffect(() => {
     if (!aviso) return
     const el = camada.current
     if (el?.matches(':popover-open')) el.hidePopover()

@@ -75,7 +75,7 @@ Some tudo na hora: perfil, vagas marcadas, notas, candidaturas e entrevistas. **
 
 O dono não pode excluir a própria conta: a tela explica no lugar do botão. Ele também não exclui a de outra pessoa, só bloqueia.
 
-As cópias de segurança do banco podem guardar os dados por mais algumas horas.
+As cópias de segurança do banco podem guardar os dados por até 30 dias.
 
 ## O que fica guardado de quem erra
 

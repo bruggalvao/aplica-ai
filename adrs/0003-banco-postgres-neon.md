@@ -1,6 +1,6 @@
 # ADR 0003 — Banco PostgreSQL no Neon
 
-Status: Accepted · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
+Status: Accepted, substituído em parte pelo [0014](0014-migracao-separada-da-abertura.md) · Date: 2026-12-22 · Jira: TODO (projeto ainda sem chave)
 
 ## Context
 - A API usa PostgreSQL 18, com sqlc para as consultas e goose para as migrações.

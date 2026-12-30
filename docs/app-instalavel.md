@@ -64,6 +64,8 @@ Os testes automáticos usam aparelhos simulados. **Esta lista ainda não foi fei
 |---|---|
 | `/`, `/index.html`, `/sw.js`, `/sem-internet.html`, `/assets/site.webmanifest` | `public, max-age=0, must-revalidate` |
 | `/assets/*` | O mesmo. Não use `immutable`: ícones de nome fixo ficam na mesma pasta |
-| `/v1/*` | `no-store`, que a API já manda nas rotas da conta |
+| `/v1/*` | `no-store` |
 
-A CSP (regra que diz o que a página pode rodar ou abrir) precisa autorizar os scripts que ficam dentro de `index.html` e de `sem-internet.html` e incluir `img-src 'self' data:` (só para imagens, nunca para scripts), por causa da logo parada embutida no código.
+Esses valores e a CSP (regra que diz o que a página pode rodar ou abrir) estão no `vercel.json`, e os testes conferem. O passo a passo está em [publicar.md](publicar.md).
+
+A CSP autoriza, pelo resumo do conteúdo, os scripts que ficam dentro de `index.html` e de `sem-internet.html`: ao mudar um deles, troque o resumo no `vercel.json`. Ela também inclui `img-src 'self' data:` (só para imagens, nunca para scripts), por causa da logo parada embutida no código.

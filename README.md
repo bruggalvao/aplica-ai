@@ -3,7 +3,7 @@
 Um app para receber vagas de emprego que combinam com você e acompanhar suas candidaturas. O acesso será só por convite.
 
 > [!IMPORTANT]
-> **Em construção.** Nada foi publicado na internet: por enquanto, o AplicaAi só roda no computador de quem baixa o código.
+> **Em construção.** Nada foi publicado na internet: por enquanto, o AplicaAi só roda no computador de quem baixa o código. O roteiro para publicar está em [docs/publicar.md](docs/publicar.md).
 
 ## O que já existe
 
@@ -73,7 +73,7 @@ O AplicaAi passa a abrir em http://localhost:5174, e a página de testes da API 
 
 - **Mudanças:** cada uma entra por um pull request (pedido de revisão) para a `main`.
 - **Testes:** rodam no GitHub em todo pull request e também podem ser rodados no seu computador. Os comandos estão em [AGENTS.md](AGENTS.md#commands).
-- **Testes de tela:** dentro de `frontend/`, instale as dependências com `npm ci`, baixe os navegadores uma vez com `npx playwright install chromium webkit` e rode tudo com `npm run test:e2e`. Cada teste roda em três perfis: computador (Chrome), iPhone (WebKit, o motor do Safari) e Android (Chrome de celular).
+- **Testes de tela:** dentro de `frontend/`, instale as dependências com `npm ci`, baixe os navegadores uma vez com `npx playwright install chromium webkit` e rode tudo com `npm run test:e2e`. Eles usam o site montado, com os cabeçalhos de segurança do `vercel.json`. Cada teste roda em três perfis: computador (Chrome), iPhone (WebKit, o motor do Safari) e Android (Chrome de celular).
 - **Aparelho de verdade:** o iPhone e o Android dos testes são simulados e não substituem o teste em um aparelho real. O zoom ao tocar em um campo, o teclado e a instalação na tela de início só dão para conferir nele ([roteiro de aparelho real](docs/app-instalavel.md#conferir-em-aparelho-de-verdade)).
 
 ## Origem, licença e créditos
