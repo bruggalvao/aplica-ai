@@ -213,7 +213,7 @@ describe('entrar', () => {
     abrir()
     await enviarEntrar()
     expect(await screen.findByRole('heading', { name: 'Seu acesso está bloqueado' })).toHaveFocus()
-    expect(screen.getByText('Para voltar, fale com quem convidou você. Seus dados continuam guardados, e a busca de vagas está parada.')).toBeInTheDocument()
+    expect(screen.getByText('Para voltar, fale com quem convidou você. Seus dados continuam guardados.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument()
     const guardado = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href])

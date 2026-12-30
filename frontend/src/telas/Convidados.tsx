@@ -406,9 +406,7 @@ function LinhaDePessoa({ pessoa, aoMudar, aoGerarLink, aoConfirmar }: PropsDaLin
               >
                 Bloquear {pessoa.email}?
               </h2>
-              <p className="mt-2 text-texto-apagado texto-corpo">
-                A pessoa perde o acesso, e a busca de vagas dela para. Os dados ficam guardados, e você pode desbloquear depois.
-              </p>
+              <p className="mt-2 text-texto-apagado texto-corpo">A pessoa perde o acesso. Os dados ficam guardados, e você pode desbloquear depois.</p>
             </div>
             <div className="grid gap-2">
               <Botao tamanho="g" onClick={confirmar}>
